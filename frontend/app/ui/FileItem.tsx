@@ -1,24 +1,23 @@
 "use client";
-import { IconFile, IconFileDocx, IconFilePdf, IconTrash } from "../icons";
+import { IconTrash } from "../icons";
 import { IconButton } from "./primitives";
-import styles from "./ui.module.css";
 const MIB = 1024 * 1024;
 
-function iconFor(name: string) {
-  if (/\.docx$/i.test(name)) return <IconFileDocx />;
-  if (/\.pdf$/i.test(name)) return <IconFilePdf />;
-  return <IconFile />;
+function extensionOf(name: string) {
+  const match = /\.([a-z0-9]+)$/i.exec(name);
+  return match ? match[1].toUpperCase() : "";
 }
 
-export function FileItem({ name, size, onRemove, removeLabel, error, onLight }: { name: string; size: number; onRemove: () => void; removeLabel: string; error?: boolean; onLight?: boolean }) {
+export function FileItem({ name, size, onRemove, removeLabel, error }: { name: string; size: number; onRemove: () => void; removeLabel: string; error?: boolean }) {
+  const ext = extensionOf(name);
   return (
-    <div className={`${styles.fileItem} ${error ? styles.error : ""} ${onLight ? styles.onLight : ""}`}>
-      <span className={styles.fileIcon}>{iconFor(name)}</span>
-      <div className={styles.fileMeta}>
-        <div className={styles.name}>{name}</div>
-        <div className={styles.size}>{(size / MIB).toFixed(2)} MiB</div>
+    <div className="file" style={error ? { borderColor: "var(--red-500)" } : undefined}>
+      <span className={`file-ic${ext === "PDF" ? " pdf" : ""}`}>{ext}</span>
+      <div className="meta">
+        <div className="fname">{name}</div>
+        <div className="t-cap c-3">{(size / MIB).toFixed(2)} MiB</div>
       </div>
-      <IconButton label={removeLabel} icon={<IconTrash />} onLight={onLight} onClick={onRemove} />
+      <IconButton label={removeLabel} icon={<IconTrash className="ic ic-16" />} onClick={onRemove} />
     </div>
   );
 }

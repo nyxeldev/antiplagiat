@@ -60,7 +60,7 @@ export default function AppShell({ user, onLogout, busy, error, children }: { us
       </nav>
       <div className={styles.spacer} />
       <div className={styles.userCard}>
-        <Avatar className={styles.userAvatar} size="2.25rem" src={avatarUrl} fallback={<IconUser />} />
+        <Avatar className={styles.userAvatar} src={avatarUrl} fallback={<IconUser />} />
         <span className={styles.userName}>{user.full_name || user.username}</span>
         <IconButton label="Chiqish" icon={<IconLogout />} onClick={onLogout} disabled={busy} />
       </div>

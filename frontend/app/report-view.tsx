@@ -50,14 +50,14 @@ function CorpusExcerpt({ source, span }: { source: Source; span: Span }) {
   const meta = source.corpus!;
   const details = [meta.author_display, meta.doc_type, meta.year ? String(meta.year) : null].filter(Boolean).join(" · ");
   return <article className={reportStyles.excerpt}>
-    <div className={reportStyles.excerptHead}><h4>{meta.title} <Badge variant="accent" onLight icon={<IconDatabase />}>Ichki korpus</Badge></h4></div>
+    <div className={reportStyles.excerptHead}><h4>{meta.title} <Badge variant="accent" icon={<IconDatabase />}>Ichki korpus</Badge></h4></div>
     <div className={reportStyles.excerptBody}>
       <p className={pageStyles.muted}>{details || "Metama’lumot ko‘rsatilmagan"}{meta.source_note ? ` · ${meta.source_note}` : ""}</p>
       <p className={pageStyles.muted}>{place(span.location)}</p>
       {source.restricted
-        ? <Alert variant="warning" onLight>{source.restriction_reason || "Muallif matn ko‘rsatilishini cheklagan."}</Alert>
+        ? <Alert variant="warning" >{source.restriction_reason || "Muallif matn ko‘rsatilishini cheklagan."}</Alert>
         : span.budget_exhausted
-        ? <Alert variant="warning" onLight>{span.budget_exhausted_reason || "Bu hujjat uchun ko‘rsatish byudjeti tugadi."}</Alert>
+        ? <Alert variant="warning" >{span.budget_exhausted_reason || "Bu hujjat uchun ko‘rsatish byudjeti tugadi."}</Alert>
         : <>
           <p className={reportStyles.text}>
             {span.excerpt?.before ? "…" : ""}{span.excerpt?.before ?? ""}
@@ -169,7 +169,7 @@ export default function ReportView({ report }: { report: Report }) {
     <div className={reportStyles.sheetHead}>
       <div className={pageStyles.sectionHeading} style={{ marginBottom: 0 }}>
         <h2 id="result-title" style={{ color: "var(--ink-on-light)" }}>Solishtirish hisoboti</h2>
-        <Badge variant="neutral" onLight>{report.sources.length} ta manba</Badge>
+        <Badge variant="neutral" >{report.sources.length} ta manba</Badge>
       </div>
       <p className={reportStyles.meta}>Saqlangan: {new Date(report.created_at).toLocaleString("uz-UZ")}</p>
 
@@ -189,7 +189,7 @@ export default function ReportView({ report }: { report: Report }) {
       </p>
 
       <div style={{ marginTop: "var(--sp-5)" }}>
-        <Alert variant="info" onLight>
+        <Alert variant="info" >
           Tizim so‘zlarning ustma-ust tushishini o‘lchaydi. To‘g‘ri rasmiylashtirilgan iqtibos ham hisobga kiradi.
           Boshqa so‘zlar bilan qayta yozilgan matn topilmaydi. Yakuniy qarorni mutaxassis qabul qiladi.
         </Alert>
@@ -215,7 +215,7 @@ export default function ReportView({ report }: { report: Report }) {
                       }}>
                       <span className={reportStyles.sourceName}>
                         <span className={reportStyles.sourceDot} style={{ background: sourceColor(index).solid }} aria-hidden="true" />
-                        {source.name}{source.corpus && <Badge variant="accent" onLight icon={<IconDatabase />}>Korpus</Badge>}
+                        {source.name}{source.corpus && <Badge variant="accent" icon={<IconDatabase />}>Korpus</Badge>}
                       </span>
                       <span>{authorYear}</span>
                       <span className={reportStyles.sourcePct}>{percent(source.coverage_percent)}</span>
@@ -227,18 +227,18 @@ export default function ReportView({ report }: { report: Report }) {
             </div>
             {selectedSource !== null && <button type="button" className={reportStyles.resetFilter} onClick={() => selectSource(selectedSource)}>Barcha manbalarni ko‘rsatish</button>}
           </>
-        : <Alert variant="info" onLight>Tekshirilgan manbalarning birortasida kamida 5 tokenli mos parcha topilmadi.</Alert>}
+        : <Alert variant="info" >Tekshirilgan manbalarning birortasida kamida 5 tokenli mos parcha topilmadi.</Alert>}
 
       <div className={reportStyles.docSection}>
         <div className={reportStyles.docNav}>
           <h3 className={reportStyles.sectionTitle} style={{ margin: 0 }}>
-            Tekshirilgan hujjat <Badge variant="neutral" onLight>{visibleSpans.length} ta joy topildi</Badge>
+            Tekshirilgan hujjat <Badge variant="neutral" >{visibleSpans.length} ta joy topildi</Badge>
           </h3>
           <div className={reportStyles.docNavButtons}>
-            <IconButton label="Oldingi moslik" onLight icon={<IconChevronRight style={{ transform: "rotate(180deg)" }} />}
+            <IconButton label="Oldingi moslik" icon={<IconChevronRight style={{ transform: "rotate(180deg)" }} />}
               disabled={!visibleSpans.length} onClick={() => goTo(activeSpan - 1)} />
             <span className={reportStyles.docNavCount}>{activeSpan >= 0 ? `${activeSpan + 1} / ${visibleSpans.length}` : `— / ${visibleSpans.length}`}</span>
-            <IconButton label="Keyingi moslik" onLight icon={<IconChevronRight />}
+            <IconButton label="Keyingi moslik" icon={<IconChevronRight />}
               disabled={!visibleSpans.length} onClick={() => goTo(activeSpan + 1)} />
           </div>
         </div>
@@ -251,7 +251,7 @@ export default function ReportView({ report }: { report: Report }) {
         {activeMatchData && activeMatch && <div className={reportStyles.pairedPanel}>
           <div className={reportStyles.pairedPanelHead}>
             <h4>{activeSpan + 1}-moslik tafsiloti</h4>
-            <IconButton label="Yopish" onLight icon={<IconX />} onClick={closePanel} />
+            <IconButton label="Yopish" icon={<IconX />} onClick={closePanel} />
           </div>
           <Crossfade id={`${activeMatch.sourceIndex}-${activeMatch.matchIndex}`}>
             <p className={pageStyles.muted} style={{ color: "var(--ink-on-light-muted)" }}>
@@ -260,7 +260,7 @@ export default function ReportView({ report }: { report: Report }) {
             {isDesktop
               ? <div className={reportStyles.excerptGrid} style={{ marginTop: "var(--sp-3)" }}>{documentPanel}{sourcePanel}</div>
               : <div style={{ marginTop: "var(--sp-3)" }}>
-                  <Tabs onLight active={mobilePane} onChange={id => setMobilePane(id as "document" | "source")}
+                  <Tabs active={mobilePane} onChange={id => setMobilePane(id as "document" | "source")}
                     items={[{ id: "document", label: "Hujjat" }, { id: "source", label: "Manba" }]} />
                   <div style={{ marginTop: "var(--sp-3)" }}>{mobilePane === "document" ? documentPanel : sourcePanel}</div>
                 </div>}

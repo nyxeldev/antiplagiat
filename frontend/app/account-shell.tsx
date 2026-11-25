@@ -1,7 +1,6 @@
 "use client";
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { api, ApiError } from "../lib/client-api";
-import { IconLoader } from "./icons";
 import Login from "./login/Login";
 import AppShell from "./shell/AppShell";
 const SessionContext = createContext<() => void>(() => {});
@@ -66,9 +65,9 @@ export default function AccountShell({ children }: { children: ReactNode }) {
     catch (e) { if (e instanceof ApiError && e.status === 401) setUser(null); else setError(e instanceof Error ? e.message : "Chiqish bajarilmadi."); } finally { mutation.current = false; setBusy(false); }
   }
   if (loading) return (
-    <div role="status" style={{ display: "grid", placeItems: "center", minHeight: "100svh", color: "var(--ink-on-dark-faint)", gap: "0.75rem" }}>
-      <IconLoader style={{ width: "1.75rem", height: "1.75rem", animation: "spin 0.9s linear infinite" }} />
-      <span style={{ fontSize: "var(--fs-sm)" }}>Session tekshirilmoqda…</span>
+    <div role="status" style={{ display: "grid", placeItems: "center", minHeight: "100svh", color: "var(--text-tertiary)", gap: 12 }}>
+      <span className="spin spin-lg" aria-hidden="true" />
+      <span className="t-bs">Session tekshirilmoqda…</span>
     </div>
   );
   if (!user) return <Login loginName={loginName} password={password} busy={busy} error={error}

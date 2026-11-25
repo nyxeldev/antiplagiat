@@ -183,7 +183,7 @@ export default function ProfilePage() {
   return <Rise><Card>
     <div className={pageStyles.sectionHeading}><h2>Profil</h2></div>
     <div className={styles.identity}>
-      <Avatar size="4.5rem" src={previewUrl ?? avatarUrl} fallback={<IconUser />} />
+      <Avatar size="lg" src={previewUrl ?? avatarUrl} fallback={<IconUser />} />
       <div>
         <p className={pageStyles.muted}>Login: <strong>{user.username}</strong> · Rol: <strong>{ROLE_LABEL[user.role] ?? user.role}</strong></p>
         {user.kafedra_nomi && <p className={pageStyles.muted}>Kafedra: <strong>{user.kafedra_nomi}</strong></p>}

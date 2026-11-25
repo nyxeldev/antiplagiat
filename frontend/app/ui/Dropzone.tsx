@@ -1,16 +1,15 @@
 "use client";
 import { useId, useState, type ReactNode } from "react";
 import { IconUpload } from "../icons";
-import styles from "./ui.module.css";
 
 export function Dropzone({
-  label, hint, accept, multiple, onFiles, onLight, describedBy,
-}: { label: string; hint: string; accept: string; multiple?: boolean; onFiles: (files: File[]) => void; onLight?: boolean; describedBy?: string }) {
+  label, hint, accept, multiple, onFiles, describedBy,
+}: { label: string; hint: string; accept: string; multiple?: boolean; onFiles: (files: File[]) => void; describedBy?: string }) {
   const [dragging, setDragging] = useState(false);
   const id = useId();
   return (
     <div
-      className={`${styles.dropzone} ${dragging ? styles.dragging : ""} ${onLight ? styles.onLight : ""}`}
+      className={`drop bg-girih-light${dragging ? " is-drag" : ""}`}
       onDragOver={event => { event.preventDefault(); setDragging(true); }}
       onDragLeave={() => setDragging(false)}
       onDrop={event => {
@@ -19,10 +18,11 @@ export function Dropzone({
         if (files.length) onFiles(files);
       }}
     >
-      <div className={styles.dropzoneIcon} aria-hidden="true"><IconUpload /></div>
-      <label htmlFor={id} className={styles.dropzoneTitle}>{label}</label>
-      <p className={styles.dropzoneHint}>{hint}</p>
+      <div className="drop-art" aria-hidden="true"><IconUpload className="ic ic-24" /></div>
+      <label htmlFor={id} className="t-h5" style={{ cursor: "pointer" }}>{label}</label>
+      <p className="t-bs c-3">{hint}</p>
       <input id={id} type="file" accept={accept} multiple={multiple} aria-describedby={describedBy}
+        style={{ position: "absolute", inset: 0, opacity: 0, cursor: "pointer" }}
         onChange={event => {
           const files = Array.from(event.target.files ?? []); event.target.value = "";
           if (files.length) onFiles(files);
@@ -31,14 +31,14 @@ export function Dropzone({
   );
 }
 
-export function StepBadge({ step, children, onLight }: { step: number; children: ReactNode; onLight?: boolean }) {
+export function StepBadge({ step, children }: { step: number; children: ReactNode }) {
   return (
-    <div style={{ display: "flex", alignItems: "center", gap: "var(--sp-3)", marginBottom: "var(--sp-3)" }}>
-      <span style={{
-        display: "grid", placeItems: "center", width: "1.75rem", height: "1.75rem", borderRadius: "999px",
-        background: "var(--accent-soft-on-dark)", color: "var(--accent)", fontWeight: 700, fontSize: "var(--fs-sm)", flex: "none",
+    <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 12 }}>
+      <span className="t-mono" style={{
+        display: "grid", placeItems: "center", width: 28, height: 28, borderRadius: 999,
+        background: "var(--bg-brand-subtle)", color: "var(--text-brand)", fontWeight: 700, flex: "none",
       }}>{step}</span>
-      <h3 style={{ fontSize: "var(--fs-base)", color: onLight ? "var(--ink-on-light)" : "var(--ink-on-dark)" }}>{children}</h3>
+      <h3 className="t-h5">{children}</h3>
     </div>
   );
 }

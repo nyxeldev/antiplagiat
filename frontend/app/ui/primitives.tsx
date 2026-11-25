@@ -2,8 +2,7 @@
 import { motion } from "framer-motion";
 import { forwardRef, useId, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from "react";
 import { tap } from "../motion";
-import { IconAlertCircle, IconCheckCircle, IconChevronDown, IconEye, IconEyeOff, IconInfo, IconLoader } from "../icons";
-import styles from "./ui.module.css";
+import { IconAlertCircle, IconCheckCircle, IconChevronDown, IconEye, IconEyeOff, IconInfo } from "../icons";
 
 function cx(...parts: Array<string | false | undefined>) { return parts.filter(Boolean).join(" "); }
 
@@ -16,90 +15,94 @@ type NonMotionButtonAttrs = Omit<ButtonHTMLAttributes<HTMLButtonElement>, "onDra
 
 /* ---------------------------- Button --------------------------------- */
 type ButtonVariant = "primary" | "secondary" | "destructive" | "ghost";
+const VARIANT_CLASS: Record<ButtonVariant, string> = { primary: "btn-primary", secondary: "btn-secondary", destructive: "btn-danger", ghost: "btn-ghost" };
 export interface ButtonProps extends NonMotionButtonAttrs {
-  variant?: ButtonVariant; loading?: boolean; icon?: ReactNode; onLight?: boolean;
+  variant?: ButtonVariant; loading?: boolean; icon?: ReactNode;
 }
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
-  { variant = "primary", loading, icon, onLight, className, children, disabled, ...rest }, ref,
+  { variant = "primary", loading, icon, className, children, disabled, ...rest }, ref,
 ) {
   return (
     <motion.button ref={ref} whileTap={!disabled && !loading ? tap : undefined}
-      className={cx(styles.btn, styles[`btn-${variant}`], onLight && styles.onLight, className)}
+      className={cx("btn", VARIANT_CLASS[variant], loading && "is-loading", className)}
       disabled={disabled || loading} aria-busy={loading || undefined} {...rest}>
-      {loading ? <IconLoader className={styles.spin} /> : icon}
+      {loading ? <span className="spin" aria-hidden="true" /> : icon}
       {children && <span>{children}</span>}
     </motion.button>
   );
 });
 
 export interface IconButtonProps extends NonMotionButtonAttrs {
-  label: string; icon: ReactNode; variant?: ButtonVariant; onLight?: boolean;
+  label: string; icon: ReactNode; variant?: ButtonVariant;
 }
 export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(function IconButton(
-  { label, icon, variant = "ghost", onLight, className, ...rest }, ref,
+  { label, icon, variant = "ghost", className, ...rest }, ref,
 ) {
   return (
     <motion.button ref={ref} whileTap={tap} aria-label={label}
-      className={cx(styles.iconBtn, styles[`btn-${variant}`], onLight && styles.onLight, className)} {...rest}>
+      className={cx("btn", "btn-icon", VARIANT_CLASS[variant], className)} {...rest}>
       {icon}
     </motion.button>
   );
 });
 
 /* ---------------------------- Field / Input --------------------------------- */
-export interface FieldProps { label: string; hint?: string; error?: string; onLight?: boolean; children: ReactNode; htmlFor?: string; }
-export function Field({ label, hint, error, onLight, children, htmlFor }: FieldProps) {
+export interface FieldProps { label: string; hint?: string; error?: string; children: ReactNode; htmlFor?: string; optional?: boolean }
+export function Field({ label, hint, error, children, htmlFor, optional }: FieldProps) {
   return (
-    <div className={cx(styles.field, onLight && styles.onLight)}>
-      <label htmlFor={htmlFor}>{label}</label>
+    <div className="field">
+      <label className="label" htmlFor={htmlFor}>{label}{optional && <span className="opt">ixtiyoriy</span>}</label>
       {children}
-      {hint && !error && <span style={{ fontSize: "var(--fs-xs)", color: "var(--ink-on-dark-faint)" }}>{hint}</span>}
-      {error && <Alert variant="error" compact onLight={onLight}>{error}</Alert>}
+      {hint && !error && <span className="hint">{hint}</span>}
+      {error && <span className="err"><IconAlertCircle className="ic ic-14" />{error}</span>}
     </div>
   );
 }
 
-export interface InputProps extends InputHTMLAttributes<HTMLInputElement> { onLight?: boolean; invalid?: boolean; }
-export const Input = forwardRef<HTMLInputElement, InputProps>(function Input({ onLight, invalid, className, ...rest }, ref) {
-  return <input ref={ref} className={cx(styles.input, onLight && styles.onLight, className)} aria-invalid={invalid || undefined} {...rest} />;
+export interface InputProps extends InputHTMLAttributes<HTMLInputElement> { invalid?: boolean; }
+export const Input = forwardRef<HTMLInputElement, InputProps>(function Input({ invalid, className, ...rest }, ref) {
+  return (
+    <div className={cx("input", invalid && "is-error", className)}>
+      <input ref={ref} aria-invalid={invalid || undefined} {...rest} />
+    </div>
+  );
 });
 
-export const PasswordInput = forwardRef<HTMLInputElement, InputProps>(function PasswordInput({ onLight, invalid, className, ...rest }, ref) {
+export const PasswordInput = forwardRef<HTMLInputElement, InputProps>(function PasswordInput({ invalid, className, ...rest }, ref) {
   const [visible, setVisible] = useState(false);
   const uid = useId();
   return (
-    <div className={cx(styles.inputWrap, onLight && styles.onLight)}>
-      <input ref={ref} id={rest.id ?? uid} type={visible ? "text" : "password"}
-        className={cx(styles.input, onLight && styles.onLight, className)} aria-invalid={invalid || undefined}
-        style={{ paddingRight: "2.5rem" }} {...rest} />
-      <button type="button" className={styles.inputToggle} onClick={() => setVisible(v => !v)}
+    <div className={cx("input", invalid && "is-error", className)}>
+      <input ref={ref} id={rest.id ?? uid} type={visible ? "text" : "password"} aria-invalid={invalid || undefined} {...rest} />
+      <button type="button" className="input-btn" onClick={() => setVisible(v => !v)}
         aria-label={visible ? "Parolni yashirish" : "Parolni ko‘rsatish"} aria-pressed={visible} tabIndex={-1}>
-        {visible ? <IconEyeOff /> : <IconEye />}
+        {visible ? <IconEyeOff className="ic ic-16" /> : <IconEye className="ic ic-16" />}
       </button>
     </div>
   );
 });
 
-export interface SelectProps extends SelectHTMLAttributes<HTMLSelectElement> { onLight?: boolean; }
-export const Select = forwardRef<HTMLSelectElement, SelectProps>(function Select({ onLight, className, children, ...rest }, ref) {
+export type SelectProps = SelectHTMLAttributes<HTMLSelectElement>;
+export const Select = forwardRef<HTMLSelectElement, SelectProps>(function Select({ className, children, ...rest }, ref) {
   return (
-    <div className={cx(styles.selectWrap, onLight && styles.onLight)}>
-      <select ref={ref} className={cx(styles.input, styles.select, onLight && styles.onLight, className)} {...rest}>{children}</select>
-      <IconChevronDown className={styles.selectChevron} />
+    <div className={cx("input", className)}>
+      <select ref={ref} {...rest}>{children}</select>
+      <IconChevronDown className="ic ic-16" />
     </div>
   );
 });
 
 /* ---------------------------- Alert --------------------------------- */
 type AlertVariant = "info" | "success" | "error" | "warning";
+const ALERT_CLASS: Record<AlertVariant, string> = { info: "alert-info", success: "alert-ok", error: "alert-err", warning: "alert-warn" };
 const ALERT_ICON: Record<AlertVariant, ReactNode> = {
   info: <IconInfo />, success: <IconCheckCircle />, error: <IconAlertCircle />, warning: <IconAlertCircle />,
 };
-export function Alert({ variant = "info", onLight, compact, children }: { variant?: AlertVariant; onLight?: boolean; compact?: boolean; children: ReactNode }) {
+export function Alert({ variant = "info", compact, children }: { variant?: AlertVariant; compact?: boolean; children: ReactNode }) {
   return (
     <div role={variant === "error" ? "alert" : "status"}
-      className={cx(styles.alert, styles[`alert-${variant}`], onLight && styles.onLight)}
-      style={compact ? { padding: "0.5rem 0.75rem" } : undefined}>
+      className={cx("alert", ALERT_CLASS[variant])}
+      style={compact ? { padding: "8px 10px" } : undefined}>
       {ALERT_ICON[variant]}
       <div>{children}</div>
     </div>
@@ -107,40 +110,41 @@ export function Alert({ variant = "info", onLight, compact, children }: { varian
 }
 
 /* ---------------------------- Card --------------------------------- */
-export function Card({ onLight, pad = true, className, children, ...rest }: { onLight?: boolean; pad?: boolean; className?: string; children: ReactNode } & React.HTMLAttributes<HTMLDivElement>) {
-  return <div className={cx(styles.card, pad && styles.cardPad, onLight && styles.onLight, className)} {...rest}>{children}</div>;
+export function Card({ pad = true, className, children, ...rest }: { pad?: boolean; className?: string; children: ReactNode } & React.HTMLAttributes<HTMLDivElement>) {
+  return <div className={cx("card", pad && "card-bd", className)} {...rest}>{children}</div>;
 }
 
 /* ---------------------------- Badge --------------------------------- */
 type BadgeVariant = "neutral" | "accent" | "cyan" | "danger";
-export function Badge({ variant = "neutral", onLight, icon, children }: { variant?: BadgeVariant; onLight?: boolean; icon?: ReactNode; children: ReactNode }) {
-  return <span className={cx(styles.badge, styles[`badge-${variant}`], onLight && styles.onLight)}>{icon}{children}</span>;
+const BADGE_CLASS: Record<BadgeVariant, string | undefined> = { neutral: undefined, accent: "badge-info", cyan: "badge-info", danger: "badge-err" };
+export function Badge({ variant = "neutral", icon, children }: { variant?: BadgeVariant; icon?: ReactNode; children: ReactNode }) {
+  return <span className={cx("badge", BADGE_CLASS[variant])}>{icon}{children}</span>;
 }
 
 /* ---------------------------- EmptyState --------------------------------- */
-export function EmptyState({ icon, title, description, action, onLight }: { icon: ReactNode; title: string; description?: string; action?: ReactNode; onLight?: boolean }) {
+export function EmptyState({ icon, title, description, action }: { icon: ReactNode; title: string; description?: string; action?: ReactNode }) {
   return (
-    <div className={cx(styles.empty, onLight && styles.onLight)}>
-      <div className={styles.emptyIcon}>{icon}</div>
-      <h3>{title}</h3>
-      {description && <p>{description}</p>}
+    <div className="empty">
+      <div className="empty-art">{icon}</div>
+      <h3 className="t-h5">{title}</h3>
+      {description && <p className="t-bs c-3">{description}</p>}
       {action}
     </div>
   );
 }
 
 /* ---------------------------- Skeleton --------------------------------- */
-export function Skeleton({ width, height = "1rem", onLight, style }: { width?: string | number; height?: string | number; onLight?: boolean; style?: React.CSSProperties }) {
-  return <div className={cx(styles.skeleton, onLight && styles.onLight)} style={{ width, height, ...style }} aria-hidden="true" />;
+export function Skeleton({ width, height = "1rem", style }: { width?: string | number; height?: string | number; style?: React.CSSProperties }) {
+  return <div className="skel" style={{ width, height, ...style }} aria-hidden="true" />;
 }
 
 /* ---------------------------- Avatar --------------------------------- */
-export function Avatar({ src, alt = "", size = "2.25rem", fallback, onLight, className }: {
-  src?: string | null; alt?: string; size?: string; fallback: ReactNode; onLight?: boolean; className?: string;
+export function Avatar({ src, alt = "", size, fallback, className }: {
+  src?: string | null; alt?: string; size?: "sm" | "lg"; fallback: ReactNode; className?: string;
 }) {
   const [broken, setBroken] = useState(false);
   return (
-    <span className={cx(styles.avatar, onLight && styles.onLight, className)} style={{ width: size, height: size }}>
+    <span className={cx("avatar", size === "lg" && "avatar-lg", size === "sm" && "avatar-sm", className)}>
       {src && !broken ? (
         // next/image needs a static loader/dimensions config; this is a
         // small, dynamic, session-cookie-gated bitmap behind our own API
@@ -153,12 +157,12 @@ export function Avatar({ src, alt = "", size = "2.25rem", fallback, onLight, cla
 }
 
 /* ---------------------------- Pagination --------------------------------- */
-export function Pagination({ page, hasNext, onChange, disabled, onLight }: { page: number; hasNext: boolean; onChange: (page: number) => void; disabled?: boolean; onLight?: boolean }) {
+export function Pagination({ page, hasNext, onChange, disabled }: { page: number; hasNext: boolean; onChange: (page: number) => void; disabled?: boolean }) {
   return (
-    <nav className={cx(styles.pagination, onLight && styles.onLight)} aria-label="Sahifalash">
-      <Button variant="secondary" onLight={onLight} disabled={page <= 1 || disabled} onClick={() => onChange(page - 1)}>Oldingi</Button>
-      <span>{page}-sahifa</span>
-      <Button variant="secondary" onLight={onLight} disabled={!hasNext || disabled} onClick={() => onChange(page + 1)}>Keyingi</Button>
+    <nav className="pager" aria-label="Sahifalash" style={{ justifyContent: "center", marginTop: 24 }}>
+      <Button variant="secondary" disabled={page <= 1 || disabled} onClick={() => onChange(page - 1)}>Oldingi</Button>
+      <span className="t-bs c-2 tnum" style={{ padding: "0 8px" }}>{page}-sahifa</span>
+      <Button variant="secondary" disabled={!hasNext || disabled} onClick={() => onChange(page + 1)}>Keyingi</Button>
     </nav>
   );
 }

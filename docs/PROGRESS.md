@@ -24,10 +24,16 @@ Format: `[x]` tugadi, `[~]` boshlangan/qisman, `[ ]` boshlanmagan. Sessiya uzils
 - [x] Brauzerda tekshiruv: dev server xatosiz ishga tushdi, yangi oq fon (`--bg-canvas`) qo'llanganini, font/asset so'rovlarida xatolik yo'qligini tasdiqladim (backend ishga tushirilmagani sababli `/auth/me` 502 qaytardi — bu kutilgan, Faza 1ga aloqasi yo'q)
 - **Eslatma:** bu bosqichdan keyin mavjud sahifalar vizual jihatdan "buzilgan" ko'rinadi (eski `*.module.css`lar hali eski token nomlarini — `--bg-0`, `--accent`, `--sp-*` va h.k. — ishlatadi, ular endi mavjud emas). Bu kutilgan oraliq holat, Faza 2/3da har bir komponent/sahifa yangi klasslarga o'tkazilganda tuzatiladi.
 
-## Faza 2 — Umumiy komponentlar
-- [ ] Button/Input/Select/Badge/Alert/Toast/Modal/Tabs/Pagination/Table/Dropzone/FileItem/Steps/EmptyState/Skeleton/Avatar
-- [ ] `/dev/components` route
-- [ ] Comp-*.png bilan solishtirish
+## Faza 2 — Umumiy komponentlar (qisman tugadi)
+- [x] Ikonkalar: `app/icons.tsx` to'liq qayta yozildi — `antiplagiat-design/assets/icons/*.svg`dan haqiqiy path-data bilan (69 fayldan mos kelgan ~45 tasi), `.ic`/`.ic-14/-16/-24` klasslari orqali o'lchamlanadi. `IconMonitor` — dizaynda ekvivalenti yo'q (faol sessiyalar ro'yxati uchun), qo'lda chizilgan holicha qoldirildi (izoh kodda). `IconFlask` ishlatilmagani uchun o'chirildi.
+- [x] `ui/primitives.tsx` — Button/IconButton/Field/Input/PasswordInput/Select/Alert/Card/Badge/EmptyState/Skeleton/Avatar/Pagination to'liq `antiplagiat.css` klasslariga o'tkazildi (`.btn-*`, `.input`, `.field`, `.alert-*`, `.card`, `.badge-*`, `.empty`, `.skel`, `.avatar(+-lg/-sm)`, `.pager`). Ikki tomonlama (dark/light) `onLight` tushunchasi butunlay olib tashlandi — endi yagona oq fon tema (`GAP.md` §2), shu bilan bog'liq 24 ta chaqiruv joyi `corpus/page.tsx` va `report-view.tsx`da tozalandi.
+- [x] `ui/Dialog.tsx` (`.overlay`/`.modal`/`.modal-hd/-bd/-ft`), `ui/Dropzone.tsx` (`.drop`+girih fon), `ui/FileItem.tsx` (`.file`/`.file-ic` — endi SVG ikonka emas, kengaytma matni), `ui/Tabs.tsx` (`.tabs`/`.tab` — CSS o'zi animatsiya qiladi, qo'lda framer-motion indikatori kerak emas) qayta yozildi.
+- [x] Ishlatilmagan `ui/Metric.tsx` (hech qayerda import qilinmagan) va endi keraksiz `ui/ui.module.css` o'chirildi.
+- [x] `account-shell.tsx`dagi sessiya-tekshiruv spinneri yangi `.spin`/`.spin-lg` CSS doirasiga o'tkazildi.
+- [x] Lint + typecheck toza; brauzerda tekshirildi — login sahifasidagi Input/Button/Alert yangi dizayn bilan to'g'ri render bo'ldi (ko'k `.btn-primary`, qizil `.alert-err`, h.k.)
+- [ ] `/dev/components` route — hali yaratilmagan
+- [ ] `Comp-*.png` bilan rasman piksel solishtirish — hali qilinmagan (keyingi qadam)
+- **Eslatma:** `.select`/`.menu` (custom dropdown-trigger) va `.steps`/`.step-dot` (vertikal progress-tracker) klasslari ataylab ishlatilmadi — mavjud `Select` komponenti native `<select>` bo'lib qolmoqda (`.input` o'rash bilan), `.steps` esa Faza 3da "Yangi tekshiruv" yuklash oqimi qurilganda kerak bo'ladi.
 
 ## Faza 3 — Sahifalar
 - [ ] Login

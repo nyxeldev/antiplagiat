@@ -326,7 +326,7 @@ function AddDocumentDialog({ open, onClose, onAdded }: { open: boolean; onClose:
   return <Dialog open={open} onClose={close} title="Korpusga hujjat qo‘shish" wide>
     {confirmDiscard ? (
       <div className={styles.formGrid}>
-        <Alert variant="warning" onLight>Kiritilgan ma’lumotlar hali saqlanmagan. Oynani yopsangiz, ular yo‘qoladi.</Alert>
+        <Alert variant="warning" >Kiritilgan ma’lumotlar hali saqlanmagan. Oynani yopsangiz, ular yo‘qoladi.</Alert>
         <div style={{ display: "flex", justifyContent: "flex-end", gap: "var(--sp-3)" }}>
           <Button type="button" variant="secondary" onClick={() => setConfirmDiscard(false)}>Davom etish</Button>
           <Button type="button" variant="destructive" onClick={discard}>Tashlab ketish</Button>
@@ -347,51 +347,51 @@ function AddDocumentDialog({ open, onClose, onAdded }: { open: boolean; onClose:
           </div>
           {!file
             ? <Dropzone label="Fayl tanlang yoki shu yerga tashlang" hint="UTF-8 TXT, DOCX yoki matn qatlamli PDF, 10 MiB gacha."
-                accept=".txt,.docx,.pdf" onFiles={pick} onLight />
-            : <FileItem name={file.name} size={file.size} onRemove={() => setFile(null)} removeLabel="Faylni olib tashlash" onLight />}
+                accept=".txt,.docx,.pdf" onFiles={pick} />
+            : <FileItem name={file.name} size={file.size} onRemove={() => setFile(null)} removeLabel="Faylni olib tashlash" />}
         </div>
 
         <div className={styles.addDocFields}>
-          <Field label="Sarlavha" htmlFor="corpus-title" onLight>
-            <Input id="corpus-title" required maxLength={300} value={title} disabled={busy} onLight
+          <Field label="Sarlavha" htmlFor="corpus-title" >
+            <Input id="corpus-title" required maxLength={300} value={title} disabled={busy} 
               onChange={e => setTitle(e.target.value)} />
           </Field>
-          <Field label="Muallif (ixtiyoriy)" htmlFor="corpus-author" onLight>
-            <Input id="corpus-author" maxLength={300} value={author} disabled={busy} onLight
+          <Field label="Muallif (ixtiyoriy)" htmlFor="corpus-author" >
+            <Input id="corpus-author" maxLength={300} value={author} disabled={busy} 
               onChange={e => setAuthor(e.target.value)} />
           </Field>
-          <Field label="Turi" htmlFor="corpus-type" onLight>
-            <Select id="corpus-type" value={docType} disabled={busy} onLight onChange={e => setDocType(e.target.value)}>
+          <Field label="Turi" htmlFor="corpus-type" >
+            <Select id="corpus-type" value={docType} disabled={busy} onChange={e => setDocType(e.target.value)}>
               {Object.entries(DOC_TYPE_LABEL).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
             </Select>
           </Field>
-          <Field label="Yil (ixtiyoriy)" htmlFor="corpus-year" onLight>
-            <Input id="corpus-year" type="number" min={1900} max={2300} value={year} disabled={busy} onLight
+          <Field label="Yil (ixtiyoriy)" htmlFor="corpus-year" >
+            <Input id="corpus-year" type="number" min={1900} max={2300} value={year} disabled={busy} 
               onChange={e => setYear(e.target.value)} />
           </Field>
-          <Field label="Til belgisi" htmlFor="corpus-lang" onLight>
-            <Input id="corpus-lang" maxLength={32} value={language} disabled={busy} onLight
+          <Field label="Til belgisi" htmlFor="corpus-lang" >
+            <Input id="corpus-lang" maxLength={32} value={language} disabled={busy} 
               onChange={e => setLanguage(e.target.value)} />
           </Field>
-          <Field label="Manba izohi (ixtiyoriy)" htmlFor="corpus-note" onLight>
-            <Input id="corpus-note" maxLength={2000} value={sourceNote} disabled={busy} onLight
+          <Field label="Manba izohi (ixtiyoriy)" htmlFor="corpus-note" >
+            <Input id="corpus-note" maxLength={2000} value={sourceNote} disabled={busy} 
               onChange={e => setSourceNote(e.target.value)} />
           </Field>
           <Field label="Ruxsat asosi (majburiy)" htmlFor="corpus-permission"
-            hint="Bu hujjatni korpusga qo‘shish huquqi qayerdan kelganini qisqacha yozing." onLight>
-            <Input id="corpus-permission" required maxLength={2000} value={permissionBasis} disabled={busy} onLight
+            hint="Bu hujjatni korpusga qo‘shish huquqi qayerdan kelganini qisqacha yozing." >
+            <Input id="corpus-permission" required maxLength={2000} value={permissionBasis} disabled={busy} 
               onChange={e => setPermissionBasis(e.target.value)} />
           </Field>
           <Field label="Ko‘rinish darajasi" htmlFor="corpus-visibility"
-            hint="Faqat ma’lumot: moslik va foiz hisoblanadi, lekin hech qanday matn parchasi ko‘rsatilmaydi." onLight>
-            <Select id="corpus-visibility" value={visibility} disabled={busy} onLight onChange={e => setVisibility(e.target.value)}>
+            hint="Faqat ma’lumot: moslik va foiz hisoblanadi, lekin hech qanday matn parchasi ko‘rsatilmaydi." >
+            <Select id="corpus-visibility" value={visibility} disabled={busy} onChange={e => setVisibility(e.target.value)}>
               {Object.entries(VISIBILITY_LABEL).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
             </Select>
           </Field>
         </div>
       </div>
 
-      <Pop show={!!error}>{error && <Alert variant="error" onLight>{error}</Alert>}</Pop>
+      <Pop show={!!error}>{error && <Alert variant="error" >{error}</Alert>}</Pop>
 
       <div className={styles.addDocActions}>
         <Button type="button" variant="secondary" onClick={close} disabled={busy}>Bekor qilish</Button>
