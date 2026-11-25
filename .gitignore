@@ -37,3 +37,6 @@ skills-lock.json
 
 # Logs
 *.log
+
+# Design handoff (reference-only visual package, not shipped — see docs/decisions.md §26)
+/antiplagiat-design/

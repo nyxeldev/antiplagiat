@@ -333,6 +333,22 @@ Bu xaritalash haqiqiy legacy-shakldagi qatorlar ustida `backend/tests/test_role_
 
 **Testlar:** `test_accounts_api.py`ga to'rt yangi test klassi (to'liq ism, login o'zgartirish, rasm, sessiyalar), `test_role_permissions.py`ga yetti yangi qator (barchasi `require_user`).
 
+## 26. Dizayn tizimi migratsiyasi — `antiplagiat-design/` paketidan `frontend/`ga
+
+**Qaror (2026-11-26, foydalanuvchining to'liq tayyor dizayn paketini topshirishi bilan boshlangan vazifa):** Foydalanuvchi `antiplagiat-design/` papkasida to'liq tayyor UI dizayn paketi (CSS token tizimi, ~90 statik HTML ekran, screenshot'lar, ikonkalar) topshirdi va **"Mendan savol so'rama: qaror kerak bo'lsa, oqilona variantni tanla, DECISIONS.md ga yoz va davom et"** deb aniq ko'rsatma berdi. Shu sababli, bu bo'limdagi barcha qarorlar foydalanuvchidan so'ralmagan — paketning o'z `CLAUDE.md`si + backend kodidan tasdiqlangan faktlar asosida qabul qilingan. To'liq tadqiqot natijalari — [docs/GAP.md](GAP.md), bosqichli reja — [docs/PLAN.md](PLAN.md), holat — [docs/PROGRESS.md](PROGRESS.md).
+
+**10 ochiq savolga (DESIGN_SPEC.md §10) javoblar backend koddan tasdiqlangan** — to'liq ro'yxat `GAP.md` §1da. Qisqacha: fayl formati `.txt/.pdf/.docx` ≤10 MiB (dizayn "20 MB DOCX/PDF" taxminidan farqli); o'xshashlik darajasi bucket'i backendda yo'q — UI-konstanta sifatida saqlanadi; ko'p bosqichli progress-holat backendda yo'q — feature-flag ortida yashirin, yagona spinner ishlatiladi; bildirishnoma (bell) tizimi umuman yo'q — ikonka olib tashlanadi; PDF eksport yo'q — tugma qo'shilmaydi; super_admin faqat CLI orqali yaratiladi — admin panel select'ida ko'rsatilmaydi; foydalanuvchi maydon nomlari `username`/`full_name`/`kafedra_id`/`can_submit_to_corpus` (dizaynning `login`/`firstName`+`lastName`/`kafedraId`/`canProposeCorpus` taxminlari emas).
+
+**Rang rejimi almashtiriladi, portlanmaydi:** mavjud `frontend/app/tokens.css` to'liq qora fon (dark) tema edi; dizayn paketi to'liq oq fon (light) tema. Eski token-nomlar (`--bg-0`, `--ink-on-dark`, `--accent`, ...) `antiplagiat.css`dagi yangi semantik tokenlarga (`--bg-canvas`, `--text-primary`, `--sim-*`, ...) **butunlay almashtiriladi** — ikkisini parallel saqlash shart emas, chunki loyihada faqat bitta vizual tema bo'lishi kerak (DESIGN_SPEC muqobil tema haqida gapirmaydi).
+
+**Tailwind'ga emas, to'g'ridan-to'g'ri CSS custom-property qatlamiga portlanadi:** mavjud frontend CSS Modules + oddiy `:root` token fayli ishlatadi, Tailwind umuman yo'q (`package.json`da tasdiqlangan). `antiplagiat-design/CLAUDE.md`ning o'zi ikki variant taklif qiladi ("Tailwind temasi **yoki** CSS o'zgaruvchilari") — loyiha arxitekturasiga mos ravishda ikkinchisi tanlandi, token va klass nomlari o'zgarishsiz saqlanadi.
+
+**`antiplagiat-design/` git'da kuzatilmaydi:** repo'ning mavjud "AI agent tooling" `.gitignore` konventsiyasidan farqli alohida qator sifatida (`/antiplagiat-design/`, "Design handoff (reference-only, not shipped)" izohi bilan) qo'shiladi — bu workflow-ko'rsatma emas, vizual-ma'lumot arxivi, lekin baribir shipped loyiha qismi emas.
+
+**Har bir faza alohida branch/commit — `main`ga to'g'ridan-to'g'ri yo'q:** paketning o'z `CLAUDE.md`si va foydalanuvchi ko'rsatmasiga mos, `design/antiplagiat-v1-migration` branch'ida ishlanadi, `feature/roles-phase1-admin-panel` (PR #18) bilan aralashtirilmaydi.
+
+**Playwright o'rniga o'rnatilgan browser-pane:** bu sessiyada Playwright MCP tool mavjud emas — vizual tekshiruv (screenshot + o'lcham solishtirish) `mcp__Claude_Browser__*` tool'lari bilan amalga oshiriladi, funksional natija bir xil.
+
 ---
 
 *Eslatma: ushbu fayl faqat mahsulot/arxitektura qarorlarini qayd etadi. Agent ish uslubi, kodlash konventsiyalari va lokal muhit ko'rsatmalari repo tarkibiga kirmaydi (`.gitignore`). Operatsion tartiblar (zaxira/tiklash, loglar, production ishga tushirish) uchun [docs/operations.md](operations.md) qarang.*
