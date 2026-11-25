@@ -14,12 +14,15 @@ Format: `[x]` tugadi, `[~]` boshlangan/qisman, `[ ]` boshlanmagan. Sessiya uzils
 - [ ] `source/*.dc.html` interaktiv logika hali ko'rilmadi (Faza 3 upload/filter/modal uchun kerak)
 - [ ] `screenshots/` hali ko'rilmadi
 
-## Faza 1 — Token va font qatlami
-- [ ] `tokens.css` → `antiplagiat.css` token almashtirish
-- [ ] Font yuklash (Inter/Newsreader/JetBrains Mono)
-- [ ] `frontend/public/assets/` — icons/logo/favicon/girih ko'chirish
-- [ ] Global reset/utility klasslar
-- [ ] Build/lint tekshiruv
+## Faza 1 — Token va font qatlami (✅ tugadi)
+- [x] `tokens.css` → `antiplagiat.css` token almashtirish (to'liq, token/klass nomlari saqlangan)
+- [x] Font yuklash (Inter/Newsreader/JetBrains Mono — Google Fonts `@import`)
+- [x] `frontend/public/assets/` — icons (69 dona)/logo/favicon/girih ko'chirildi
+- [x] Global reset/utility klasslar (`.t-*`, `.c-*`, girih-fon utility'lari) — `antiplagiat.css`dan to'liq ko'chirildi
+- [x] `globals.css`dagi eskirgan `var(--accent)` havolasi olib tashlandi; `layout.tsx`ga favicon qo'shildi
+- [x] Build/lint tekshiruv: `npm run lint` va `npm run typecheck` ikkisi ham toza o'tdi
+- [x] Brauzerda tekshiruv: dev server xatosiz ishga tushdi, yangi oq fon (`--bg-canvas`) qo'llanganini, font/asset so'rovlarida xatolik yo'qligini tasdiqladim (backend ishga tushirilmagani sababli `/auth/me` 502 qaytardi — bu kutilgan, Faza 1ga aloqasi yo'q)
+- **Eslatma:** bu bosqichdan keyin mavjud sahifalar vizual jihatdan "buzilgan" ko'rinadi (eski `*.module.css`lar hali eski token nomlarini — `--bg-0`, `--accent`, `--sp-*` va h.k. — ishlatadi, ular endi mavjud emas). Bu kutilgan oraliq holat, Faza 2/3da har bir komponent/sahifa yangi klasslarga o'tkazilganda tuzatiladi.
 
 ## Faza 2 — Umumiy komponentlar
 - [ ] Button/Input/Select/Badge/Alert/Toast/Modal/Tabs/Pagination/Table/Dropzone/FileItem/Steps/EmptyState/Skeleton/Avatar

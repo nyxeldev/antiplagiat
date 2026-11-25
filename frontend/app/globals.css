@@ -1,6 +1,1 @@
 ﻿@import "./tokens.css";
-
-a {
-  color: var(--accent);
-  text-underline-offset: 0.2em;
-}
