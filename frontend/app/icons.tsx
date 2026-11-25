@@ -30,6 +30,8 @@ export const IconChevronRight = (p: IconProps) => <svg {...base} {...p}><path d=
 export const IconChevronDown = (p: IconProps) => <svg {...base} {...p}><path d="m6 9 6 6 6-6" /></svg>;
 export const IconChevronUp = (p: IconProps) => <svg {...base} {...p}><path d="m18 15-6-6-6 6" /></svg>;
 export const IconChevronLeft = (p: IconProps) => <svg {...base} {...p}><path d="m15 18-6-6 6-6" /></svg>;
+export const IconArrowRight = (p: IconProps) => <svg {...base} {...p}><path d="M5 12h14" /><path d="m12 5 7 7-7 7" /></svg>;
+export const IconArrowLeft = (p: IconProps) => <svg {...base} {...p}><path d="m12 19-7-7 7-7" /><path d="M19 12H5" /></svg>;
 export const IconHome = (p: IconProps) => <svg {...base} {...p}><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8" /><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /></svg>;
 export const IconHistory = (p: IconProps) => <svg {...base} {...p}><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" /><path d="M3 3v5h5" /><path d="M12 7v5l4 2" /></svg>;
 export const IconLogout = (p: IconProps) => <svg {...base} {...p}><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><path d="M16 17l5-5-5-5" /><path d="M21 12H9" /></svg>;

@@ -2,6 +2,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { api, ApiError } from "../lib/client-api";
 import Login from "./login/Login";
+import LoginSuccess from "./login/LoginSuccess";
 import AppShell from "./shell/AppShell";
 const SessionContext = createContext<() => void>(() => {});
 export const useSessionExpired = () => useContext(SessionContext);
@@ -26,6 +27,7 @@ export default function AccountShell({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null); const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false); const [error, setError] = useState<string | null>(null);
   const [loginName, setLoginName] = useState(""); const [password, setPassword] = useState("");
+  const [justLoggedIn, setJustLoggedIn] = useState(false);
   const epoch = useRef(0); const mutation = useRef(false);
   const expired = useCallback(() => { epoch.current++; setUser(null); setError("Session tugagan. Qayta kiring."); }, []);
   useEffect(() => {
@@ -55,13 +57,14 @@ export default function AccountShell({ children }: { children: ReactNode }) {
       // later refresh does, rather than duplicating get_profile's fields here.
       const profile = await api("/auth/me");
       setUser({ ...profile.user, avatar_version: Date.now() });
+      setJustLoggedIn(true);
     }
     catch (e) { setError(e instanceof Error ? e.message : "Kirish bajarilmadi."); }
     finally { setPassword(""); mutation.current = false; setBusy(false); }
   }
   async function logout() {
     if (mutation.current) return; mutation.current = true; epoch.current++; setBusy(true); setError(null);
-    try { await api("/auth/logout", { method: "POST" }); setUser(null); }
+    try { await api("/auth/logout", { method: "POST" }); setUser(null); setJustLoggedIn(false); }
     catch (e) { if (e instanceof ApiError && e.status === 401) setUser(null); else setError(e instanceof Error ? e.message : "Chiqish bajarilmadi."); } finally { mutation.current = false; setBusy(false); }
   }
   if (loading) return (
@@ -72,6 +75,7 @@ export default function AccountShell({ children }: { children: ReactNode }) {
   );
   if (!user) return <Login loginName={loginName} password={password} busy={busy} error={error}
     onLoginName={setLoginName} onPassword={setPassword} onSubmit={login} />;
+  if (justLoggedIn) return <LoginSuccess name={user.full_name || user.username} onContinue={() => setJustLoggedIn(false)} />;
   return <SessionContext.Provider value={expired}><RefreshContext.Provider value={refreshUser}><UserContext.Provider value={user}>
     <AppShell user={user} onLogout={logout} busy={busy} error={error}><div key={user.id}>{children}</div></AppShell>
   </UserContext.Provider></RefreshContext.Provider></SessionContext.Provider>;

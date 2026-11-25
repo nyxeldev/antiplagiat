@@ -36,7 +36,9 @@ Format: `[x]` tugadi, `[~]` boshlangan/qisman, `[ ]` boshlanmagan. Sessiya uzils
 - **Eslatma:** `.select`/`.menu` (custom dropdown-trigger) va `.steps`/`.step-dot` (vertikal progress-tracker) klasslari ataylab ishlatilmadi — mavjud `Select` komponenti native `<select>` bo'lib qolmoqda (`.input` o'rash bilan), `.steps` esa Faza 3da "Yangi tekshiruv" yuklash oqimi qurilganda kerak bo'ladi.
 
 ## Faza 3 — Sahifalar
-- [ ] Login
+- [x] Login — `app/login/Login.tsx`, `login.module.css`, yangi `LoginIllustration.tsx` (ikki hujjat kartasi + ulagich chiziqlar + "O'xshashlik 18%" pill, `screens/Login.html`dan aniq qiymatlar bilan), `LoginSuccess.tsx` (muvaffaqiyatli kirishdan keyingi qisqa "Xush kelibsiz" o'tish ekrani, `Login-Success.html` asosida, ~900ms’dan so'ng avtomatik davom etadi), yangi `app/logo.tsx` (logo-mark + wordmark, ikki rangli variant). Default/loading/error holatlari amalga oshirildi va brauzerda 1440×900 va 390×844’da `Login-Error-1440.png`/`Login-390.png`ga solishtirib tekshirildi — juda yaqin moslik (farq faqat quyida qayd etilgan "Bosh sahifa" havolasi). Lint+typecheck toza.
+  - **Ataylab qoldirilgan farq:** yuqori o'ng burchakdagi "← Bosh sahifa" havolasi hali qo'shilmadi — u `Landing.html`ga ishora qiladi, Landing esa PLAN.md bo'yicha Faza 3ning oxirgi sahifasi va hali mavjud emas. Landing qurilganda bu havola qo'shiladi (`docs/GAP.md`ga ham qayd etildi).
+  - Muvaffaqiyat (`LoginSuccess`) holati backend ishlamagani sababli real login bilan brauzerda sinalmadi — kod sharhi va mavjud primitivlar (Button/progress) orqali ishonchli, lekin hali jonli tasdiqlanmagan.
 - [ ] App shell
 - [ ] Yangi tekshiruv
 - [ ] Tarix

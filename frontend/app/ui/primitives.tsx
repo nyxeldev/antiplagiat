@@ -59,20 +59,22 @@ export function Field({ label, hint, error, children, htmlFor, optional }: Field
   );
 }
 
-export interface InputProps extends InputHTMLAttributes<HTMLInputElement> { invalid?: boolean; }
-export const Input = forwardRef<HTMLInputElement, InputProps>(function Input({ invalid, className, ...rest }, ref) {
+export interface InputProps extends InputHTMLAttributes<HTMLInputElement> { invalid?: boolean; icon?: ReactNode; }
+export const Input = forwardRef<HTMLInputElement, InputProps>(function Input({ invalid, icon, className, ...rest }, ref) {
   return (
     <div className={cx("input", invalid && "is-error", className)}>
+      {icon}
       <input ref={ref} aria-invalid={invalid || undefined} {...rest} />
     </div>
   );
 });
 
-export const PasswordInput = forwardRef<HTMLInputElement, InputProps>(function PasswordInput({ invalid, className, ...rest }, ref) {
+export const PasswordInput = forwardRef<HTMLInputElement, InputProps>(function PasswordInput({ invalid, icon, className, ...rest }, ref) {
   const [visible, setVisible] = useState(false);
   const uid = useId();
   return (
     <div className={cx("input", invalid && "is-error", className)}>
+      {icon}
       <input ref={ref} id={rest.id ?? uid} type={visible ? "text" : "password"} aria-invalid={invalid || undefined} {...rest} />
       <button type="button" className="input-btn" onClick={() => setVisible(v => !v)}
         aria-label={visible ? "Parolni yashirish" : "Parolni ko‘rsatish"} aria-pressed={visible} tabIndex={-1}>
