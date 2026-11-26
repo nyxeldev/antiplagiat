@@ -259,14 +259,21 @@ def list_documents(page=1, status="active", config=None, *, review_status=None, 
         page = 1
     offset = (page - 1) * PAGE_SIZE
     with database(config) as conn:
+        # The moderation queue (corpus/page.tsx's "Kutilayotgan takliflar" tab)
+        # needs to show who submitted each document -- a plain left join on
+        # users, not a new grant (users_select already grants SELECT on the
+        # whole table, see manage.py).
         rows = conn.execute(
-            "SELECT id,title,author_display,doc_type,year,language_hint,source_note,permission_basis,"
-            "original_filename,content_sha256,char_count,token_count,status,review_status,"
-            "rejection_reason,uploaded_by_user_id,kafedra_id,created_at,withdrawn_at"
-            " FROM antiplagiat.corpus_documents WHERE (%s='all' OR status=%s)"
-            " AND (%s::text IS NULL OR review_status=%s) AND (%s::uuid IS NULL OR uploaded_by_user_id=%s)"
-            " AND (NOT %s OR kafedra_id=%s OR kafedra_id IS NULL)"
-            " ORDER BY created_at DESC,id DESC LIMIT %s OFFSET %s",
+            "SELECT d.id,d.title,d.author_display,d.doc_type,d.year,d.language_hint,d.source_note,"
+            "d.permission_basis,d.original_filename,d.content_sha256,d.char_count,d.token_count,"
+            "d.status,d.review_status,d.rejection_reason,d.uploaded_by_user_id,d.kafedra_id,"
+            "d.created_at,d.withdrawn_at,u.username AS uploader_username,u.full_name AS uploader_full_name"
+            " FROM antiplagiat.corpus_documents d"
+            " LEFT JOIN antiplagiat.users u ON u.id = d.uploaded_by_user_id"
+            " WHERE (%s='all' OR d.status=%s)"
+            " AND (%s::text IS NULL OR d.review_status=%s) AND (%s::uuid IS NULL OR d.uploaded_by_user_id=%s)"
+            " AND (NOT %s OR d.kafedra_id=%s OR d.kafedra_id IS NULL)"
+            " ORDER BY d.created_at DESC,d.id DESC LIMIT %s OFFSET %s",
             (status, status, review_status, review_status, uploaded_by, uploaded_by,
              scope_active, scope_kafedra_id, PAGE_SIZE + 1, offset)).fetchall()
     return {"page": page, "has_next": len(rows) > PAGE_SIZE,

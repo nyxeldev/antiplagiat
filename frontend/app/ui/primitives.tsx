@@ -15,8 +15,11 @@ function cx(...parts: Array<string | false | undefined>) { return parts.filter(B
 type NonMotionButtonAttrs = Omit<ButtonHTMLAttributes<HTMLButtonElement>, "onDrag" | "onDragStart" | "onDragEnd" | "onAnimationStart" | "onAnimationEnd" | "onAnimationIteration">;
 
 /* ---------------------------- Button --------------------------------- */
-type ButtonVariant = "primary" | "secondary" | "destructive" | "ghost";
-const VARIANT_CLASS: Record<ButtonVariant, string> = { primary: "btn-primary", secondary: "btn-secondary", destructive: "btn-danger", ghost: "btn-ghost" };
+type ButtonVariant = "primary" | "secondary" | "destructive" | "destructive-soft" | "ghost";
+const VARIANT_CLASS: Record<ButtonVariant, string> = {
+  primary: "btn-primary", secondary: "btn-secondary", destructive: "btn-danger",
+  "destructive-soft": "btn-danger-soft", ghost: "btn-ghost",
+};
 export interface ButtonProps extends NonMotionButtonAttrs {
   variant?: ButtonVariant; loading?: boolean; icon?: ReactNode;
 }
