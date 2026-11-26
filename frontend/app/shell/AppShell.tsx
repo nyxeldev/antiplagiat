@@ -39,7 +39,7 @@ const ADMIN_SECTION: NavSection = { key: "boshqaruv", title: "Boshqaruv", items:
 export const CORPUS_MANAGEMENT_ROLES = new Set(["admin", "super_admin", "kafedra_mudiri"]);
 export const ADMIN_ROLES = new Set(["admin", "super_admin"]);
 
-const ROLE_META: Record<string, { label: string; cls: string; icon?: boolean }> = {
+export const ROLE_META: Record<string, { label: string; cls: string; icon?: boolean }> = {
   talaba: { label: "Talaba", cls: "role-talaba" },
   ustoz: { label: "Ustoz", cls: "role-ustoz" },
   kafedra_mudiri: { label: "Kafedra mudiri", cls: "role-mudir" },
@@ -55,7 +55,7 @@ function breadcrumbFor(pathname: string): { root: { label: string; href?: string
   if (pathname === "/corpus") return { root: { label: "Korpus" }, current: "Korpus boshqaruvi" };
   if (pathname === "/corpus/submit") return { root: { label: "Korpus" }, current: "Korpusga taklif" };
   if (pathname === "/admin") return { root: { label: "Boshqaruv" }, current: "Admin panel" };
-  return { root: { label: "Bosh sahifa", href: "/" }, current: "Antiplagiat" };
+  return { root: { label: "Bosh sahifa", href: "/" }, current: "404" };
 }
 
 type ShellUser = {

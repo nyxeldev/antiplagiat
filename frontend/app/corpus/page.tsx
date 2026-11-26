@@ -10,6 +10,7 @@ import { Alert, Avatar, Badge, Button, EmptyState, Field, Input, Pagination, Sel
 import { ConfirmDialog, Dialog } from "../ui/Dialog";
 import { Dropzone } from "../ui/Dropzone";
 import { FileItem } from "../ui/FileItem";
+import { NoAccess } from "../ui/NoAccess";
 
 const DOC_TYPE_LABEL: Record<string, string> = {
   bmi: "BMI", dissertatsiya: "Dissertatsiya", kurs_ishi: "Kurs ishi", maqola: "Maqola", boshqa: "Boshqa",
@@ -123,12 +124,7 @@ export default function CorpusAdmin() {
   }
 
   if (!user) return null;
-  if (!allowed) {
-    return <div className="card card-bd">
-      <EmptyState icon={<IconDatabase />} title="Ruxsat yo‘q"
-        description="Bu bo‘lim faqat administrator yoki korpus boshqaruvchisi uchun." />
-    </div>;
-  }
+  if (!allowed) return <NoAccess page="Korpus boshqaruvi" roles="kafedra mudiri va administratorlar" />;
 
   const needle = search.trim().toLocaleLowerCase("uz-UZ");
   const visibleItems = !data ? [] : data.items.filter(item =>

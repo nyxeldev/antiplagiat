@@ -4,10 +4,11 @@ import { api, ApiError } from "../../../lib/client-api";
 import { useSessionExpired, useUser } from "../../account-shell";
 import { IconSend, IconTrash, IconUpload } from "../../icons";
 import { Pop } from "../../motion";
-import { Alert, Button, Card, EmptyState, Field, IconButton, Input, Pagination, Select, Skeleton } from "../../ui/primitives";
+import { Alert, Button, EmptyState, Field, IconButton, Input, Pagination, Select, Skeleton } from "../../ui/primitives";
 import { ConfirmDialog } from "../../ui/Dialog";
 import { Dropzone } from "../../ui/Dropzone";
 import { FileItem } from "../../ui/FileItem";
+import { NoAccess } from "../../ui/NoAccess";
 
 const DOC_TYPE_LABEL: Record<string, string> = {
   bmi: "BMI", dissertatsiya: "Dissertatsiya", kurs_ishi: "Kurs ishi", maqola: "Maqola", boshqa: "Boshqa",
@@ -122,12 +123,7 @@ export default function SubmitCorpusDocument() {
   }
 
   if (!user) return null;
-  if (!allowed) {
-    return <Card>
-      <EmptyState icon={<IconUpload />} title="Ruxsat yo‘q"
-        description="Korpusga hujjat taklif qilish huquqini administrator berishi kerak." />
-    </Card>;
-  }
+  if (!allowed) return <NoAccess page="Korpusga taklif" roles="ruxsat berilgan ustozlar" />;
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 24 }}>

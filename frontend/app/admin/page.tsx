@@ -8,8 +8,9 @@ import {
   IconShield, IconUser, IconUserPlus, IconUsers,
 } from "../icons";
 import { Pop, Rise } from "../motion";
-import { Alert, Avatar, Button, Card, EmptyState, Field, IconButton, Input, Pagination, Select } from "../ui/primitives";
+import { Alert, Avatar, Button, EmptyState, Field, IconButton, Input, Pagination, Select } from "../ui/primitives";
 import { Dialog } from "../ui/Dialog";
+import { NoAccess } from "../ui/NoAccess";
 import pageStyles from "../page.module.css";
 
 const ROLE_LABEL: Record<string, string> = {
@@ -113,11 +114,7 @@ export default function AdminPanel() {
   const hasNext = page * PAGE_SIZE < total;
 
   if (!user) return null;
-  if (!allowed) {
-    return <Rise><Card>
-      <EmptyState icon={<IconShield />} title="Ruxsat yo‘q" description="Bu bo‘lim faqat administrator uchun." />
-    </Card></Rise>;
-  }
+  if (!allowed) return <Rise><NoAccess page="Admin panel" roles="administratorlar" /></Rise>;
 
   return <Rise>
     <div className="page-hd">
