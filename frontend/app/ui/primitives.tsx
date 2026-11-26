@@ -2,7 +2,8 @@
 import { motion } from "framer-motion";
 import { forwardRef, useId, useState, type ButtonHTMLAttributes, type CSSProperties, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from "react";
 import { tap } from "../motion";
-import { IconAlertCircle, IconCheckCircle, IconChevronDown, IconEye, IconEyeOff, IconInfo } from "../icons";
+import { IconAlertCircle, IconCheck, IconCheckCircle, IconChevronDown, IconEye, IconEyeOff, IconInfo } from "../icons";
+import primStyles from "./primitives.module.css";
 
 function cx(...parts: Array<string | false | undefined>) { return parts.filter(Boolean).join(" "); }
 
@@ -93,6 +94,21 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(function Select
     </div>
   );
 });
+
+/* ---------------------------- Checkbox --------------------------------- */
+export function Checkbox({ id, checked, onChange, disabled, children }: {
+  id?: string; checked: boolean; onChange: (checked: boolean) => void; disabled?: boolean; children: ReactNode;
+}) {
+  const autoId = useId(); const inputId = id ?? autoId;
+  return (
+    <label htmlFor={inputId} style={{ display: "flex", gap: 10, alignItems: "flex-start", cursor: disabled ? "default" : "pointer" }}>
+      <input id={inputId} type="checkbox" className={primStyles.checkInput} checked={checked} disabled={disabled}
+        onChange={event => onChange(event.target.checked)} />
+      <span className={cx("check", checked && "is-on")} aria-hidden="true">{checked && <IconCheck className="ic ic-14" />}</span>
+      <span>{children}</span>
+    </label>
+  );
+}
 
 /* ---------------------------- Alert --------------------------------- */
 type AlertVariant = "info" | "success" | "error" | "warning";

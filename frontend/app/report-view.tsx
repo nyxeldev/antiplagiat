@@ -1,5 +1,6 @@
 "use client";
 import { useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { percent } from "./format";
 import { Crossfade, Disclosure, Pop, Stagger, StaggerItem } from "./motion";
 import { useMediaQuery } from "./use-media-query";
 import { Alert, Badge, IconButton } from "./ui/primitives";
@@ -34,7 +35,6 @@ export type Report = {
   };
   excerpt_policy?: { context_chars: number; match_chars: number; report_context_budget_chars: number; note: string };
 };
-export const percent = (value: number) => `${value.toLocaleString("uz-UZ", { maximumFractionDigits: 2 })}%`;
 function place(location: Location) { return `${location.kind === "page" ? "Sahifa" : "Paragraf"} ${location.from}${location.from === location.to ? "" : `–${location.to}`}`; }
 
 /** N distinct hues so a reader can tell sources apart in the document view and

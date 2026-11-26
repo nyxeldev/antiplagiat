@@ -1,6 +1,7 @@
 "use client";
 import { AnimatePresence, motion, useReducedMotion, type Variants } from "framer-motion";
 import { useEffect, useState, type ReactNode } from "react";
+import { IconChevronRight } from "./icons";
 
 /** Shared easing/timing so every transition in the app feels like one hand drew it. */
 export const EASE = [0.16, 1, 0.3, 1] as const;
@@ -135,9 +136,9 @@ export function Disclosure({
           aria-hidden="true"
           animate={{ rotate: open ? 90 : 0 }}
           transition={{ duration: 0.2, ease: EASE_OUT }}
-          style={{ display: "inline-block", marginRight: "0.5em" }}
+          style={{ display: "inline-flex" }}
         >
-          ▸
+          <IconChevronRight className="ic ic-14" />
         </motion.span>
         {summary}
       </button>
