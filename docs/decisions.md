@@ -349,6 +349,12 @@ Bu xaritalash haqiqiy legacy-shakldagi qatorlar ustida `backend/tests/test_role_
 
 **Playwright o'rniga o'rnatilgan browser-pane:** bu sessiyada Playwright MCP tool mavjud emas — vizual tekshiruv (screenshot + o'lcham solishtirish) `mcp__Claude_Browser__*` tool'lari bilan amalga oshiriladi, funksional natija bir xil.
 
+**App shell (Faza 3) — `.nav .count` pending-son badge va MobileMenu subtitle ("5 ta taklif kutilmoqda") qo'shilmadi:** `corpus.list_documents()` (backend/corpus.py) faqat sahifalangan `has_next` qaytaradi, aniq umumiy sonni hisoblamaydi — yangi backend so'rov/endpoint qo'shish sof vizual-migratsiya doirasidan tashqari. Korpus boshqaruvi nav havolasi va mobil "Ko'proq" ro'yxatidagi mos band hozircha sonsiz/subtitle'siz ko'rsatiladi; `/corpus` sahifasining o'zi qurilganda (Faza 3 navbatidagi band) kerak bo'lsa alohida qarorga qaytiladi.
+
+**App shell — ≤1023px (planshet, 640–1023px oralig'i) uchun ochiladigan tortma (drawer) vizual ko'rinishi ixtiro qilindi:** `DESIGN_SPEC.md` §3 faqat "☰ drawer-trigger" deb so'z bilan tasvirlaydi, biroq `screens/*.html`da bu holatning piksel-aniq namunasi yo'q (faqat mobil ≤639px uchun `MobileMenu.html` "Ko'proq" to'liq ekrani bor). Shu sababli bu oraliq uchun eng oqilona yechim tanlandi: asosiy `.side` kontentini chap tomondan suriluvchi overlay panel (orqa fon qoraytirish bilan) sifatida qayta ishlatish — `frontend/app/shell/shell.module.css`dagi `.drawer`/`.backdrop` klasslari shu uchun, boshqa hech qanday dizayn klassi yoki sahifa bilan ziddiyatga kirmaydi.
+
+**App shell — mobil pastki tab-bar har doim rol-mustaqil 3 ta doimiy band (Tekshiruv/Tarix/Profil) + shart bo'lganda 4-"Ko'proq" band:** `screens/NewCheck.html` (talaba, qo'shimcha bo'lim yo'q) va `screens/MobileMenu.html` (kafedra mudiri, qo'shimcha bo'lim bor) solishtirilganda aniqlandi — qo'shimcha bo'limlar (Korpus/Boshqaruv) har doim mobil "Ko'proq" to'liq-ekran bo'limida, sidebar bilan bir xil guruhlash bilan ko'rsatiladi.
+
 ---
 
 *Eslatma: ushbu fayl faqat mahsulot/arxitektura qarorlarini qayd etadi. Agent ish uslubi, kodlash konventsiyalari va lokal muhit ko'rsatmalari repo tarkibiga kirmaydi (`.gitignore`). Operatsion tartiblar (zaxira/tiklash, loglar, production ishga tushirish) uchun [docs/operations.md](operations.md) qarang.*

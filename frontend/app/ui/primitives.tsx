@@ -1,6 +1,6 @@
 "use client";
 import { motion } from "framer-motion";
-import { forwardRef, useId, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from "react";
+import { forwardRef, useId, useState, type ButtonHTMLAttributes, type CSSProperties, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from "react";
 import { tap } from "../motion";
 import { IconAlertCircle, IconCheckCircle, IconChevronDown, IconEye, IconEyeOff, IconInfo } from "../icons";
 
@@ -141,19 +141,26 @@ export function Skeleton({ width, height = "1rem", style }: { width?: string | n
 }
 
 /* ---------------------------- Avatar --------------------------------- */
-export function Avatar({ src, alt = "", size, fallback, className }: {
-  src?: string | null; alt?: string; size?: "sm" | "lg"; fallback: ReactNode; className?: string;
+function initialsOf(name: string): string {
+  const words = name.match(/[\p{L}][\p{L}'’ʻ]*/gu) ?? [];
+  if (words.length === 0) return "";
+  if (words.length === 1) return words[0]!.slice(0, 2).toUpperCase();
+  return (words[0]!.slice(0, 1) + words[1]!.slice(0, 1)).toUpperCase();
+}
+
+export function Avatar({ src, alt = "", size, name, fallback, className, style }: {
+  src?: string | null; alt?: string; size?: "sm" | "lg"; name?: string; fallback?: ReactNode; className?: string; style?: CSSProperties;
 }) {
   const [broken, setBroken] = useState(false);
   return (
-    <span className={cx("avatar", size === "lg" && "avatar-lg", size === "sm" && "avatar-sm", className)}>
+    <span style={style} className={cx("avatar", size === "lg" && "avatar-lg", size === "sm" && "avatar-sm", className)}>
       {src && !broken ? (
         // next/image needs a static loader/dimensions config; this is a
         // small, dynamic, session-cookie-gated bitmap behind our own API
         // proxy, not a next/image-optimizable asset.
         // eslint-disable-next-line @next/next/no-img-element
         <img src={src} alt={alt} onError={() => setBroken(true)} />
-      ) : fallback}
+      ) : name ? initialsOf(name) : fallback}
     </span>
   );
 }
