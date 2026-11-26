@@ -217,11 +217,29 @@ def set_corpus_submission_access(user_id, enabled, config=None):
            "can_submit_to_corpus": row["can_submit_to_corpus"]}
 
 
+def _guarded_update(conn, statement, params, user_id):
+    """Shared by set_role/set_kafedra/set_enabled/admin's set_full_name: each
+    UPDATE already excludes role='super_admin' in its WHERE clause (CLAUDE.md
+    "Super admin accounts cannot be edited by anyone"), so a RETURNING miss is
+    ambiguous -- either the id doesn't exist, or it does but is protected.
+    This one extra SELECT tells the two apart so the protected case gets a
+    clean 403 ("Himoyalangan hisob") instead of a misleading 404.
+    """
+    row = conn.execute(statement, params).fetchone()
+    if row:
+        return row
+    existing = conn.execute("SELECT role FROM antiplagiat.users WHERE id=%s", (user_id,)).fetchone()
+    if existing and existing["role"] == "super_admin":
+        raise ServiceError("forbidden", "Super admin hisobini hech kim o‘zgartira olmaydi.", 403)
+    raise ServiceError("not_found", "Foydalanuvchi topilmadi.", 404)
+
+
 def set_role(user_id, role, config=None):
     """Admin panel (roles-phase1 3-bosqich, docs/decisions.md Sect.20) role
     reassignment by id. super_admin is refused here on purpose -- the runtime
     DB grant alone does not stop it, so this is the one place that does;
     manage.py assign_role (CLI, privileged DB password) stays the only way.
+    A super_admin TARGET is refused too (see _guarded_update).
     """
     if role not in ROLES or role == "super_admin":
         raise ServiceError("validation_error", "Noma'lum yoki ruxsat etilmagan rol.", 400)
@@ -230,10 +248,9 @@ def set_role(user_id, role, config=None):
     except (ValueError, TypeError, AttributeError):
         raise ServiceError("not_found", "Foydalanuvchi topilmadi.", 404) from None
     with database(config) as conn:
-        row = conn.execute("UPDATE antiplagiat.users SET role=%s WHERE id=%s RETURNING id,username,role",
-                           (role, user_id)).fetchone()
-    if not row:
-        raise ServiceError("not_found", "Foydalanuvchi topilmadi.", 404)
+        row = _guarded_update(conn, "UPDATE antiplagiat.users SET role=%s"
+                              " WHERE id=%s AND role<>'super_admin' RETURNING id,username,role",
+                              (role, user_id), user_id)
     return {"id": str(row["id"]), "username": row["username"], "role": row["role"]}
 
 
@@ -244,7 +261,8 @@ def set_kafedra(user_id, qisqa_kodi, config=None):
     only ever assigns to a real kafedra, so this is a separate implementation
     rather than a shared one. Existence is checked explicitly rather than
     relying on the FK violation, so a bad code is a clean 404, not a
-    persistence.database()-sanitized 503.
+    persistence.database()-sanitized 503. A super_admin TARGET is refused too
+    (see _guarded_update).
     """
     try:
         user_id = str(uuid.UUID(str(user_id)))
@@ -258,10 +276,9 @@ def set_kafedra(user_id, qisqa_kodi, config=None):
             if not kafedra:
                 raise ServiceError("not_found", "Bunday qisqa koddagi kafedra topilmadi.", 404)
             kafedra_id = kafedra["id"]
-        row = conn.execute("UPDATE antiplagiat.users SET kafedra_id=%s WHERE id=%s RETURNING id,username,kafedra_id",
-                           (kafedra_id, user_id)).fetchone()
-    if not row:
-        raise ServiceError("not_found", "Foydalanuvchi topilmadi.", 404)
+        row = _guarded_update(conn, "UPDATE antiplagiat.users SET kafedra_id=%s"
+                              " WHERE id=%s AND role<>'super_admin' RETURNING id,username,kafedra_id",
+                              (kafedra_id, user_id), user_id)
     return {"id": str(row["id"]), "username": row["username"],
            "kafedra_id": str(row["kafedra_id"]) if row["kafedra_id"] else None}
 
@@ -277,7 +294,8 @@ def set_enabled(user_id, enabled, actor_id, config=None):
 
     Self-disable is refused: an admin locking out their own only working
     account, with no one else around to re-enable it, is a foot-gun this
-    function closes rather than one the UI merely discourages.
+    function closes rather than one the UI merely discourages. A super_admin
+    TARGET is refused too (see _guarded_update).
     """
     try:
         user_id = str(uuid.UUID(str(user_id)))
@@ -286,11 +304,36 @@ def set_enabled(user_id, enabled, actor_id, config=None):
     if not enabled and user_id == str(actor_id):
         raise ServiceError("validation_error", "O‘z akkauntingizni o‘chira olmaysiz.", 400)
     with database(config) as conn:
-        row = conn.execute("UPDATE antiplagiat.users SET enabled=%s WHERE id=%s RETURNING id,username,enabled",
-                           (bool(enabled), user_id)).fetchone()
-    if not row:
-        raise ServiceError("not_found", "Foydalanuvchi topilmadi.", 404)
+        row = _guarded_update(conn, "UPDATE antiplagiat.users SET enabled=%s"
+                              " WHERE id=%s AND role<>'super_admin' RETURNING id,username,enabled",
+                              (bool(enabled), user_id), user_id)
     return {"id": str(row["id"]), "username": row["username"], "enabled": row["enabled"]}
+
+
+def admin_set_full_name(user_id, full_name, config=None):
+    """Admin panel (roles-phase1 Sect.32) editing ANOTHER account's full name
+    from the "Foydalanuvchini tahrirlash" dialog -- distinct from the
+    self-service set_full_name() below (which accounts/profile editing always
+    calls with their OWN id and is intentionally not super_admin-guarded,
+    since editing your own name isn't "someone else editing you"). A
+    super_admin TARGET is refused here (see _guarded_update).
+    """
+    try:
+        user_id = str(uuid.UUID(str(user_id)))
+    except (ValueError, TypeError, AttributeError):
+        raise ServiceError("not_found", "Foydalanuvchi topilmadi.", 404) from None
+    if not isinstance(full_name, str):
+        raise ServiceError("validation_error", "full_name satr bo‘lishi kerak.", 400)
+    cleaned = full_name.strip()
+    if cleaned and any(unicodedata.category(c).startswith("C") for c in cleaned):
+        raise ServiceError("validation_error", "To‘liq ism boshqaruv belgilarini o‘z ichiga ololmaydi.", 400)
+    if cleaned and not 1 <= len(cleaned) <= 120:
+        raise ServiceError("validation_error", "To‘liq ism 1-120 belgi bo‘lishi kerak.", 400)
+    with database(config) as conn:
+        row = _guarded_update(conn, "UPDATE antiplagiat.users SET full_name=%s"
+                              " WHERE id=%s AND role<>'super_admin' RETURNING id,full_name",
+                              (cleaned or None, user_id), user_id)
+    return {"id": str(row["id"]), "full_name": row["full_name"]}
 
 
 def change_password(user_id, old_password, new_password, config=None):

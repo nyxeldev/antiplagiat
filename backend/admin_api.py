@@ -35,10 +35,11 @@ async def _read_json_body(request):
 
 
 @router.get("/admin/users")
-def search_users(request: Request, q: str = ""):
+def search_users(request: Request, q: str = "", role: str = "", kafedra: str = "", page: int = 1):
     admin = auth.require_admin(request)
     rate_limit.enforce(admin["id"], "admin")
-    return JSONResponse({"items": manage.search_users(None, q)}, headers=HEADERS)
+    return JSONResponse(manage.search_users(None, q, role=role or None, kafedra_qisqa_kodi=kafedra or None,
+                                            page=page), headers=HEADERS)
 
 
 @router.post("/admin/users")
@@ -57,7 +58,27 @@ async def create_account(request: Request):
         raise ServiceError("username_taken", str(error), 409) from None
     except ValueError as error:
         raise ServiceError("validation_error", str(error), 400) from None
+    # roles-phase1 Sect.32: design'ning "Yangi foydalanuvchi" oynasi
+    # to'liq ism/kafedra/korpusga-taklif-ruxsatini bitta formada yig'adi;
+    # bular ixtiyoriy -- bo'lmasa shu uch amal shunchaki o'tkazib yuboriladi.
+    full_name = body.get("full_name")
+    if isinstance(full_name, str) and full_name.strip():
+        auth.admin_set_full_name(user_id, full_name)
+    qisqa_kodi = body.get("qisqa_kodi")
+    if isinstance(qisqa_kodi, str) and qisqa_kodi.strip():
+        auth.set_kafedra(user_id, qisqa_kodi)
+    can_submit_to_corpus = body.get("can_submit_to_corpus")
+    if role == "ustoz" and isinstance(can_submit_to_corpus, bool) and can_submit_to_corpus:
+        auth.set_corpus_submission_access(user_id, True)
     return JSONResponse({"id": str(user_id), "username": username, "role": role}, headers=HEADERS, status_code=201)
+
+
+@router.post("/admin/users/{user_id}/full-name")
+async def set_full_name(request: Request, user_id: str):
+    admin = await run_in_threadpool(auth.require_admin, request)
+    rate_limit.enforce(admin["id"], "admin")
+    body = await _read_json_body(request)
+    return JSONResponse(auth.admin_set_full_name(user_id, body.get("full_name")), headers=HEADERS)
 
 
 @router.post("/admin/users/{user_id}/role")
@@ -89,8 +110,23 @@ def list_kafedra(request: Request):
     admin = auth.require_admin(request)
     rate_limit.enforce(admin["id"], "admin")
     rows = departments.listing(None)
-    return JSONResponse({"items": [{"id": str(row["id"]), "nomi": row["nomi"], "qisqa_kodi": row["qisqa_kodi"],
-                                    "created_at": row["created_at"].isoformat()} for row in rows]}, headers=HEADERS)
+    return JSONResponse({"items": [{
+        "id": str(row["id"]), "nomi": row["nomi"], "qisqa_kodi": row["qisqa_kodi"],
+        "created_at": row["created_at"].isoformat(), "user_count": row["user_count"],
+        "mudiri": {"id": str(row["mudiri_id"]), "username": row["mudiri_username"],
+                   "full_name": row["mudiri_full_name"]} if row["mudiri_id"] else None,
+    } for row in rows]}, headers=HEADERS)
+
+
+@router.post("/admin/kafedra/{kafedra_id}/nomi")
+async def rename_kafedra(request: Request, kafedra_id: str):
+    admin = await run_in_threadpool(auth.require_admin, request)
+    rate_limit.enforce(admin["id"], "admin")
+    body = await _read_json_body(request)
+    try:
+        return JSONResponse(departments.rename(None, kafedra_id, body.get("nomi")), headers=HEADERS)
+    except ValueError as error:
+        raise ServiceError("validation_error", str(error), 400) from None
 
 
 @router.post("/admin/kafedra")

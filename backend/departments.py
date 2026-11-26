@@ -39,10 +39,37 @@ def add(config, nomi, qisqa_kodi):
 
 
 def listing(config):
+    """roles-phase1 Sect.32: admin panelning "Kafedralar" jadvali uchun har
+    bir kafedraga biriktirilgan foydalanuvchilar sonini va (bo'lsa) birinchi
+    kafedra_mudiri hisobini ham qaytaradi -- ikkisi ham faqat o'qish, yangi
+    grant talab qilmaydi (users_select allaqachon butun jadvalni qamraydi).
+    """
     with database(config) as conn:
         rows = conn.execute(
-            "SELECT id, nomi, qisqa_kodi, created_at FROM antiplagiat.kafedra ORDER BY nomi").fetchall()
+            "SELECT k.id, k.nomi, k.qisqa_kodi, k.created_at, count(u.id) AS user_count,"
+            " m.id AS mudiri_id, m.username AS mudiri_username, m.full_name AS mudiri_full_name"
+            " FROM antiplagiat.kafedra k"
+            " LEFT JOIN antiplagiat.users u ON u.kafedra_id = k.id"
+            " LEFT JOIN LATERAL (SELECT id, username, full_name FROM antiplagiat.users"
+            "  WHERE kafedra_id = k.id AND role = 'kafedra_mudiri' ORDER BY username LIMIT 1) m ON true"
+            " GROUP BY k.id, m.id, m.username, m.full_name ORDER BY k.nomi").fetchall()
     return rows
+
+
+def rename(config, kafedra_id, nomi):
+    nomi = nomi.strip() if isinstance(nomi, str) else ""
+    if not nomi or len(nomi) > NAME_MAX:
+        raise ValueError(f"Kafedra nomi bo‘sh bo‘lmasligi va {NAME_MAX} belgidan oshmasligi kerak.")
+    try:
+        kafedra_id = uuid.UUID(str(kafedra_id))
+    except (ValueError, TypeError, AttributeError):
+        raise ServiceError("not_found", "Kafedra topilmadi.", 404) from None
+    with database(config) as conn:
+        row = conn.execute("UPDATE antiplagiat.kafedra SET nomi=%s WHERE id=%s RETURNING id, nomi",
+                           (nomi, kafedra_id)).fetchone()
+    if not row:
+        raise ServiceError("not_found", "Kafedra topilmadi.", 404)
+    return {"id": str(row["id"]), "nomi": row["nomi"]}
 
 
 def assign_user(config, username, qisqa_kodi):

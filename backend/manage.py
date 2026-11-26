@@ -251,6 +251,11 @@ def migrate(config, runtime_role="antiplagiat_app", *, check=False, diagnostic=N
                     ("users_avatar_access", "GRANT UPDATE(avatar, avatar_mime) ON antiplagiat.users TO {}"),
                     ("users_username_access", "GRANT UPDATE(username) ON antiplagiat.users TO {}"),
                     ("kafedra_access", "GRANT SELECT, INSERT ON antiplagiat.kafedra TO {}"),
+                    # roles-phase1 (docs/decisions.md Sect.32): admin panelning
+                    # "Kafedralar" bo'limida nomini tahrirlash -- qisqa_kodi
+                    # o'zgarmas identifikator sifatida qoladi, shuning uchun
+                    # faqat nomi ustuniga UPDATE beriladi.
+                    ("kafedra_nomi_access", "GRANT UPDATE(nomi) ON antiplagiat.kafedra TO {}"),
                     ("sessions_access", "GRANT SELECT, INSERT, DELETE ON antiplagiat.sessions TO {}"),
                     ("reports_access", "GRANT SELECT, INSERT ON antiplagiat.reports TO {}"),
                     ("reports_purge", "GRANT UPDATE(snapshot, deleted_at) ON antiplagiat.reports TO {}"),
@@ -309,21 +314,36 @@ def create_user(config, username, password, role="talaba"):
     return user_id
 
 
-def search_users(config, query, limit=20):
-    """Admin panel (roles-phase1 3-bosqich, docs/decisions.md Sect.20) uchun
-    login bo'yicha qidiruv -- parol xeshi hech qachon qaytarilmaydi.
+def search_users(config, query, role=None, kafedra_qisqa_kodi=None, page=1, page_size=10):
+    """Admin panel (roles-phase1 3-bosqich, docs/decisions.md Sect.20 va
+    Sect.32's pagination/role/kafedra filters) uchun login bo'yicha qidiruv --
+    parol xeshi hech qachon qaytarilmaydi.
     """
+    from backend.auth import ROLES
+    page = max(1, int(page))
+    where, params = ["u.username ILIKE %s"], [f"%{query}%"]
+    if role in ROLES:
+        where.append("u.role = %s")
+        params.append(role)
+    if kafedra_qisqa_kodi:
+        where.append("k.qisqa_kodi = %s")
+        params.append(kafedra_qisqa_kodi)
+    where_sql = " AND ".join(where)
     with database(config) as conn:
+        total = conn.execute(
+            f"SELECT count(*) AS n FROM antiplagiat.users u"
+            f" LEFT JOIN antiplagiat.kafedra k ON k.id = u.kafedra_id WHERE {where_sql}", params).fetchone()["n"]
         rows = conn.execute(
-            "SELECT u.id, u.username, u.full_name, u.role, u.can_submit_to_corpus, u.enabled,"
-            " u.kafedra_id, k.nomi AS kafedra_nomi"
-            " FROM antiplagiat.users u LEFT JOIN antiplagiat.kafedra k ON k.id = u.kafedra_id"
-            " WHERE u.username ILIKE %s ORDER BY u.username LIMIT %s",
-            (f"%{query}%", limit)).fetchall()
-    return [{"id": str(row["id"]), "username": row["username"], "full_name": row["full_name"], "role": row["role"],
-            "can_submit_to_corpus": row["can_submit_to_corpus"], "enabled": row["enabled"],
-            "kafedra_id": str(row["kafedra_id"]) if row["kafedra_id"] else None,
-            "kafedra_nomi": row["kafedra_nomi"]} for row in rows]
+            f"SELECT u.id, u.username, u.full_name, u.role, u.can_submit_to_corpus, u.enabled,"
+            f" u.kafedra_id, k.nomi AS kafedra_nomi"
+            f" FROM antiplagiat.users u LEFT JOIN antiplagiat.kafedra k ON k.id = u.kafedra_id"
+            f" WHERE {where_sql} ORDER BY u.username LIMIT %s OFFSET %s",
+            [*params, page_size, (page - 1) * page_size]).fetchall()
+    return {"items": [{"id": str(row["id"]), "username": row["username"], "full_name": row["full_name"],
+                       "role": row["role"], "can_submit_to_corpus": row["can_submit_to_corpus"],
+                       "enabled": row["enabled"], "kafedra_id": str(row["kafedra_id"]) if row["kafedra_id"] else None,
+                       "kafedra_nomi": row["kafedra_nomi"]} for row in rows],
+           "total": total, "page": page, "page_size": page_size}
 
 
 def corpus_manager_user_id(config, username):

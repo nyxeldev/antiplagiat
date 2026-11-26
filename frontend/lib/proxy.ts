@@ -55,7 +55,15 @@ export async function proxy(request: NextRequest, path: string) {
     if (path === "/reports") url.search = request.nextUrl.search;
     if (path === "/admin/users" && request.method === "GET") {
       const q = request.nextUrl.searchParams.get("q");
-      if (q) url.search = `q=${encodeURIComponent(q.slice(0, 64))}`;
+      const role = request.nextUrl.searchParams.get("role");
+      const kafedra = request.nextUrl.searchParams.get("kafedra");
+      const page = request.nextUrl.searchParams.get("page");
+      const parts: string[] = [];
+      if (q) parts.push(`q=${encodeURIComponent(q.slice(0, 64))}`);
+      if (role) parts.push(`role=${encodeURIComponent(role.slice(0, 32))}`);
+      if (kafedra) parts.push(`kafedra=${encodeURIComponent(kafedra.slice(0, 32))}`);
+      if (page && /^[0-9]+$/.test(page)) parts.push(`page=${page}`);
+      if (parts.length) url.search = parts.join("&");
     }
     if (path === "/corpus/documents") {
       const page = request.nextUrl.searchParams.get("page");

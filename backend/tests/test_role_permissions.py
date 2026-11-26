@@ -45,11 +45,13 @@ ENDPOINTS = [
     ("POST", "/users/{user_id}/corpus-submission-access", "require_admin"),
     ("GET", "/admin/users", "require_admin"),
     ("POST", "/admin/users", "require_admin"),
+    ("POST", "/admin/users/{user_id}/full-name", "require_admin"),
     ("POST", "/admin/users/{user_id}/role", "require_admin"),
     ("POST", "/admin/users/{user_id}/kafedra", "require_admin"),
     ("POST", "/admin/users/{user_id}/enabled", "require_admin"),
     ("GET", "/admin/kafedra", "require_admin"),
     ("POST", "/admin/kafedra", "require_admin"),
+    ("POST", "/admin/kafedra/{kafedra_id}/nomi", "require_admin"),
 ]
 
 
