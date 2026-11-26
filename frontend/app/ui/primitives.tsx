@@ -133,8 +133,11 @@ export function Card({ pad = true, className, children, ...rest }: { pad?: boole
 }
 
 /* ---------------------------- Badge --------------------------------- */
-type BadgeVariant = "neutral" | "accent" | "cyan" | "danger";
-const BADGE_CLASS: Record<BadgeVariant, string | undefined> = { neutral: undefined, accent: "badge-info", cyan: "badge-info", danger: "badge-err" };
+type BadgeVariant = "neutral" | "accent" | "cyan" | "danger" | "ok" | "warning" | "outline";
+const BADGE_CLASS: Record<BadgeVariant, string | undefined> = {
+  neutral: undefined, accent: "badge-info", cyan: "badge-info", danger: "badge-err",
+  ok: "badge-ok", warning: "badge-warn", outline: "badge-outline",
+};
 export function Badge({ variant = "neutral", icon, children }: { variant?: BadgeVariant; icon?: ReactNode; children: ReactNode }) {
   return <span className={cx("badge", BADGE_CLASS[variant])}>{icon}{children}</span>;
 }

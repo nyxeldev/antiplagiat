@@ -1,6 +1,5 @@
-﻿/* Small set of page-level utility classes still shared across screens.
-   Component-level styles now live in app/ui/ui.module.css and the
-   screen-specific modules (shell/, login/, report.module.css, history/). */
+﻿/* Small set of page-level utility classes still shared across screens not
+   yet migrated to the antiplagiat-design system (profile/, corpus/, admin/). */
 
 .sectionHeading { display: flex; justify-content: space-between; gap: var(--sp-4); align-items: baseline; flex-wrap: wrap; margin-bottom: var(--sp-4); }
 .sectionHeading h2 { margin: 0; font-size: var(--fs-xl); }

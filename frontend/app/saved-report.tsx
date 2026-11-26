@@ -1,18 +1,20 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
 import { api, ApiError } from "../lib/client-api";
 import { useSessionExpired } from "./account-shell";
-import { IconSearch, IconTrash } from "./icons";
-import { Rise } from "./motion";
+import { absoluteDateTime } from "./format";
+import { IconAlertCircle, IconCalendar, IconFile, IconPlus, IconSearch } from "./icons";
+import { Button, EmptyState, Skeleton } from "./ui/primitives";
 import ReportView, { type Report } from "./report-view";
-import { Alert, Button, Card, EmptyState, Skeleton } from "./ui/primitives";
-import { ConfirmDialog } from "./ui/Dialog";
+
 export default function SavedReport({ id }: { id: string }) {
-  const expired = useSessionExpired(); const router = useRouter(); const [report, setReport] = useState<Report | null>(null);
-  const [error, setError] = useState<string | null>(null); const [notFound, setNotFound] = useState(false);
-  const [busy, setBusy] = useState(false); const [version, setVersion] = useState(0); const [confirming, setConfirming] = useState(false);
+  const expired = useSessionExpired();
+  const [report, setReport] = useState<Report | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [notFound, setNotFound] = useState(false);
+  const [version, setVersion] = useState(0);
+
   useEffect(() => {
     const controller = new AbortController();
     api(`/reports/${id}`, { signal: controller.signal }).then(result => { setReport(result); setError(null); setNotFound(false); }).catch(e => {
@@ -20,25 +22,59 @@ export default function SavedReport({ id }: { id: string }) {
       if (e instanceof ApiError && e.status === 401) { expired(); return; }
       if (e instanceof ApiError && e.status === 404) { setNotFound(true); return; }
       setReport(null); setError(e instanceof Error ? e.message : "Hisobot olinmadi.");
-    }); return () => controller.abort();
+    });
+    return () => controller.abort();
   }, [id, version, expired]);
-  async function remove() {
-    if (busy) return; setBusy(true); setError(null);
-    try { await api(`/reports/${id}`, { method: "DELETE" }); setConfirming(false); setReport(null); router.replace("/history"); }
-    catch (e) { if (e instanceof ApiError && e.status === 401) expired(); else setError(e instanceof Error ? e.message : "O‘chirish bajarilmadi."); } finally { setBusy(false); }
+
+  if (notFound) {
+    return (
+      <EmptyState icon={<IconSearch className="ic" />} title="Hisobot topilmadi"
+        description="Bu hisobot mavjud emas, o‘chirilgan yoki sizga tegishli emas."
+        action={<Link className="btn btn-primary" href="/history"><IconSearch className="ic" />Tarixga qaytish</Link>} />
+    );
   }
-  return <>
-    <Rise><Card style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "1rem", flexWrap: "wrap" }}>
-      <Link href="/history">← Tarixga qaytish</Link>
-      {report && <Button variant="destructive" icon={<IconTrash />} disabled={busy} onClick={() => setConfirming(true)}>Hisobotni o‘chirish</Button>}
-    </Card></Rise>
-    {error && <div style={{ marginTop: "1.5rem" }}><Alert variant="error">{error} <button onClick={() => { setReport(null); setVersion(version + 1); }} style={{ background: "none", border: 0, color: "inherit", textDecoration: "underline", cursor: "pointer", font: "inherit" }}>Qayta urinish</button></Alert></div>}
-    {notFound && <Rise delay={0.05}><Card style={{ marginTop: "1.5rem" }}>
-      <EmptyState icon={<IconSearch />} title="Hisobot topilmadi" description="Bu hisobot mavjud emas, o‘chirilgan yoki sizga tegishli emas." />
-    </Card></Rise>}
-    {!report && !error && !notFound && <Rise delay={0.05}><Card style={{ marginTop: "1.5rem" }}><Skeleton height="2.5rem" style={{ marginBottom: "1rem" }} /><Skeleton height="8rem" /></Card></Rise>}
-    {report && <Rise delay={0.08}><div style={{ marginTop: "1.5rem" }}><ReportView key={report.report_id} report={report} /></div></Rise>}
-    <ConfirmDialog open={confirming} onClose={() => setConfirming(false)} onConfirm={remove} busy={busy}
-      title="Hisobotni o‘chirish" confirmLabel="O‘chirish" description="Hisobot va undagi matnlar butunlay o‘chiriladi. Bu amalni qaytarib bo‘lmaydi." />
-  </>;
+
+  if (error) {
+    return (
+      <EmptyState icon={<IconAlertCircle className="ic" />} tone="danger" title="Hisobotni yuklab bo‘lmadi"
+        description="Server bilan aloqa uzildi. Internet aloqasini tekshirib, qayta urinib ko‘ring."
+        action={<Button variant="secondary" onClick={() => { setError(null); setVersion(v => v + 1); }}>Qayta urinish</Button>} />
+    );
+  }
+
+  if (!report) {
+    return (
+      <div style={{ display: "flex", flexDirection: "column", gap: 24 }}>
+        <div className="card" style={{ padding: 28, display: "flex", gap: 36, alignItems: "center" }} aria-busy="true" aria-label="Hisobot yuklanmoqda">
+          <Skeleton width={148} height={148} style={{ borderRadius: "50%" }} />
+          <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 16 }}>
+            <Skeleton height={16} width="40%" />
+            <Skeleton height={10} width="90%" />
+            <Skeleton height={10} width="70%" />
+          </div>
+        </div>
+        <Skeleton height={320} />
+      </div>
+    );
+  }
+
+  const when = absoluteDateTime(report.created_at);
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 24 }}>
+      <div className="page-hd" style={{ alignItems: "flex-start" }}>
+        <div className="ttl" style={{ maxWidth: 880 }}>
+          <span className="t-over c-brand">Tekshiruv hisoboti</span>
+          <h1 className="t-h1 balance">{report.document.name}</h1>
+          <div style={{ display: "flex", gap: 16, flexWrap: "wrap", alignItems: "center" }} className="t-bs c-3">
+            <span style={{ display: "inline-flex", gap: 6, alignItems: "center" }}><IconCalendar className="ic ic-16" />{when.date} · {when.time}</span>
+            <span style={{ display: "inline-flex", gap: 6, alignItems: "center" }}><IconFile className="ic ic-16" />{report.document.name}</span>
+            <span className="t-monos">ID {report.report_id.slice(0, 8).toUpperCase()}</span>
+          </div>
+        </div>
+        <Link className="btn btn-secondary" href="/"><IconPlus className="ic" />Yangi tekshiruv</Link>
+      </div>
+
+      <ReportView key={report.report_id} report={report} />
+    </div>
+  );
 }
