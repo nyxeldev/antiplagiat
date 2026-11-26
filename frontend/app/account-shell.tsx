@@ -1,6 +1,8 @@
 "use client";
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { usePathname } from "next/navigation";
 import { api, ApiError } from "../lib/client-api";
+import Landing from "./landing/Landing";
 import Login from "./login/Login";
 import LoginSuccess from "./login/LoginSuccess";
 import AppShell from "./shell/AppShell";
@@ -24,6 +26,7 @@ export const useUser = () => useContext(UserContext);
 const RefreshContext = createContext<() => void>(() => {});
 export const useRefreshUser = () => useContext(RefreshContext);
 export default function AccountShell({ children }: { children: ReactNode }) {
+  const pathname = usePathname();
   const [user, setUser] = useState<User | null>(null); const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false); const [error, setError] = useState<string | null>(null);
   const [loginName, setLoginName] = useState(""); const [password, setPassword] = useState("");
@@ -73,8 +76,11 @@ export default function AccountShell({ children }: { children: ReactNode }) {
       <span className="t-bs">Session tekshirilmoqda…</span>
     </div>
   );
-  if (!user) return <Login loginName={loginName} password={password} busy={busy} error={error}
-    onLoginName={setLoginName} onPassword={setPassword} onSubmit={login} />;
+  if (!user) {
+    if (pathname === "/") return <Landing />;
+    return <Login loginName={loginName} password={password} busy={busy} error={error}
+      onLoginName={setLoginName} onPassword={setPassword} onSubmit={login} />;
+  }
   if (justLoggedIn) return <LoginSuccess name={user.full_name || user.username} onContinue={() => setJustLoggedIn(false)} />;
   return <SessionContext.Provider value={expired}><RefreshContext.Provider value={refreshUser}><UserContext.Provider value={user}>
     <AppShell user={user} onLogout={logout} busy={busy} error={error}><div key={user.id}>{children}</div></AppShell>

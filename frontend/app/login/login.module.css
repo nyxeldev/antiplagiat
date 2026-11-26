@@ -18,7 +18,7 @@
 .visualNote { position: relative; color: var(--lapis-300); display: flex; gap: 8px; align-items: center; }
 
 .formSide { flex: 1 1 50%; background: #fff; display: flex; flex-direction: column; min-width: 0; }
-.mobileBrand { display: none; align-items: center; gap: 10px; padding: 28px 32px; }
+.topRow { display: flex; justify-content: space-between; align-items: center; padding: 28px 32px; }
 .formWrap { flex: 1; display: flex; align-items: center; justify-content: center; padding: 24px 24px 48px; }
 .formCard { width: 100%; max-width: 400px; display: flex; flex-direction: column; gap: 28px; }
 .heading { display: flex; flex-direction: column; gap: 8px; }
@@ -30,6 +30,3 @@
 .infoBox p { margin-top: 1px; }
 .footer { padding: 0 32px 24px; text-align: center; }
 
-@media (max-width: 1023px) {
-  .mobileBrand { display: flex; }
-}

@@ -1,6 +1,7 @@
 "use client";
 import type { FormEvent } from "react";
-import { IconAlertCircle, IconArrowRight, IconKey, IconShieldCheck, IconUser } from "../icons";
+import Link from "next/link";
+import { IconAlertCircle, IconArrowLeft, IconArrowRight, IconKey, IconShieldCheck, IconUser } from "../icons";
 import { Brand, LogoMark, Wordmark } from "../logo";
 import { Rise } from "../motion";
 import { Alert, Button, Field, Input, PasswordInput } from "../ui/primitives";
@@ -28,8 +29,13 @@ export default function Login({
         <p className={`t-cap ${styles.visualNote}`}>Yuqoridagi tasvir illyustrativ — haqiqiy tekshiruv natijasi emas.</p>
       </section>
       <section className={styles.formSide}>
-        <div className={`show-md ${styles.mobileBrand}`}>
-          <LogoMark size={28} /><Wordmark size={20} />
+        <div className={styles.topRow}>
+          <Link href="/" className="show-md" style={{ display: "inline-flex", alignItems: "center", gap: 10 }}>
+            <LogoMark size={28} /><Wordmark size={20} />
+          </Link>
+          <Link className="btn btn-ghost btn-sm" href="/">
+            <IconArrowLeft className="ic ic-16" />Bosh sahifa
+          </Link>
         </div>
         <div className={styles.formWrap}>
           <Rise className={styles.formCard}>
