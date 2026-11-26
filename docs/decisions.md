@@ -419,6 +419,26 @@ Bu xaritalash haqiqiy legacy-shakldagi qatorlar ustida `backend/tests/test_role_
 
 **Testlar:** backend o'zgarmagani uchun yangi backend test kerak emas; frontend `npm run lint`/`tsc --noEmit` ikkisi ham toza. Brauzerda (vaqtinchalik, committed emas, keyin bekor qilingan `dev-shell-preview-tmp` marshruti + `/api/auth/me`ni mock qiluvchi `window.fetch` orqali, haqiqiy `AccountShell` konteksti bilan) 1440×900 va 390×844'da tasdiqlandi: to'liq ism/login inline-tahrirlash almashinuvi, parol checklist'ining real qoidalarga mos jonli rang o'zgarishi, rasm olib tashlash va sessiyalarni bekor qilish tasdiqlash oynalari, mobil bir-ustunli joylashuv.
 
+## 30. Korpusga taklif (/corpus/submit) sahifasi migratsiyasi
+
+**Backendga hech qanday o'zgartirish kiritilmadi:** `corpus_api.py`ning `TEXT_FIELDS` ro'yxati allaqachon `author_display`/`year`/`source_note`ni qabul qilardi, lekin eski frontend ularni hech qachon yubormagan edi — bu PR faqat mavjud, test qilingan backend maydonlarini frontend formasiga ulaydi, yangi backend funksiyasi qo'shmaydi.
+
+**Muallif(lar)/Nashr yili/Izoh maydonlari qo'shildi — dizaynda bor, eski kodda yo'q edi:** `corpus.py::metadata_errors()` bu uch maydonni ixtiyoriy deb belgilaydi (faqat uzunlik chegarasi, majburiylik tekshiruvi yo'q) — korpus boshqaruvi sahifasining o'zidagi admin "hujjat qo'shish" shaklida ham xuddi shunday ixtiyoriy (`frontend/app/corpus/page.tsx`dagi `AddDocumentDialog`). Shuning uchun bu uchta maydon dizayndagi joylashuvda qo'shildi, lekin dizayndagi "*" (majburiy) belgisi ularga qo'yilmadi — ular haqiqatda majburiy emas, va loyihada boshqa hech bir joyda "*" konventsiyasi ishlatilmaydi (talab doim `required` atributi + ixtiyoriy maydonlarda "ixtiyoriy" yorlig'i orqali ko'rsatiladi).
+
+**"Ruxsat asosi" va "Ko'rinish darajasi" maydonlari dizaynda yo'q, lekin saqlanadi:** `screens/CorpusSubmit.html`da bu ikkisi umuman ko'rsatilmagan, lekin `permission_basis` backendda MAJBURIY (usiz so'rov har doim rad etiladi) va `visibility` haqiqiy, keyinchalik hisobotlarda matn ko'rsatish-yashirishga ta'sir qiluvchi funksiya — ikkalasi ham "Hujjat ma'lumotlari" kartasida, dizayn tokenlari bilan saqlanadi.
+
+**Ko'rib chiquvchi — dizayndagi "faqat kafedra mudiri" o'rniga "kafedra mudiri yoki administrator":** `backend/auth.py::CORPUS_MANAGEMENT_ROLES = {"admin","super_admin","kafedra_mudiri"}` — admin/super_admin ham taklifni ko'rib chiqa oladi, shuning uchun info-alert va muvaffaqiyat xabari matni shunga mos to'g'rilandi.
+
+**Holat-belgisi (badge) ranglari dizaynga mos to'g'rilandi:** eski kod "Kutilmoqda"/"Tasdiqlangan" uchun ikkalasiga ham ko'k (`badge-info`) rang ishlatgan edi — `CorpusSubmit.html`dagi haqiqiy ranglarga (`badge-warn` kutilmoqda, `badge-ok` tasdiqlangan, `badge-err` rad etilgan) va `.dot` belgisiga mos tuzatildi (`History.html`dagi bir xil naqsh, `frontend/app/history/page.tsx`da ham ishlatilgan). "Bekor qilingan"/"Korpusdan chiqarilgan" (dizaynda yo'q, bekor qilish funksiyasi uchun ixtiro qilingan holatlar) neytral kulrang `badge`da qoladi.
+
+**Mening takliflarim ro'yxatida yil ko'rsatiladi, backend buni allaqachon qaytargan:** `corpus.list_documents()` javobi `year`ni allaqachon o'z ichiga oladi — eski frontend turi (`Submission`) buni e'tiborsiz qoldirgan edi. Endi "{tur} · {yil} · yuborilgan {sana}" formatida ko'rsatiladi, `Report.html`/`History.html` uslubidagi sana formatlashga (`toLocaleDateString("uz-UZ")`) mos.
+
+**Xato holatini oldindan oldini olish — dizayndagi "2 ta maydonni to'ldiring" post-submit xato banneri o'rniga tugma oldindan o'chirilgan:** `CorpusSubmit-Error.html` majburiy maydonlar bo'sh holda yuborilgandan keyingi xato holatini ko'rsatadi. Mavjud kodda "Taklifni yuborish" tugmasi fayl/sarlavha/ruxsat-asosi to'ldirilmaguncha allaqachon o'chirilgan (`disabled`) edi — bu holatni umuman yuzaga kelishiga yo'l qo'ymaydi, shuning uchun saqlanadi (server xatosi uchun umumiy `Alert variant="error"` baribir mavjud).
+
+**Eski `corpus.module.css`/`submit.module.css`ga bog'liqlik butunlay olib tashlandi:** `corpus.module.css` eski (hali migratsiya qilinmagan) `/corpus` (Korpus boshqaruvi) sahifasi bilan ham baham ko'rilgani uchun o'zgartirilmadi/o'chirilmadi — bu sahifa PLAN.md navbatidagi keyingi bosqich. `submit.module.css` esa faqat shu sahifaga tegishli bo'lgani uchun butunlay o'chirildi, yangi sahifa faqat global dizayn klasslari + inline uslublardan foydalanadi (boshqa migratsiya qilingan sahifalar bilan bir xil naqsh).
+
+**Testlar:** backend o'zgarmagani uchun yangi backend test kerak emas; frontend `npm run lint`/`tsc --noEmit` ikkisi ham toza. Brauzerda (vaqtinchalik, committed emas, keyin bekor qilingan `dev-shell-preview-tmp` marshruti + olti xil holatni (kutilmoqda/tasdiqlangan/rad etilgan+sabab/bekor qilingan/korpusdan chiqarilgan) qamrovchi `window.fetch` mock orqali) 1440×900 va 390×844'da tasdiqlandi: fayl tanlash (nomdan avtomatik sarlavha), to'liq shaklni to'ldirib yuborish (yangi element ro'yxat boshida paydo bo'lishi), bekor qilish tasdiqlash oynasi, mobil bir-ustunli joylashuv.
+
 ---
 
 *Eslatma: ushbu fayl faqat mahsulot/arxitektura qarorlarini qayd etadi. Agent ish uslubi, kodlash konventsiyalari va lokal muhit ko'rsatmalari repo tarkibiga kirmaydi (`.gitignore`). Operatsion tartiblar (zaxira/tiklash, loglar, production ishga tushirish) uchun [docs/operations.md](operations.md) qarang.*
