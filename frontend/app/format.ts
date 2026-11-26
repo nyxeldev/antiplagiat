@@ -24,6 +24,19 @@ export function simBucket(percent: number): "low" | "mid" | "high" {
   return "high";
 }
 
+/** "25.11.2026" + "01:42" -- the absolute two-line date/time format used by
+ * the history table (as opposed to relativeDay()'s "Bugun/Kecha" form). */
+export function absoluteDateTime(iso: string): { date: string; time: string } {
+  const d = new Date(iso);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return {
+    // Built by hand (not toLocaleDateString) -- uz-UZ's ICU date order isn't
+    // guaranteed DD.MM.YYYY across environments, and the design's table is.
+    date: `${pad(d.getDate())}.${pad(d.getMonth() + 1)}.${d.getFullYear()}`,
+    time: d.toLocaleTimeString("uz-UZ", { hour: "2-digit", minute: "2-digit", hour12: false }),
+  };
+}
+
 export function fileSizeLabel(bytes: number): string {
   const mb = bytes / (1024 * 1024);
   return `${mb.toLocaleString("uz-UZ", { maximumFractionDigits: 1, minimumFractionDigits: 1 })} MB`;

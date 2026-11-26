@@ -62,7 +62,7 @@ def save(owner, key, digest, snapshot):
 
 def history(owner, page):
     with database() as conn:
-        rows = conn.execute("SELECT id,created_at,algorithm_version,normalization_version,snapshot->'document'->>'name' AS name,snapshot->>'coverage_percent' AS coverage_percent FROM antiplagiat.reports WHERE owner_id=%s AND deleted_at IS NULL ORDER BY created_at DESC,id DESC LIMIT 21 OFFSET %s", (owner, (page - 1) * 20)).fetchall()
+        rows = conn.execute("SELECT id,created_at,algorithm_version,normalization_version,snapshot->'document'->>'name' AS name,snapshot->'document'->>'format' AS format,snapshot->>'coverage_percent' AS coverage_percent FROM antiplagiat.reports WHERE owner_id=%s AND deleted_at IS NULL ORDER BY created_at DESC,id DESC LIMIT 21 OFFSET %s", (owner, (page - 1) * 20)).fetchall()
     return {"page": page, "has_next": len(rows) > 20,
             "items": [{**r, "id": str(r["id"]), "created_at": r["created_at"].isoformat(),
                        "coverage_percent": float(r["coverage_percent"])} for r in rows[:20]]}

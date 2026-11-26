@@ -2,7 +2,7 @@
 import { motion } from "framer-motion";
 import { forwardRef, useId, useState, type ButtonHTMLAttributes, type CSSProperties, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from "react";
 import { tap } from "../motion";
-import { IconAlertCircle, IconCheck, IconCheckCircle, IconChevronDown, IconEye, IconEyeOff, IconInfo } from "../icons";
+import { IconAlertCircle, IconCheck, IconCheckCircle, IconChevronDown, IconChevronLeft, IconChevronRight, IconEye, IconEyeOff, IconInfo } from "../icons";
 import primStyles from "./primitives.module.css";
 
 function cx(...parts: Array<string | false | undefined>) { return parts.filter(Boolean).join(" "); }
@@ -140,10 +140,10 @@ export function Badge({ variant = "neutral", icon, children }: { variant?: Badge
 }
 
 /* ---------------------------- EmptyState --------------------------------- */
-export function EmptyState({ icon, title, description, action }: { icon: ReactNode; title: string; description?: string; action?: ReactNode }) {
+export function EmptyState({ icon, title, description, action, tone }: { icon: ReactNode; title: string; description?: string; action?: ReactNode; tone?: "danger" }) {
   return (
     <div className="empty">
-      <div className="empty-art">{icon}</div>
+      <div className="empty-art" style={tone === "danger" ? { background: "var(--red-50)", color: "var(--red-600)" } : undefined}>{icon}</div>
       <h3 className="t-h5">{title}</h3>
       {description && <p className="t-bs c-3">{description}</p>}
       {action}
@@ -185,9 +185,13 @@ export function Avatar({ src, alt = "", size, name, fallback, className, style }
 export function Pagination({ page, hasNext, onChange, disabled }: { page: number; hasNext: boolean; onChange: (page: number) => void; disabled?: boolean }) {
   return (
     <nav className="pager" aria-label="Sahifalash" style={{ justifyContent: "center", marginTop: 24 }}>
-      <Button variant="secondary" disabled={page <= 1 || disabled} onClick={() => onChange(page - 1)}>Oldingi</Button>
-      <span className="t-bs c-2 tnum" style={{ padding: "0 8px" }}>{page}-sahifa</span>
-      <Button variant="secondary" disabled={!hasNext || disabled} onClick={() => onChange(page + 1)}>Keyingi</Button>
+      <button type="button" aria-label="Oldingi" disabled={page <= 1 || disabled} onClick={() => onChange(page - 1)}>
+        <IconChevronLeft className="ic ic-16" />
+      </button>
+      <button type="button" className="is-on" aria-current="page" disabled={disabled} onClick={() => onChange(page)}>{page}</button>
+      <button type="button" aria-label="Keyingi" disabled={!hasNext || disabled} onClick={() => onChange(page + 1)}>
+        <IconChevronRight className="ic ic-16" />
+      </button>
     </nav>
   );
 }
