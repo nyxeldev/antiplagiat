@@ -65,9 +65,9 @@ Format: `[x]` tugadi, `[~]` boshlangan/qisman, `[ ]` boshlanmagan. Sessiya uzils
   - **Ataylab qoldirilgan/qo'shilgan farqlar** (`docs/decisions.md` §34da batafsil): statistika/aloqa bo'limidagi barcha `[qavs ichidagi joy egallovchilar]` o'zgarishsiz saqlandi (dizayn ataylab shunday belgilagan); FAQ javob matnlaridan to'rttasi statik `screens/Landing.html` eksportida yo'q edi, `source/Landing.dc.html` shablonidan tiklandi.
 
 ## Faza 4 — Yakuniy tekshiruv va hujjatlashtirish
-- [ ] 1920/1280/768px R-* solishtirish
-- [ ] README.md "Dizayn tizimi" bo'limi
-- [ ] Yakuniy hisobot foydalanuvchiga
+- [x] 1920/1280/768px R-* solishtirish — `antiplagiat-design/screenshots/desktop/R-*.png` to'liq to'plami (12 fayl) tekshirildi: Landing/Yangi tekshiruv/Hisobot 768+1280+1920px'da, Admin/Tarix/Login 768px'da (bu uchtasining R-* namunasi faqat shu kenglikda mavjud). Ikkita vaqtinchalik (committed emas, tekshirilgandan keyin butunlay o'chirilgan) preview marshruti orqali — biri oddiy foydalanuvchi, biri admin sessiyasi mock qilib — har bir sahifa real `AppShell`/komponent daraxti bilan tekshirildi. Natija: barcha 12 holat mos keldi, haqiqiy buzilish topilmadi; Admin jadvalidagi tab-son badge'i (`.tab .count`) kichik screenshot siqilishida vizual tor ko'rinib, DOM geometriyasi (`getBoundingClientRect`) orqali haqiqiy overlap yo'qligi alohida tasdiqlandi (soxta signal). Mobil `R-*-390` to'plami (8 fayl) alohida qayta tekshirilmadi — bu kenglik har bir fazada allaqachon to'liq sinovdan o'tgan (`docs/PROGRESS.md`dagi har bir sahifa bandi), faqat ikkita holat (`R-AdminCreate`/`R-Processing`) reference sifatida qayta ko'rib chiqildi — ikkisi ham oldin qabul qilingan, hujjatlashtirilgan farqlarga (bitta `full_name` maydoni, honest spinner) mos kelgani tasdiqlandi, yangi muammo yo'q.
+- [x] README.md "Dizayn tizimi" bo'limi — qo'shildi (`README.md`, "Frontendni ishga tushirish" va "Backendni ishga tushirish" bo'limlari orasida): manba/ustuvorlik tartibi, token/shrift/ikonka konventsiyasi, ko'chirish tartibi va tekshiruv metodologiyasi, tegishli hujjatlar jadvali (`decisions.md`/`PLAN.md`/`PROGRESS.md`/`GAP.md`), asosiy ataylab qoldirilgan farqlar qisqacha ro'yxati.
+- [x] Yakuniy hisobot foydalanuvchiga — shu suhbatda taqdim etildi.
 
 ## Hozirgi holat (2026-11-26)
 Faza 0 tugadi. Keyingi qadam — Faza 1: token portlash. `GAP.md` §1dagi barcha qarorlar backend koddan tasdiqlangan, qo'shimcha tasdiqlash kerak emas.

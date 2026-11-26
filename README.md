@@ -287,6 +287,25 @@ Oldingi prototip bosqichida 27 ta haqiqiy HTTP tekshiruvi o‘tgan; yangi bosqic
 
 O‘rnatishdagi npm audit ESLint dependency zanjirida 5 ta yuqori darajadagi topilmani ko‘rsatdi (`braces` orqali); avtomatik majburiy downgrade qo‘llanmadi. `npm.cmd audit --omit=dev` esa 0 ta zaiflik ko‘rsatdi. Generator tanlagan ESLint 9.39.5 uchun npm qo‘llab-quvvatlash muddati tugaganligi haqida ogohlantirdi.
 
+## Dizayn tizimi
+
+`design/antiplagiat-v1-migration` branchida frontend eski custom qora-tema dizaynidan untracked `antiplagiat-design/` paketidagi yangi, to‘liq spetsifikatsiyalangan dizaynga ko‘chirildi — **faqat vizual/CSS qatlam**; mavjud React/Next.js komponent tuzilishi, routing, auth va API-chaqiruv mantig‘i o‘zgarishsiz saqlangan. `antiplagiat-design/CLAUDE.md` — dizayn-hand-off manbalarining ustuvorlik tartibi (PDF funksional spetsifikatsiya > screenshotlar > `screens/*.html` > `design/antiplagiat.css`/`tokens.json` > `source/*.dc.html` > `docs/DESIGN_SPEC.md`).
+
+`design/antiplagiat.css` tokenlari (`--bg-*`, `--text-*`, `--border-*`, `--icon-*`, `--sim-*`, `--hl-*` va h.k.) `frontend/app/globals.css`ga 1:1 ko‘chirildi; komponentlarda faqat shu semantik tokenlar ishlatiladi, hardcoded hex yo‘q. Shriftlar — Newsreader (sarlavha/raqam/hisobot matni), Inter (UI), JetBrains Mono (ID/sana/foiz), Google Fonts orqali yuklanadi. Ikonkalar `assets/icons/*.svg`dan `app/icons.tsx`ga haqiqiy path-data bilan ko‘chirilgan (24px grid, 2px stroke, `currentColor`). `prefers-reduced-motion` hurmat qilinadi.
+
+Ko‘chirish tartibi (`antiplagiat-design/CLAUDE.md`dagi belgilangan ketma-ketlik bo‘yicha, hammasi tugadi): Login → App shell → Yangi tekshiruv → Tarix → Hisobot → Profil → Korpusga taklif → Korpus boshqaruvi → Admin panel → 403/404 → Landing. Har bir sahifa alohida commit, har birida `npm run lint`/`npx tsc --noEmit` toza va brauzerda 1440×900 + 390×844’da `screenshots/`dagi mos fayl bilan solishtirilgan tasdiq bor; Landing/Yangi tekshiruv/Hisobot qo‘shimcha ravishda 768/1280/1920px’da `screenshots/desktop/R-*` boardlari bilan, Admin/Tarix/Login esa 768px’da solishtirildi (`antiplagiat-design/CLAUDE.md`dagi 5-qadam talabi).
+
+Dizayn talab qilgan, lekin backendda mavjud bo‘lmagan kichik funksiyalar (masalan `reports.history()`ning `format` maydoni, kafedra nomini o‘zgartirish endpointi, admin panelidagi super_admin himoyasi) qo‘shildi — har biri minimal, mavjud grant/endpoint konventsiyalariga mos va `docs/decisions.md`da izohlangan. Qaror kerak bo‘lgan, lekin loyihachiga savol berilmagan joylarda oqilona variant tanlab davom etilgan (standart ko‘rsatma — foydalanuvchidan so‘ralmagan); har bir tanlov sababi bilan shu faylda qayd etilgan.
+
+| Fayl | Mazmun |
+| --- | --- |
+| [docs/decisions.md](docs/decisions.md) | Har bir sahifa bo‘yicha migratsiya qarorlari va ularning sababi (34 band) |
+| [docs/PLAN.md](docs/PLAN.md) | Belgilangan ko‘chirish tartibi va fazalar |
+| [docs/PROGRESS.md](docs/PROGRESS.md) | Har bir sahifaning holati, ataylab qoldirilgan/qo‘shilgan farqlar ro‘yxati |
+| [docs/GAP.md](docs/GAP.md) | Backend tadqiqoti davomida aniqlangan ochiq savollar va ularning yechimi |
+
+Ataylab qoldirilgan asosiy farqlar (to‘liq ro‘yxat `docs/PROGRESS.md`da): bildirishnoma (bell) ikonkasi olib tashlandi (backendda pending-son yo‘q); «Yangi tekshiruv»ning band holati dizayndagi soxta 4-bosqichli progress ro‘yxati o‘rniga yagona honest spinner; Admin panelida Ism+Familiya o‘rniga bitta `full_name`, login/parol avtomatik generatsiya qilinadi.
+
 ## Backendni ishga tushirish va tekshirish
 
 Faqat toza checkoutda, `.venv` hali mavjud bo‘lmasa, Python 3.14 orqali virtual muhit yarating va backend paketlarini o‘rnating. Quyidagi tayyorlash buyruqlarini mavjud `.venv` ustida bajarmang:
