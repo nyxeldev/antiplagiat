@@ -3,7 +3,7 @@
    Ported 1:1 from antiplagiat-design/design/antiplagiat.css (see docs/decisions.md §26).
    Mirrors Figma Variables: Primitives -> Semantic. Components use semantic tokens only.
    ========================================================================== */
-@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Newsreader:opsz,wght@18..144,400..600&family=JetBrains+Mono:wght@400;500;600;700&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Lora:ital,wght@0,400..700;1,400..700&family=JetBrains+Mono:wght@400;500;600;700&display=swap");
 
 :root{
   /* Primitives — ink (neutral) */
@@ -34,7 +34,7 @@
   --sh-xl:0 8px 16px -8px rgba(11,16,32,.08),0 32px 64px -16px rgba(11,16,32,.2);
   --ring:0 0 0 4px rgba(60,92,219,.22);--ring-danger:0 0 0 4px rgba(220,59,59,.18);
   --font-sans:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;
-  --font-serif:'Newsreader','Iowan Old Style','Georgia',serif;
+  --font-serif:'Lora','Iowan Old Style','Georgia',serif;
   --font-mono:'JetBrains Mono',ui-monospace,'SF Mono',Menlo,monospace;
   --dur-instant:80ms;--dur-fast:150ms;--dur-base:220ms;--dur-slow:320ms;--dur-slower:480ms;
   --ease-standard:cubic-bezier(.2,0,0,1);--ease-enter:cubic-bezier(0,0,.2,1);--ease-exit:cubic-bezier(.4,0,1,1);--ease-emph:cubic-bezier(.3,0,0,1.2);
@@ -54,11 +54,11 @@ svg{flex:none}
 :focus-visible{outline:none;box-shadow:var(--ring);border-radius:var(--r-sm)}
 
 /* ---------- Typography ---------- */
-.t-d2xl{font:500 72px/76px var(--font-serif);letter-spacing:-.02em;font-variation-settings:'opsz' 72}
-.t-dxl{font:500 56px/60px var(--font-serif);letter-spacing:-.015em;font-variation-settings:'opsz' 72}
-.t-dl{font:500 44px/50px var(--font-serif);letter-spacing:-.01em;font-variation-settings:'opsz' 60}
-.t-h1{font:500 36px/44px var(--font-serif);letter-spacing:-.01em;font-variation-settings:'opsz' 48}
-.t-h2{font:500 28px/36px var(--font-serif);letter-spacing:-.005em;font-variation-settings:'opsz' 36}
+.t-d2xl{font:500 72px/76px var(--font-serif);letter-spacing:-.02em}
+.t-dxl{font:500 56px/60px var(--font-serif);letter-spacing:-.015em}
+.t-dl{font:500 44px/50px var(--font-serif);letter-spacing:-.01em}
+.t-h1{font:500 36px/44px var(--font-serif);letter-spacing:-.01em}
+.t-h2{font:500 28px/36px var(--font-serif);letter-spacing:-.005em}
 .t-h3{font:600 22px/30px var(--font-sans);letter-spacing:-.012em}
 .t-h4{font:600 18px/26px var(--font-sans);letter-spacing:-.008em}
 .t-h5{font:600 16px/24px var(--font-sans);letter-spacing:-.004em}
@@ -72,10 +72,10 @@ svg{flex:none}
 .t-over{font:600 11px/16px var(--font-sans);letter-spacing:.08em;text-transform:uppercase}
 .t-mono{font:400 13px/20px var(--font-mono)}
 .t-monos{font:400 12px/16px var(--font-mono)}
-.t-numxl{font:500 64px/64px var(--font-serif);letter-spacing:-.025em;font-variation-settings:'opsz' 72;font-variant-numeric:lining-nums tabular-nums}
-.t-numl{font:500 40px/44px var(--font-serif);letter-spacing:-.015em;font-variation-settings:'opsz' 60;font-variant-numeric:lining-nums}
+.t-numxl{font:500 64px/64px var(--font-serif);letter-spacing:-.025em;font-variant-numeric:lining-nums tabular-nums}
+.t-numl{font:500 40px/44px var(--font-serif);letter-spacing:-.015em;font-variant-numeric:lining-nums}
 .t-numm{font:500 28px/32px var(--font-serif);letter-spacing:-.01em;font-variant-numeric:lining-nums}
-.t-read{font:400 18px/32px var(--font-serif);font-variation-settings:'opsz' 18;text-wrap:pretty}
+.t-read{font:400 18px/32px var(--font-serif);text-wrap:pretty}
 .t-quote{font:italic 400 22px/32px var(--font-serif);letter-spacing:-.005em}
 .c-1{color:var(--text-primary)}.c-2{color:var(--text-secondary)}.c-3{color:var(--text-tertiary)}.c-dis{color:var(--text-disabled)}.c-brand{color:var(--text-brand)}.c-inv{color:#fff}.c-inv2{color:var(--text-inverse-muted)}
 .c-ok{color:var(--green-700)}.c-warn{color:var(--amber-700)}.c-err{color:var(--red-700)}
@@ -275,7 +275,7 @@ svg{flex:none}
 .app{display:flex;min-height:100vh;background:var(--bg-canvas)}
 .side{width:264px;flex:none;background:#fff;border-right:1px solid var(--border-subtle);display:flex;flex-direction:column;padding:20px 12px 16px;gap:4px;position:relative}
 .side-logo{display:flex;align-items:center;gap:10px;padding:2px 10px 18px}
-.wordmark{font:600 21px/24px var(--font-serif);letter-spacing:-.015em;color:var(--ink-950);font-variation-settings:'opsz' 36}
+.wordmark{font:600 21px/24px var(--font-serif);letter-spacing:-.015em;color:var(--ink-950)}
 .nav-sec{font:600 11px/16px var(--font-sans);letter-spacing:.08em;text-transform:uppercase;color:var(--text-tertiary);padding:16px 12px 6px}
 .nav{display:flex;align-items:center;gap:12px;height:40px;padding:0 12px;border-radius:var(--r-md);font:500 14px/20px var(--font-sans);color:var(--text-secondary);text-decoration:none;transition:background-color var(--dur-instant),color var(--dur-instant);position:relative}
 .nav .ic{color:var(--icon-default);transition:color var(--dur-instant)}
