@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import "./globals.css";
 import AccountShell from "./account-shell";
+import { ToastProvider } from "./ui/Toast";
 
 export const metadata: Metadata = {
   title: "Islom akademiyasi — Antiplagiat",
@@ -11,7 +12,7 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="uz">
-      <body><AccountShell>{children}</AccountShell></body>
+      <body><ToastProvider><AccountShell>{children}</AccountShell></ToastProvider></body>
     </html>
   );
 }
