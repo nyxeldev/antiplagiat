@@ -5,7 +5,7 @@ import { useSessionExpired, useUser } from "../account-shell";
 import { ADMIN_ROLES } from "../shell/AppShell";
 import { IconCheck, IconPlus, IconShield, IconUser, IconX } from "../icons";
 import { Pop, Rise } from "../motion";
-import { Alert, Badge, Button, Card, EmptyState, Field, IconButton, Input, PasswordInput, Select } from "../ui/primitives";
+import { Alert, Badge, Button, Card, EmptyState, Field, IconButton, Input, LinkButton, PasswordInput, Select } from "../ui/primitives";
 import { Dialog } from "../ui/Dialog";
 import styles from "./admin.module.css";
 import pageStyles from "../page.module.css";
@@ -113,8 +113,7 @@ export default function AdminPanel() {
       <Input placeholder="Login bo‘yicha qidirish" aria-label="Qidirish" value={q} onChange={e => setQ(e.target.value)}
         style={{ marginBottom: "var(--sp-4)" }} />
 
-      {error && <Alert variant="error">{error} <button onClick={() => setVersion(v => v + 1)}
-        style={{ background: "none", border: 0, color: "inherit", textDecoration: "underline", cursor: "pointer", font: "inherit" }}>Qayta urinish</button></Alert>}
+      {error && <Alert variant="error">{error} <LinkButton onClick={() => setVersion(v => v + 1)}>Qayta urinish</LinkButton></Alert>}
 
       {users === null && !error ? <p className={pageStyles.muted}>Yuklanmoqda…</p> : users && (
         !users.length

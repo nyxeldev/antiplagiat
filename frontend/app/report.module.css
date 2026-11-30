@@ -81,13 +81,13 @@
 .offsetHeaderRow { font-weight: 650; color: var(--ink-on-light-faint); border-bottom: 1px solid var(--line-light); text-transform: uppercase; letter-spacing: 0.03em; }
 .offsetRow { border-bottom: 1px solid var(--line-light); color: var(--ink-on-light-muted); overflow-wrap: anywhere; }
 
-@media (min-width: 640px) {
+@media (min-width: 768px) {
   .sourcesHeaderRow {
     display: grid; grid-template-columns: 1fr 10rem 5rem 6rem; gap: var(--sp-4); padding: 0 var(--sp-4);
     font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: 0.04em; color: var(--ink-on-light-faint);
   }
 }
-@media (max-width: 639px) {
+@media (max-width: 767px) {
   .sourcesRow { grid-template-columns: 1fr auto; grid-template-areas: "name pct" "meta count"; row-gap: var(--sp-1); }
   .sourceName { grid-area: name; }
   .sourcePct { grid-area: pct; }
@@ -96,8 +96,6 @@
   .offsetHeaderRow { display: none; }
   .offsetHeaderRow, .offsetRow { grid-template-columns: 1fr; gap: 0.1rem; }
   .offsetRow span:first-child { font-weight: 650; color: var(--ink-on-light); }
-}
-@media (max-width: 767px) {
   .excerptGrid { grid-template-columns: 1fr; }
   .docText { max-height: 28rem; }
 }

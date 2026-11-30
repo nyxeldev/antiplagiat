@@ -4,7 +4,7 @@ import { api, ApiError } from "../../lib/client-api";
 import { useSessionExpired, useUser } from "../account-shell";
 import { IconCheck, IconCloud, IconDatabase, IconPlus, IconTrash, IconUpload, IconX } from "../icons";
 import { Pop, Rise } from "../motion";
-import { Alert, Badge, Button, Card, EmptyState, Field, IconButton, Input, Pagination, Select, Skeleton } from "../ui/primitives";
+import { Alert, Badge, Button, Card, EmptyState, Field, IconButton, Input, LinkButton, Pagination, Select, Skeleton } from "../ui/primitives";
 import { ConfirmDialog, Dialog } from "../ui/Dialog";
 import { Dropzone } from "../ui/Dropzone";
 import { FileItem } from "../ui/FileItem";
@@ -151,8 +151,7 @@ export default function CorpusAdmin() {
         Qidiruv faqat joriy sahifadagi hujjatlar orasida ishlaydi.
       </p>}
 
-      {error && <Alert variant="error">{error} <button onClick={() => { setData(null); setVersion(v => v + 1); }}
-        style={{ background: "none", border: 0, color: "inherit", textDecoration: "underline", cursor: "pointer", font: "inherit" }}>Qayta urinish</button></Alert>}
+      {error && <Alert variant="error">{error} <LinkButton onClick={() => { setData(null); setVersion(v => v + 1); }}>Qayta urinish</LinkButton></Alert>}
 
       {!data && !error && <div className={styles.table} role="status" aria-label="Korpus yuklanmoqda">
         {[0, 1, 2].map(i => <Skeleton key={i} height="4.25rem" style={{ borderRadius: "var(--r-md)" }} />)}

@@ -38,6 +38,8 @@
 .onLight .iconBtn { border-color: var(--line-light-strong); color: var(--ink-on-light-muted); }
 .onLight .iconBtn:hover { background: var(--paper-2); color: var(--ink-on-light); }
 
+.linkBtn { background: none; border: 0; color: inherit; text-decoration: underline; cursor: pointer; font: inherit; }
+
 .spin { animation: spin 0.9s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 
@@ -160,7 +162,7 @@
 }
 
 /* ---------- Dialog ------------------------------------------------------------------ */
-.dialogBackdrop { position: fixed; inset: 0; background: rgba(8, 12, 18, 0.6); backdrop-filter: blur(2px); display: grid; place-items: center; padding: var(--sp-4); z-index: 100; }
+.dialogBackdrop { position: fixed; inset: 0; background: var(--scrim); backdrop-filter: blur(2px); display: grid; place-items: center; padding: var(--sp-4); z-index: 100; }
 .dialog {
   width: min(28rem, 100%); background: var(--bg-2); border: 1px solid var(--line-dark-strong); border-radius: var(--r-xl);
   box-shadow: var(--shadow-lg); padding: var(--sp-6);

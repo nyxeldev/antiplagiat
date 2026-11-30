@@ -36,6 +36,7 @@
   --accent-soft-on-dark: #113228;
   --accent-soft-on-light: #e3f7f1;
   --accent-ink-on-soft: #0a6b54;
+  --ink-on-brand: #04150f;
   --cyan: #38bdf8;
   --cyan-soft-on-dark: #0f2a38;
   --cyan-soft-on-light: #e3f4fc;
@@ -91,6 +92,8 @@
   --shadow-md: 0 0.75rem 2rem -0.5rem rgba(0, 0, 0, 0.45);
   --shadow-lg: 0 2rem 4rem -1rem rgba(0, 0, 0, 0.55);
   --glow-accent: 0 0 0 1px rgba(20, 179, 145, 0.35), 0 0 1.5rem -0.25rem rgba(20, 179, 145, 0.35);
+  --scrim: rgba(8, 12, 18, 0.6);
+  --scrim-soft: rgba(8, 12, 18, 0.55);
 
   /* --- typography ------------------------------------------------------- */
   --font-display: "Manrope", "Segoe UI", system-ui, sans-serif;

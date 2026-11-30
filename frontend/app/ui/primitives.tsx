@@ -46,6 +46,12 @@ export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(functio
   );
 });
 
+export const LinkButton = forwardRef<HTMLButtonElement, NonMotionButtonAttrs>(function LinkButton(
+  { className, ...rest }, ref,
+) {
+  return <button ref={ref} className={cx(styles.linkBtn, className)} {...rest} />;
+});
+
 /* ---------------------------- Field / Input --------------------------------- */
 export interface FieldProps { label: string; hint?: string; error?: string; onLight?: boolean; children: ReactNode; htmlFor?: string; }
 export function Field({ label, hint, error, onLight, children, htmlFor }: FieldProps) {

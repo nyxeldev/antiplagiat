@@ -7,7 +7,7 @@ import { useSessionExpired } from "../account-shell";
 import { IconHistory, IconTrash } from "../icons";
 import { EASE_OUT, Rise } from "../motion";
 import { percent } from "../report-view";
-import { Alert, Badge, Card, EmptyState, IconButton, Pagination, Skeleton } from "../ui/primitives";
+import { Alert, Badge, Card, EmptyState, IconButton, LinkButton, Pagination, Skeleton } from "../ui/primitives";
 import { ConfirmDialog } from "../ui/Dialog";
 import styles from "./history.module.css";
 import pageStyles from "../page.module.css";
@@ -32,7 +32,7 @@ export default function History() {
     <h2>Tekshiruvlar tarixi</h2>
     <p className={pageStyles.muted}>Faqat o‘zingizning saqlangan hisobotlaringiz. Original binar fayllar saqlanmaydi.</p>
     <div style={{ marginTop: "var(--sp-5)" }}>
-      {error && <Alert variant="error">{error} <button onClick={() => { setData(null); setVersion(version + 1); }} style={{ background: "none", border: 0, color: "inherit", textDecoration: "underline", cursor: "pointer", font: "inherit" }}>Qayta urinish</button></Alert>}
+      {error && <Alert variant="error">{error} <LinkButton onClick={() => { setData(null); setVersion(version + 1); }}>Qayta urinish</LinkButton></Alert>}
       {!data && !error && <div className={styles.table} role="status" aria-label="Tarix yuklanmoqda">
         {[0, 1, 2].map(i => <Skeleton key={i} height="4.25rem" style={{ borderRadius: "var(--r-md)" }} />)}
       </div>}
