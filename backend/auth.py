@@ -355,7 +355,7 @@ def get_profile(user_id, config=None):
     with database(config) as conn:
         row = conn.execute(
             "SELECT u.id, u.username, u.role, u.can_submit_to_corpus, u.kafedra_id, u.full_name,"
-            " u.created_at, (u.avatar IS NOT NULL) AS has_avatar, k.nomi AS kafedra_nomi"
+            " u.created_at, (u.avatar IS NOT NULL) AS has_avatar, u.theme, u.locale, k.nomi AS kafedra_nomi"
             " FROM antiplagiat.users u LEFT JOIN antiplagiat.kafedra k ON k.id = u.kafedra_id"
             " WHERE u.id=%s", (user_id,)).fetchone()
     if not row:
@@ -364,7 +364,8 @@ def get_profile(user_id, config=None):
            "can_submit_to_corpus": row["can_submit_to_corpus"],
            "kafedra_id": str(row["kafedra_id"]) if row["kafedra_id"] else None,
            "kafedra_nomi": row["kafedra_nomi"], "full_name": row["full_name"],
-           "created_at": row["created_at"].isoformat(), "has_avatar": row["has_avatar"]}
+           "created_at": row["created_at"].isoformat(), "has_avatar": row["has_avatar"],
+           "theme": row["theme"], "locale": row["locale"]}
 
 
 def set_full_name(user_id, full_name, config=None):
@@ -415,6 +416,43 @@ def set_username(user_id, new_username, config=None):
     if not row:
         raise ServiceError("not_found", "Foydalanuvchi topilmadi.", 404)
     return {"id": str(row["id"]), "username": row["username"]}
+
+
+THEME_CHOICES = ("light", "dark", "system")
+LOCALE_CHOICES = ("uz", "en", "ru", "ar")
+
+
+def set_theme(user_id, theme, config=None):
+    """Self-service appearance preference. NULL clears it back to the
+    frontend default, same no-placeholder-needed shape as set_full_name()."""
+    try:
+        user_id = str(uuid.UUID(str(user_id)))
+    except (ValueError, TypeError, AttributeError):
+        raise ServiceError("not_found", "Foydalanuvchi topilmadi.", 404) from None
+    if theme is not None and theme not in THEME_CHOICES:
+        raise ServiceError("validation_error", "Tema: light, dark yoki system.", 400)
+    with database(config) as conn:
+        row = conn.execute("UPDATE antiplagiat.users SET theme=%s WHERE id=%s RETURNING id,theme",
+                           (theme, user_id)).fetchone()
+    if not row:
+        raise ServiceError("not_found", "Foydalanuvchi topilmadi.", 404)
+    return {"id": str(row["id"]), "theme": row["theme"]}
+
+
+def set_locale(user_id, locale, config=None):
+    """Self-service language preference."""
+    try:
+        user_id = str(uuid.UUID(str(user_id)))
+    except (ValueError, TypeError, AttributeError):
+        raise ServiceError("not_found", "Foydalanuvchi topilmadi.", 404) from None
+    if locale is not None and locale not in LOCALE_CHOICES:
+        raise ServiceError("validation_error", "Til: uz, en, ru yoki ar.", 400)
+    with database(config) as conn:
+        row = conn.execute("UPDATE antiplagiat.users SET locale=%s WHERE id=%s RETURNING id,locale",
+                           (locale, user_id)).fetchone()
+    if not row:
+        raise ServiceError("not_found", "Foydalanuvchi topilmadi.", 404)
+    return {"id": str(row["id"]), "locale": row["locale"]}
 
 
 def _sniff_image_mime(raw):

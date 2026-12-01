@@ -1,8 +1,9 @@
 "use client";
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useTranslations } from "next-intl";
 import { api, ApiError } from "../lib/client-api";
 import { IconLoader } from "./icons";
-import Login from "./login/Login";
+import Home from "./home/Home";
 import AppShell from "./shell/AppShell";
 const SessionContext = createContext<() => void>(() => {});
 export const useSessionExpired = () => useContext(SessionContext);
@@ -10,6 +11,7 @@ export type User = {
   id: string; username: string; role: string; can_submit_to_corpus?: boolean;
   kafedra_id?: string | null; kafedra_nomi?: string | null;
   full_name?: string | null; created_at?: string; has_avatar?: boolean;
+  theme?: "light" | "dark" | "system" | null; locale?: "uz" | "en" | "ru" | "ar" | null;
   // Client-only cache-buster, stamped fresh on every /auth/me fetch -- the
   // avatar URL itself never changes, so without this an <img> that already
   // loaded it would keep showing the old bytes after an upload/removal.
@@ -24,11 +26,12 @@ export const useUser = () => useContext(UserContext);
 const RefreshContext = createContext<() => void>(() => {});
 export const useRefreshUser = () => useContext(RefreshContext);
 export default function AccountShell({ children }: { children: ReactNode }) {
+  const t = useTranslations("session");
   const [user, setUser] = useState<User | null>(null); const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false); const [error, setError] = useState<string | null>(null);
   const [loginName, setLoginName] = useState(""); const [password, setPassword] = useState("");
   const epoch = useRef(0); const mutation = useRef(false);
-  const expired = useCallback(() => { epoch.current++; setUser(null); setError("Session tugagan. Qayta kiring."); }, []);
+  const expired = useCallback(() => { epoch.current++; setUser(null); setError(t("expired")); }, [t]);
   useEffect(() => {
     let alive = true;
     async function check() {
@@ -57,21 +60,21 @@ export default function AccountShell({ children }: { children: ReactNode }) {
       const profile = await api("/auth/me");
       setUser({ ...profile.user, avatar_version: Date.now() });
     }
-    catch (e) { setError(e instanceof Error ? e.message : "Kirish bajarilmadi."); }
+    catch (e) { setError(e instanceof Error ? e.message : t("loginFailed")); }
     finally { setPassword(""); mutation.current = false; setBusy(false); }
   }
   async function logout() {
     if (mutation.current) return; mutation.current = true; epoch.current++; setBusy(true); setError(null);
     try { await api("/auth/logout", { method: "POST" }); setUser(null); }
-    catch (e) { if (e instanceof ApiError && e.status === 401) setUser(null); else setError(e instanceof Error ? e.message : "Chiqish bajarilmadi."); } finally { mutation.current = false; setBusy(false); }
+    catch (e) { if (e instanceof ApiError && e.status === 401) setUser(null); else setError(e instanceof Error ? e.message : t("logoutFailed")); } finally { mutation.current = false; setBusy(false); }
   }
   if (loading) return (
-    <div role="status" style={{ display: "grid", placeItems: "center", minHeight: "100svh", color: "var(--ink-on-dark-faint)", gap: "0.75rem" }}>
+    <div role="status" style={{ display: "grid", placeItems: "center", minHeight: "100svh", color: "var(--text-3)", gap: "0.75rem" }}>
       <IconLoader style={{ width: "1.75rem", height: "1.75rem", animation: "spin 0.9s linear infinite" }} />
-      <span style={{ fontSize: "var(--fs-sm)" }}>Session tekshirilmoqda…</span>
+      <span style={{ fontSize: "var(--fs-sm)" }}>{t("checking")}</span>
     </div>
   );
-  if (!user) return <Login loginName={loginName} password={password} busy={busy} error={error}
+  if (!user) return <Home loginName={loginName} password={password} busy={busy} error={error}
     onLoginName={setLoginName} onPassword={setPassword} onSubmit={login} />;
   return <SessionContext.Provider value={expired}><RefreshContext.Provider value={refreshUser}><UserContext.Provider value={user}>
     <AppShell user={user} onLogout={logout} busy={busy} error={error}><div key={user.id}>{children}</div></AppShell>

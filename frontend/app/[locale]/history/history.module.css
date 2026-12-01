@@ -2,16 +2,16 @@
 .headerRow { display: none; }
 .row {
   display: grid; grid-template-columns: 1fr 10rem 6rem 3rem; align-items: center; gap: var(--sp-4);
-  padding: var(--sp-4); border-radius: var(--r-md); border: 1px solid var(--line-dark);
+  padding: var(--sp-4); border-radius: var(--r-md); border: 1px solid var(--border-1);
 }
-.row:hover { border-color: var(--line-dark-strong); }
+.row:hover { border-color: var(--border-2); }
 .name { font-weight: 650; overflow-wrap: anywhere; }
-.date { color: var(--ink-on-dark-faint); font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
+.date { color: var(--text-3); font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
 
 @media (min-width: 768px) {
   .headerRow {
     display: grid; grid-template-columns: 1fr 10rem 6rem 3rem; gap: var(--sp-4); padding: 0 var(--sp-4);
-    font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: 0.04em; color: var(--ink-on-dark-faint);
+    font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-3);
   }
 }
 @media (max-width: 767px) {

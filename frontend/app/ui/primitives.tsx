@@ -1,5 +1,6 @@
 "use client";
 import { motion } from "framer-motion";
+import { useTranslations } from "next-intl";
 import { forwardRef, useId, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from "react";
 import { tap } from "../motion";
 import { IconAlertCircle, IconCheckCircle, IconChevronDown, IconEye, IconEyeOff, IconInfo, IconLoader } from "../icons";
@@ -160,11 +161,12 @@ export function Avatar({ src, alt = "", size = "2.25rem", fallback, onLight, cla
 
 /* ---------------------------- Pagination --------------------------------- */
 export function Pagination({ page, hasNext, onChange, disabled, onLight }: { page: number; hasNext: boolean; onChange: (page: number) => void; disabled?: boolean; onLight?: boolean }) {
+  const t = useTranslations("common");
   return (
-    <nav className={cx(styles.pagination, onLight && styles.onLight)} aria-label="Sahifalash">
-      <Button variant="secondary" onLight={onLight} disabled={page <= 1 || disabled} onClick={() => onChange(page - 1)}>Oldingi</Button>
-      <span>{page}-sahifa</span>
-      <Button variant="secondary" onLight={onLight} disabled={!hasNext || disabled} onClick={() => onChange(page + 1)}>Keyingi</Button>
+    <nav className={cx(styles.pagination, onLight && styles.onLight)} aria-label={t("paginationLabel")}>
+      <Button variant="secondary" onLight={onLight} disabled={page <= 1 || disabled} onClick={() => onChange(page - 1)}>{t("previous")}</Button>
+      <span>{t("page", { page })}</span>
+      <Button variant="secondary" onLight={onLight} disabled={!hasNext || disabled} onClick={() => onChange(page + 1)}>{t("next")}</Button>
     </nav>
   );
 }

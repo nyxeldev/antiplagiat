@@ -1,72 +1,48 @@
 /* ============================================================================
    Design tokens — single source of truth for every color, scale and motion
    value used across the app. Components read these; they never hardcode.
+
+   Theme model: <html data-theme="dark|light"> switches the semantic layer
+   below (--surface-*, --text-*, --border-*, --accent, --gold, status colors).
+   "System" resolves to dark/light before paint (see app/theme/ThemeProvider).
+
+   The *reading* surface ("paper" — the report sheet) is a deliberate, separate
+   concept: it stays a fixed light sheet regardless of the shell's theme (like
+   paper under any light), toggled per-component via `.onLight` /
+   `[data-surface="light"]" — unchanged from before this file was reorganized.
    ========================================================================== */
-@import url("https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&family=Inter:wght@400;500;600&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300..700;1,9..144,400..600&family=Inter:wght@400;500;600;700&display=swap");
 
 :root {
-  color-scheme: dark;
-
-  /* --- surfaces: dark, graphite/navy base (shell, nav, login) ------------ */
-  --bg-0: #0c1117;      /* deepest background */
-  --bg-1: #121926;      /* app shell / sidebar */
-  --bg-2: #18212f;      /* cards on dark */
-  --bg-3: #212c3d;      /* raised / hovered on dark */
-  --line-dark: #2a3547; /* borders on dark surfaces */
-  --line-dark-strong: #3a4a62;
-
-  /* --- surfaces: light, high-contrast reading surface (report panel) ---- */
+  /* --- paper: fixed light reading surface, independent of shell theme --- */
   --paper-0: #f7f8fa;
   --paper-1: #ffffff;
   --paper-2: #eef1f5;
   --line-light: #dde3ec;
   --line-light-strong: #c7d0dd;
-
-  /* --- ink (text) on each surface ----------------------------------------- */
-  --ink-on-dark: #eef2f7;
-  --ink-on-dark-muted: #94a3b8;
-  --ink-on-dark-faint: #64748b;
   --ink-on-light: #101827;
   --ink-on-light-muted: #4b5668;
   --ink-on-light-faint: #6b7686;
-
-  /* --- accent: emerald/teal primary, cyan secondary ---------------------- */
-  --accent: #14b391;
-  --accent-strong: #0d8e72;
-  --accent-soft-on-dark: #113228;
-  --accent-soft-on-light: #e3f7f1;
-  --accent-ink-on-soft: #0a6b54;
-  --ink-on-brand: #04150f;
-  --cyan: #38bdf8;
-  --cyan-soft-on-dark: #0f2a38;
+  --accent-soft-on-light: #ece9fb;
+  --accent-ink-on-soft: #4733c9;
   --cyan-soft-on-light: #e3f4fc;
-
-  /* --- semantic -------------------------------------------------------- */
-  --danger: #e5604d;
-  --danger-strong: #c6432f;
-  --danger-soft-on-dark: #3a1d19;
   --danger-soft-on-light: #fdeae6;
-  --warning: #d9a441;
   --warning-soft-on-light: #faf1de;
-  --success: var(--accent);
 
-  /* --- highlight (text match marks) --------------------------------------- */
+  /* --- highlight (text match marks) — same on both surfaces -------------- */
   --mark-bg: #ffe28a;
   --mark-ink: #1a1304;
   --mark-bg-cyan: #bfeaff;
 
   /* --- source palette: tells N report sources apart in the reading view and
      the sources table. Purely categorical -- assigned by position, never by
-     coverage percent, so it never implies risk/severity. --------------------- */
-  --src-1: var(--accent-strong);    --src-soft-1: var(--accent-soft-on-light);
-  --src-2: #0f7fad;                 --src-soft-2: var(--cyan-soft-on-light);
-  --src-3: #7c3aed;                 --src-soft-3: #f1e9fe;
-  --src-4: #b7791f;                 --src-soft-4: #faf1de;
-  --src-5: #be4677;                 --src-soft-5: #fbe8f1;
-  --src-6: #3b6fd1;                 --src-soft-6: #e7eefc;
-
-  /* --- gold removed; kept as alias so nothing silently breaks ------------- */
-  --gold: var(--warning);
+     coverage percent, so it never implies risk/severity. -------------------- */
+  --src-1: #4733c9;    --src-soft-1: var(--accent-soft-on-light);
+  --src-2: #0f7fad;    --src-soft-2: var(--cyan-soft-on-light);
+  --src-3: #7c3aed;    --src-soft-3: #f1e9fe;
+  --src-4: #b7791f;    --src-soft-4: #faf1de;
+  --src-5: #be4677;    --src-soft-5: #fbe8f1;
+  --src-6: #3b6fd1;    --src-soft-6: #e7eefc;
 
   /* --- spacing scale (4px base) ------------------------------------------ */
   --sp-1: 0.25rem;
@@ -87,16 +63,8 @@
   --r-xl: 1.4rem;
   --r-pill: 999px;
 
-  /* --- shadow (dark-surface elevation) ------------------------------------ */
-  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
-  --shadow-md: 0 0.75rem 2rem -0.5rem rgba(0, 0, 0, 0.45);
-  --shadow-lg: 0 2rem 4rem -1rem rgba(0, 0, 0, 0.55);
-  --glow-accent: 0 0 0 1px rgba(20, 179, 145, 0.35), 0 0 1.5rem -0.25rem rgba(20, 179, 145, 0.35);
-  --scrim: rgba(8, 12, 18, 0.6);
-  --scrim-soft: rgba(8, 12, 18, 0.55);
-
   /* --- typography ------------------------------------------------------- */
-  --font-display: "Manrope", "Segoe UI", system-ui, sans-serif;
+  --font-display: "Fraunces", "Georgia", serif;
   --font-body: "Inter", "Segoe UI", system-ui, sans-serif;
   --font-mono: ui-monospace, "Cascadia Code", "Consolas", monospace;
 
@@ -113,18 +81,125 @@
   --dur-micro: 160ms;
   --dur-base: 220ms;
   --dur-macro: 320ms;
+  --dur-sweep: 620ms;
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-in: cubic-bezier(0.5, 0, 0.75, 0);
 
   /* --- breakpoints (documented, used literally in media queries) --------
      mobile: <640px, tablet: 640-1023px, desktop: 1024-1279px, wide: >=1280px */
 
-  background: var(--bg-0);
-  color: var(--ink-on-dark);
   font-family: var(--font-body);
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
+}
+
+/* ============================================================================
+   Semantic layer — resolved per theme. Old surface-named variables below are
+   kept as aliases so every existing component CSS module keeps rendering
+   correctly while each is migrated, screen by screen, to the new names
+   directly (--surface-*, --text-*, --border-*, --accent, --gold).
+   ========================================================================== */
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --surface-0: #0b0e16;
+  --surface-1: #121726;
+  --surface-2: #181f33;
+  --surface-3: #222b47;
+  --border-1: #2a3350;
+  --border-2: #3c4870;
+  --text-1: #eef1fb;
+  --text-2: #9aa3c6;
+  --text-3: #6a7294;
+
+  --accent: #8d7dff;
+  --accent-strong: #ab9fff;
+  --accent-contrast: #110b36;
+  --accent-soft: #241f49;
+
+  --gold: #f2b84b;
+  --gold-contrast: #241303;
+  --gold-soft: #3a2a10;
+
+  --cyan: #52c7f5;
+  --cyan-soft: #112a38;
+
+  --danger: #ff8a7a;
+  --danger-strong: #ffb0a4;
+  --danger-soft: #3a1d19;
+  --warning: #e3b85c;
+  --warning-soft: #3a2f16;
+  --success: var(--accent);
+
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
+  --shadow-md: 0 0.75rem 2rem -0.5rem rgba(0, 0, 0, 0.5);
+  --shadow-lg: 0 2rem 4rem -1rem rgba(0, 0, 0, 0.6);
+  --glow-accent: 0 0 0 1px rgba(141, 125, 255, 0.35), 0 0 1.5rem -0.25rem rgba(141, 125, 255, 0.4);
+  --scrim: rgba(6, 8, 14, 0.65);
+  --scrim-soft: rgba(6, 8, 14, 0.5);
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+  --surface-0: #f6f5fb;
+  --surface-1: #ffffff;
+  --surface-2: #edebf8;
+  --surface-3: #e1ddf2;
+  --border-1: #ded9f0;
+  --border-2: #c7c1e3;
+  --text-1: #15182e;
+  --text-2: #4d5273;
+  --text-3: #767ba0;
+
+  --accent: #5b47e0;
+  --accent-strong: #4634c4;
+  --accent-contrast: #ffffff;
+  --accent-soft: #ece9fb;
+
+  --gold: #a8700a;
+  --gold-contrast: #ffffff;
+  --gold-soft: #fbead0;
+
+  --cyan: #0f7fad;
+  --cyan-soft: #e3f4fc;
+
+  --danger: #c23b2f;
+  --danger-strong: #9c2d22;
+  --danger-soft: #fdeae6;
+  --warning: #9c7417;
+  --warning-soft: #faf1de;
+  --success: var(--accent);
+
+  --shadow-sm: 0 1px 2px rgba(30, 30, 60, 0.08);
+  --shadow-md: 0 0.75rem 2rem -0.5rem rgba(30, 30, 60, 0.14);
+  --shadow-lg: 0 2rem 4rem -1rem rgba(30, 30, 60, 0.18);
+  --glow-accent: 0 0 0 1px rgba(91, 71, 224, 0.25), 0 0 1.5rem -0.25rem rgba(91, 71, 224, 0.3);
+  --scrim: rgba(20, 18, 40, 0.45);
+  --scrim-soft: rgba(20, 18, 40, 0.35);
+}
+
+:root {
+  /* --- back-compat aliases: old "surface-named" tokens follow the active
+     theme now instead of being dark-only. Migrated screen by screen -- once
+     a module reads the new surface/text/border tokens directly, its old-name
+     references here become dead and can be deleted in that pass. --------- */
+  --bg-0: var(--surface-0);
+  --bg-1: var(--surface-1);
+  --bg-2: var(--surface-2);
+  --bg-3: var(--surface-3);
+  --line-dark: var(--border-1);
+  --line-dark-strong: var(--border-2);
+  --ink-on-dark: var(--text-1);
+  --ink-on-dark-muted: var(--text-2);
+  --ink-on-dark-faint: var(--text-3);
+  --ink-on-brand: var(--accent-contrast);
+  --accent-soft-on-dark: var(--accent-soft);
+  --cyan-soft-on-dark: var(--cyan-soft);
+  --danger-soft-on-dark: var(--danger-soft);
+
+  background: var(--surface-0);
+  color: var(--text-1);
 }
 
 * { box-sizing: border-box; min-width: 0; }
@@ -134,7 +209,7 @@ h1, h2, h3, h4 { margin: 0; font-family: var(--font-display); font-weight: 700; 
 p { margin: 0; }
 ul, ol { margin: 0; }
 button { font: inherit; color: inherit; }
-::selection { background: var(--accent-soft-on-dark); color: var(--ink-on-dark); }
+::selection { background: var(--accent-soft); color: var(--text-1); }
 
 :focus-visible {
   outline: 2.5px solid var(--accent);
@@ -143,7 +218,7 @@ button { font: inherit; color: inherit; }
 }
 
 .ink-on-light :focus-visible, [data-surface="light"] :focus-visible {
-  outline-color: var(--accent-strong);
+  outline-color: var(--accent-ink-on-soft);
 }
 
 @keyframes spin { to { transform: rotate(360deg); } }
@@ -154,5 +229,10 @@ button { font: inherit; color: inherit; }
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
   }
 }

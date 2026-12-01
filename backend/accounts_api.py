@@ -106,6 +106,28 @@ async def set_username(request: Request):
     return JSONResponse(await run_in_threadpool(auth.set_username, user["id"], new_username), headers=HEADERS)
 
 
+@router.post("/auth/theme")
+async def set_theme(request: Request):
+    user = await run_in_threadpool(auth.require_user, request)
+    rate_limit.enforce(user["id"], "account")
+    body = await _read_json_body(request)
+    theme = body.get("theme")
+    if theme is not None and not isinstance(theme, str):
+        raise ServiceError("validation_error", "theme satr yoki null bo‘lishi kerak.", 400)
+    return JSONResponse(await run_in_threadpool(auth.set_theme, user["id"], theme), headers=HEADERS)
+
+
+@router.post("/auth/locale")
+async def set_locale(request: Request):
+    user = await run_in_threadpool(auth.require_user, request)
+    rate_limit.enforce(user["id"], "account")
+    body = await _read_json_body(request)
+    locale = body.get("locale")
+    if locale is not None and not isinstance(locale, str):
+        raise ServiceError("validation_error", "locale satr yoki null bo‘lishi kerak.", 400)
+    return JSONResponse(await run_in_threadpool(auth.set_locale, user["id"], locale), headers=HEADERS)
+
+
 class AvatarUpload:
     """A single small 'file' part, buffered in memory -- avatars are stored
     as bytea (see migration 010), never written to disk, so there is no temp

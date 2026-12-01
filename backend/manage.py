@@ -163,6 +163,14 @@ def migration_preflight(conn, runtime_role, files, diagnostic):
              "SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='antiplagiat' "
              "AND table_name='users' AND column_name='avatar') AS present"),
         ],
+        "011_user_preferences": [
+            ("users_theme_column",
+             "SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='antiplagiat' "
+             "AND table_name='users' AND column_name='theme') AS present"),
+            ("users_locale_column",
+             "SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='antiplagiat' "
+             "AND table_name='users' AND column_name='locale') AS present"),
+        ],
     }
     for version, probes in pending_objects.items():
         if version not in known or version in applied:
@@ -250,6 +258,9 @@ def migrate(config, runtime_role="antiplagiat_app", *, check=False, diagnostic=N
                     ("users_full_name_access", "GRANT UPDATE(full_name) ON antiplagiat.users TO {}"),
                     ("users_avatar_access", "GRANT UPDATE(avatar, avatar_mime) ON antiplagiat.users TO {}"),
                     ("users_username_access", "GRANT UPDATE(username) ON antiplagiat.users TO {}"),
+                    # Ko'rinish/til tanlovi -- har bir rol o'z-o'zidan (auth.set_theme/
+                    # set_locale), xuddi full_name/username kabi.
+                    ("users_preferences_access", "GRANT UPDATE(theme, locale) ON antiplagiat.users TO {}"),
                     ("kafedra_access", "GRANT SELECT, INSERT ON antiplagiat.kafedra TO {}"),
                     ("sessions_access", "GRANT SELECT, INSERT, DELETE ON antiplagiat.sessions TO {}"),
                     ("reports_access", "GRANT SELECT, INSERT ON antiplagiat.reports TO {}"),

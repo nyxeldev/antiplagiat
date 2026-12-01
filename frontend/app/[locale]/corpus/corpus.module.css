@@ -6,7 +6,7 @@
 .headerRow { display: none; }
 .row {
   display: grid; grid-template-columns: 1fr 8rem 5rem 7rem auto; align-items: center; gap: var(--sp-4);
-  padding: var(--sp-4); border-radius: var(--r-md); border: 1px solid var(--line-dark); cursor: pointer; background: none; text-align: left; width: 100%; font: inherit; color: inherit;
+  padding: var(--sp-4); border-radius: var(--r-md); border: 1px solid var(--line-dark); cursor: pointer; background: none; text-align: start; width: 100%; font: inherit; color: inherit;
 }
 .row:hover { border-color: var(--line-dark-strong); }
 .title { font-weight: 650; overflow-wrap: anywhere; }

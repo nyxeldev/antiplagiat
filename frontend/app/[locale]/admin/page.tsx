@@ -1,14 +1,14 @@
 "use client";
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { api, ApiError } from "../../lib/client-api";
-import { useSessionExpired, useUser } from "../account-shell";
-import { ADMIN_ROLES } from "../shell/AppShell";
-import { IconCheck, IconPlus, IconShield, IconUser, IconX } from "../icons";
-import { Pop, Rise } from "../motion";
-import { Alert, Badge, Button, Card, EmptyState, Field, IconButton, Input, LinkButton, PasswordInput, Select } from "../ui/primitives";
-import { Dialog } from "../ui/Dialog";
+import { api, ApiError } from "../../../lib/client-api";
+import { useSessionExpired, useUser } from "../../account-shell";
+import { ADMIN_ROLES } from "../../shell/AppShell";
+import { IconCheck, IconPlus, IconShield, IconUser, IconX } from "../../icons";
+import { Pop, Rise } from "../../motion";
+import { Alert, Badge, Button, Card, EmptyState, Field, IconButton, Input, LinkButton, PasswordInput, Select } from "../../ui/primitives";
+import { Dialog } from "../../ui/Dialog";
 import styles from "./admin.module.css";
-import pageStyles from "../page.module.css";
+import pageStyles from "../../page.module.css";
 
 const ROLE_LABEL: Record<string, string> = {
   talaba: "Talaba", ustoz: "Ustoz", kafedra_mudiri: "Kafedra mudiri", admin: "Admin", super_admin: "Super admin",

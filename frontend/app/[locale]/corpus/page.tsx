@@ -1,15 +1,15 @@
 "use client";
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { api, ApiError } from "../../lib/client-api";
-import { useSessionExpired, useUser } from "../account-shell";
-import { IconCheck, IconCloud, IconDatabase, IconPlus, IconTrash, IconUpload, IconX } from "../icons";
-import { Pop, Rise } from "../motion";
-import { Alert, Badge, Button, Card, EmptyState, Field, IconButton, Input, LinkButton, Pagination, Select, Skeleton } from "../ui/primitives";
-import { ConfirmDialog, Dialog } from "../ui/Dialog";
-import { Dropzone } from "../ui/Dropzone";
-import { FileItem } from "../ui/FileItem";
+import { api, ApiError } from "../../../lib/client-api";
+import { useSessionExpired, useUser } from "../../account-shell";
+import { IconCheck, IconCloud, IconDatabase, IconPlus, IconTrash, IconUpload, IconX } from "../../icons";
+import { Pop, Rise } from "../../motion";
+import { Alert, Badge, Button, Card, EmptyState, Field, IconButton, Input, LinkButton, Pagination, Select, Skeleton } from "../../ui/primitives";
+import { ConfirmDialog, Dialog } from "../../ui/Dialog";
+import { Dropzone } from "../../ui/Dropzone";
+import { FileItem } from "../../ui/FileItem";
 import styles from "./corpus.module.css";
-import pageStyles from "../page.module.css";
+import pageStyles from "../../page.module.css";
 
 const DOC_TYPE_LABEL: Record<string, string> = {
   bmi: "BMI", dissertatsiya: "Dissertatsiya", kurs_ishi: "Kurs ishi", maqola: "Maqola", boshqa: "Boshqa",

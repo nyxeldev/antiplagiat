@@ -1,5 +1,6 @@
 "use client";
 import { AnimatePresence, motion } from "framer-motion";
+import { useTranslations } from "next-intl";
 import { useEffect, useRef, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { EASE_OUT } from "../motion";
@@ -62,14 +63,15 @@ export function Dialog({ open, onClose, title, children, onLight, wide }: { open
 }
 
 export function ConfirmDialog({
-  open, onClose, onConfirm, title, description, confirmLabel = "Tasdiqlash", busy, onLight,
+  open, onClose, onConfirm, title, description, confirmLabel, busy, onLight,
 }: { open: boolean; onClose: () => void; onConfirm: () => void; title: string; description: ReactNode; confirmLabel?: string; busy?: boolean; onLight?: boolean }) {
+  const tCommon = useTranslations("common");
   return (
     <Dialog open={open} onClose={onClose} title={title} onLight={onLight}>
       <p>{description}</p>
       <div className={styles.dialogActions}>
-        <Button variant="secondary" onLight={onLight} onClick={onClose} disabled={busy}>Bekor qilish</Button>
-        <Button variant="destructive" onLight={onLight} onClick={onConfirm} loading={busy}>{confirmLabel}</Button>
+        <Button variant="secondary" onLight={onLight} onClick={onClose} disabled={busy}>{tCommon("cancel")}</Button>
+        <Button variant="destructive" onLight={onLight} onClick={onConfirm} loading={busy}>{confirmLabel ?? tCommon("confirm")}</Button>
       </div>
     </Dialog>
   );

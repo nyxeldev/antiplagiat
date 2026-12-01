@@ -22,7 +22,7 @@
 .sourcesRow {
   display: grid; grid-template-columns: 1fr 10rem 5rem 6rem; align-items: center; gap: var(--sp-4);
   padding: var(--sp-3) var(--sp-4); border-radius: var(--r-md); border: 1.5px solid var(--line-light);
-  cursor: pointer; background: var(--paper-1); text-align: left; width: 100%; font: inherit; color: var(--ink-on-light);
+  cursor: pointer; background: var(--paper-1); text-align: start; width: 100%; font: inherit; color: var(--ink-on-light);
   transition: border-color var(--dur-base) var(--ease), background var(--dur-base) var(--ease);
 }
 .sourcesRow:hover { border-color: var(--line-light-strong); }
@@ -39,6 +39,12 @@
 .docSection { margin-top: var(--sp-6); }
 .docNav { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--sp-3); margin-bottom: var(--sp-3); }
 .docNavButtons { display: flex; align-items: center; gap: var(--sp-2); }
+/* "Previous"/"next" are logical, not literal left/right -- flip under RTL
+   rather than hardcoding a visual rotation that would point the wrong way. */
+.chevronPrev { transform: rotate(180deg); }
+.chevronNext { transform: rotate(0deg); }
+[dir="rtl"] .chevronPrev { transform: rotate(0deg); }
+[dir="rtl"] .chevronNext { transform: rotate(180deg); }
 .docNavCount { font-variant-numeric: tabular-nums; font-size: var(--fs-sm); color: var(--ink-on-light-muted); min-width: 4.5rem; text-align: center; }
 .docText {
   white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.85; max-height: 42rem; overflow-y: auto;
@@ -69,11 +75,11 @@
 .text mark { background: var(--mark-bg); color: var(--mark-ink); border-radius: 0.2rem; padding: 0 0.12rem; font-weight: 600; }
 
 /* --- collapsed "Texnik ma'lumot": closed by default, nothing deleted ---- */
-.disclosureSummary { display: flex; align-items: center; width: 100%; text-align: left; background: none; border: 0; padding: 0; cursor: pointer; font: inherit; font-weight: 650; line-height: 1.6; color: var(--ink-on-light); }
+.disclosureSummary { display: flex; align-items: center; width: 100%; text-align: start; background: none; border: 0; padding: 0; cursor: pointer; font: inherit; font-weight: 650; line-height: 1.6; color: var(--ink-on-light); }
 .disclosureSummary:hover { color: var(--accent-ink-on-soft); }
 .limitations { margin-top: var(--sp-8); padding-top: var(--sp-5); border-top: 1px solid var(--line-light); }
 .limitations p { color: var(--ink-on-light-muted); line-height: 1.7; margin-top: var(--sp-3); font-size: var(--fs-sm); }
-.limitations ul { padding-left: 1.25rem; color: var(--ink-on-light-muted); line-height: 1.7; font-size: var(--fs-sm); }
+.limitations ul { padding-inline-start: 1.25rem; color: var(--ink-on-light-muted); line-height: 1.7; font-size: var(--fs-sm); }
 .limitations li { margin-top: var(--sp-2); }
 
 .offsetTable { display: flex; flex-direction: column; gap: 0.3rem; margin-top: var(--sp-2); font-size: var(--fs-xs); max-height: 16rem; overflow-y: auto; }

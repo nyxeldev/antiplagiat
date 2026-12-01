@@ -1,4 +1,4 @@
-import SavedReport from "../../saved-report";
+import SavedReport from "../../../saved-report";
 export default async function Page({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params; return <SavedReport key={id} id={id} />;
 }

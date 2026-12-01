@@ -4,10 +4,10 @@
 .identity { display: flex; align-items: center; gap: var(--sp-4); }
 .identity p { margin: 0.1rem 0; }
 
-.divider { margin-top: var(--sp-6); padding-top: var(--sp-6); border-top: 1px solid var(--line-dark); }
-.subHeading { margin: 0 0 var(--sp-3); font-size: var(--fs-md); font-weight: 650; color: var(--ink-on-dark); }
+.divider { margin-top: var(--sp-6); padding-top: var(--sp-6); border-top: 1px solid var(--border-1); }
+.subHeading { margin: 0 0 var(--sp-3); font-size: var(--fs-md); font-weight: 650; color: var(--text-1); }
 .subHeadingRow { display: flex; justify-content: space-between; align-items: baseline; gap: var(--sp-4); flex-wrap: wrap; margin: 0 0 var(--sp-3); }
-.subHeadingRow h3 { margin: 0; font-size: var(--fs-md); font-weight: 650; color: var(--ink-on-dark); }
+.subHeadingRow h3 { margin: 0; font-size: var(--fs-md); font-weight: 650; color: var(--text-1); }
 
 .avatarActions { display: flex; flex-direction: column; gap: var(--sp-3); max-width: 24rem; }
 
@@ -16,7 +16,11 @@
 .sessionList { display: flex; flex-direction: column; gap: var(--sp-2); margin-top: var(--sp-4); }
 .sessionItem {
   display: flex; align-items: center; gap: var(--sp-3); padding: var(--sp-3) var(--sp-4);
-  border-radius: var(--r-md); border: 1px solid var(--line-dark-strong);
+  border-radius: var(--r-md); border: 1px solid var(--border-2);
 }
-.sessionItem svg { width: 1.3rem; height: 1.3rem; color: var(--ink-on-dark-faint); flex: none; }
+.sessionItem svg { width: 1.3rem; height: 1.3rem; color: var(--text-3); flex: none; }
 .sessionMeta { flex: 1; min-width: 0; font-size: var(--fs-sm); }
+
+.appearanceRow { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-6); }
+.appearanceCol { display: flex; flex-direction: column; gap: var(--sp-2); }
+.appearanceCol > span:first-child { font-size: var(--fs-sm); font-weight: 600; color: var(--text-2); }

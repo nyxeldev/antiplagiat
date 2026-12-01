@@ -235,10 +235,10 @@ export default function ReportView({ report }: { report: Report }) {
             Tekshirilgan hujjat <Badge variant="neutral" onLight>{visibleSpans.length} ta joy topildi</Badge>
           </h3>
           <div className={reportStyles.docNavButtons}>
-            <IconButton label="Oldingi moslik" onLight icon={<IconChevronRight style={{ transform: "rotate(180deg)" }} />}
+            <IconButton label="Oldingi moslik" onLight icon={<IconChevronRight className={reportStyles.chevronPrev} />}
               disabled={!visibleSpans.length} onClick={() => goTo(activeSpan - 1)} />
             <span className={reportStyles.docNavCount}>{activeSpan >= 0 ? `${activeSpan + 1} / ${visibleSpans.length}` : `— / ${visibleSpans.length}`}</span>
-            <IconButton label="Keyingi moslik" onLight icon={<IconChevronRight />}
+            <IconButton label="Keyingi moslik" onLight icon={<IconChevronRight className={reportStyles.chevronNext} />}
               disabled={!visibleSpans.length} onClick={() => goTo(activeSpan + 1)} />
           </div>
         </div>

@@ -1,7 +1,6 @@
 "use client";
-import Link from "next/link";
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { Link, useRouter } from "../i18n/navigation";
 import { api, ApiError } from "../lib/client-api";
 import { useSessionExpired } from "./account-shell";
 import { IconSearch, IconTrash } from "./icons";

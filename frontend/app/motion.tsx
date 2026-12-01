@@ -1,6 +1,6 @@
 "use client";
 import { AnimatePresence, motion, useReducedMotion, type Variants } from "framer-motion";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 
 /** Shared easing/timing so every transition in the app feels like one hand drew it. */
 export const EASE = [0.16, 1, 0.3, 1] as const;
@@ -42,11 +42,12 @@ export function Stagger({ children, className, stagger = 0.06 }: { children: Rea
   );
 }
 
-export function StaggerItem({ children, className }: { children: ReactNode; className?: string }) {
+export function StaggerItem({ children, className, style }: { children: ReactNode; className?: string; style?: CSSProperties }) {
   const reduced = useReducedMotion();
   return (
     <motion.div
       className={className}
+      style={style}
       variants={reduced ? undefined : riseVariants}
       transition={{ duration: 0.45, ease: EASE }}
     >
