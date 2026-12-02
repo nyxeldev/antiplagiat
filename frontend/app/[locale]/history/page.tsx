@@ -4,6 +4,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import { Link } from "../../../i18n/navigation";
 import { api, ApiError } from "../../../lib/client-api";
+import { breakableName } from "../../../lib/breakable-name";
 import { useSessionExpired } from "../../account-shell";
 import { IconHistory, IconTrash } from "../../icons";
 import { EASE_OUT, Rise } from "../../motion";
@@ -49,9 +50,9 @@ export default function History() {
                 {data.items.map((item, index) => <motion.div key={item.id} layout className={styles.row}
                   initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, x: -24 }}
                   transition={{ duration: 0.3, delay: index * 0.04, ease: EASE_OUT }}>
-                  <Link href={`/reports/${item.id}`} className={styles.name}>{item.name}</Link>
+                  <Link href={`/reports/${item.id}`} className={styles.name}>{breakableName(item.name)}</Link>
                   <span className={styles.date}>{new Date(item.created_at).toLocaleString(locale)}</span>
-                  <Badge variant="accent">{percent(item.coverage_percent)}</Badge>
+                  <Badge variant="accent">{percent(item.coverage_percent, locale)}</Badge>
                   <IconButton label={t("deleteLabel", { name: item.name })} icon={<IconTrash />} disabled={!!deleting} onClick={() => setConfirming(item)} />
                 </motion.div>)}
               </AnimatePresence>

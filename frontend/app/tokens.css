@@ -22,7 +22,9 @@
   --line-light-strong: #c7d0dd;
   --ink-on-light: #101827;
   --ink-on-light-muted: #4b5668;
-  --ink-on-light-faint: #6b7686;
+  /* #5c6675, not the lighter #6b7686 this was before: that value measured
+     4.33:1 against --paper-0, just under WCAG AA's 4.5:1 for normal text. */
+  --ink-on-light-faint: #5c6675;
   --accent-soft-on-light: #ece9fb;
   --accent-ink-on-soft: #4733c9;
   --cyan-soft-on-light: #e3f4fc;
@@ -111,7 +113,9 @@
   --border-2: #3c4870;
   --text-1: #eef1fb;
   --text-2: #9aa3c6;
-  --text-3: #6a7294;
+  /* #7b83a8, not the darker #6a7294 this was before: that value measured
+     3.78-4.09:1 against --surface-0/1, under WCAG AA's 4.5:1 for normal text. */
+  --text-3: #7b83a8;
 
   --accent: #8d7dff;
   --accent-strong: #ab9fff;
@@ -150,14 +154,18 @@
   --border-2: #c7c1e3;
   --text-1: #15182e;
   --text-2: #4d5273;
-  --text-3: #767ba0;
+  /* #656a93, not the lighter #767ba0 this was before: that value measured
+     3.79:1 against --surface-0, under WCAG AA's 4.5:1 for normal text. */
+  --text-3: #656a93;
 
   --accent: #5b47e0;
   --accent-strong: #4634c4;
   --accent-contrast: #ffffff;
   --accent-soft: #ece9fb;
 
-  --gold: #a8700a;
+  /* #8a5a08, not the lighter #a8700a this was before: that value measured
+     3.88:1 as .eyebrow's text color, under WCAG AA's 4.5:1 for normal text. */
+  --gold: #8a5a08;
   --gold-contrast: #ffffff;
   --gold-soft: #fbead0;
 

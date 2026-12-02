@@ -20,6 +20,13 @@
 .trigger:hover { background: var(--surface-3); }
 .trigger[aria-expanded="true"] { border-color: var(--accent); }
 
+.triggerCompact {
+  width: 2.5rem;
+  height: 2.5rem;
+  padding: 0;
+  justify-content: center;
+}
+
 .flag {
   width: 1.15rem;
   height: 0.8rem;
@@ -51,6 +58,10 @@
   border: 1px solid var(--border-1);
   background: var(--surface-2);
   box-shadow: var(--shadow-lg);
+}
+.menu[data-placement="above"] {
+  top: auto;
+  bottom: calc(100% + 0.4rem);
 }
 
 .item {

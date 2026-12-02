@@ -179,7 +179,7 @@
 .fileItem { display: flex; align-items: center; gap: var(--sp-3); padding: var(--sp-3) var(--sp-4); border-radius: var(--r-md); border: 1px solid var(--border-2); background: var(--surface-3); }
 .onLight .fileItem { background: var(--paper-1); border-color: var(--line-light-strong); }
 .fileIcon { display: grid; place-items: center; width: 2.25rem; height: 2.25rem; border-radius: var(--r-sm); background: var(--surface-1); color: var(--accent); flex: none; }
-.onLight .fileIcon { background: var(--accent-soft-on-light); }
+.onLight .fileIcon { background: var(--accent-soft-on-light); color: var(--accent-ink-on-soft); }
 .fileIcon svg { width: 1.2rem; height: 1.2rem; }
 .fileMeta { min-width: 0; flex: 1; }
 .fileMeta .name { font-weight: 600; font-size: var(--fs-sm); overflow-wrap: anywhere; }
@@ -198,7 +198,7 @@
 .onLight .dropzone.dragging { background: var(--accent-soft-on-light); }
 .dropzone input[type="file"] { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
 .dropzoneIcon { display: grid; place-items: center; width: 3rem; height: 3rem; margin: 0 auto var(--sp-3); border-radius: var(--r-pill); background: var(--accent-soft); color: var(--accent); }
-.onLight .dropzoneIcon { background: var(--accent-soft-on-light); }
+.onLight .dropzoneIcon { background: var(--accent-soft-on-light); color: var(--accent-ink-on-soft); }
 .dropzoneIcon svg { width: 1.5rem; height: 1.5rem; }
 .dropzoneTitle { font-weight: 650; font-size: var(--fs-base); }
 .dropzoneHint { font-size: var(--fs-xs); color: var(--text-3); margin-top: var(--sp-1); }

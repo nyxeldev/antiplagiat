@@ -13,7 +13,7 @@ import styles from "./LanguageSwitcher.module.css";
  * topbar/profile layout; each option shows a flag glyph next to its name.
  * role="menu" (not "listbox"), since choosing an option navigates to a new
  * URL rather than setting a value on this widget. */
-export function LanguageSwitcher({ className }: { className?: string }) {
+export function LanguageSwitcher({ className, menuPlacement = "below", compact = false }: { className?: string; menuPlacement?: "below" | "above"; compact?: boolean }) {
   const active = useLocale() as Locale;
   const pathname = usePathname();
   const t = useTranslations("language");
@@ -41,17 +41,18 @@ export function LanguageSwitcher({ className }: { className?: string }) {
 
   return (
     <div ref={rootRef} className={`${styles.root} ${className ?? ""}`}>
-      <button type="button" ref={triggerRef} className={styles.trigger} aria-haspopup="menu" aria-expanded={open}
-        aria-label={t("label")} onClick={() => setOpen((value) => !value)}>
+      <button type="button" ref={triggerRef} className={`${styles.trigger} ${compact ? styles.triggerCompact : ""}`}
+        aria-haspopup="menu" aria-expanded={open} aria-label={`${t("label")}: ${localeLabels[active]}`}
+        onClick={() => setOpen((value) => !value)}>
         <ActiveFlag className={styles.flag} />
-        <span>{localeLabels[active]}</span>
-        <IconChevronDown className={styles.chevron} data-open={open || undefined} />
+        {!compact && <span>{localeLabels[active]}</span>}
+        {!compact && <IconChevronDown className={styles.chevron} data-open={open || undefined} />}
       </button>
       <AnimatePresence>
         {open && (
-          <motion.div role="menu" aria-label={t("label")} className={styles.menu}
-            initial={{ opacity: 0, scale: 0.96, y: -4 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.96, y: -4 }}
-            transition={{ duration: 0.15, ease: EASE_OUT }}>
+          <motion.div role="menu" aria-label={t("label")} className={styles.menu} data-placement={menuPlacement}
+            initial={{ opacity: 0, scale: 0.96, y: menuPlacement === "above" ? 4 : -4 }} animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 0.96, y: menuPlacement === "above" ? 4 : -4 }} transition={{ duration: 0.15, ease: EASE_OUT }}>
             {locales.map((locale) => {
               const Flag = FLAGS[locale];
               return (

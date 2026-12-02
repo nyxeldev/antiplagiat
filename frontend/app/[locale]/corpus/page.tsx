@@ -1,4 +1,5 @@
 "use client";
+import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { api, ApiError } from "../../../lib/client-api";
 import { useSessionExpired, useUser } from "../../account-shell";
@@ -11,12 +12,6 @@ import { FileItem } from "../../ui/FileItem";
 import styles from "./corpus.module.css";
 import pageStyles from "../../page.module.css";
 
-const DOC_TYPE_LABEL: Record<string, string> = {
-  bmi: "BMI", dissertatsiya: "Dissertatsiya", kurs_ishi: "Kurs ishi", maqola: "Maqola", boshqa: "Boshqa",
-};
-const STATUS_LABEL: Record<string, string> = { active: "Faol", withdrawn: "Chiqarilgan" };
-const VISIBILITY_LABEL: Record<string, string> = { excerpt: "Parcha ko‘rinadi", metadata_only: "Faqat ma’lumot (matn yashirin)" };
-const REVIEW_STATUS_LABEL: Record<string, string> = { pending: "Kutilmoqda", approved: "Tasdiqlangan", rejected: "Rad etilgan" };
 const MIB = 1024 * 1024;
 
 type Item = {
@@ -27,14 +22,17 @@ type Item = {
   created_at: string; withdrawn_at: string | null;
 };
 
-function fileError(file: File) {
-  if (!/\.(txt|docx|pdf)$/i.test(file.name)) return "Faqat TXT, DOCX yoki PDF tanlang.";
-  if (!file.size) return "Bo‘sh faylni qo‘shib bo‘lmaydi.";
-  if (file.size > 10 * MIB) return "Fayl hajmi 10 MiB dan oshmasin.";
-  return null;
-}
-
 export default function CorpusAdmin() {
+  const t = useTranslations("corpus");
+  const tCommon = useTranslations("common");
+  const locale = useLocale();
+  const DOC_TYPE_LABEL: Record<string, string> = {
+    bmi: t("docType.bmi"), dissertatsiya: t("docType.dissertatsiya"), kurs_ishi: t("docType.kurs_ishi"),
+    maqola: t("docType.maqola"), boshqa: t("docType.boshqa"),
+  };
+  const STATUS_LABEL: Record<string, string> = { active: t("statusActive"), withdrawn: t("statusWithdrawn") };
+  const REVIEW_STATUS_LABEL: Record<string, string> = { pending: t("reviewPending"), approved: t("reviewApproved"), rejected: t("reviewRejected") };
+
   const user = useUser();
   const expired = useSessionExpired();
   const [page, setPage] = useState(1);
@@ -64,9 +62,10 @@ export default function CorpusAdmin() {
       .then(result => { setData(result); setError(null); })
       .catch(e => {
         if (controller.signal.aborted) return;
-        if (e instanceof ApiError && e.status === 401) expired(); else setError(e instanceof Error ? e.message : "Korpus ro‘yxati olinmadi.");
+        if (e instanceof ApiError && e.status === 401) expired(); else setError(e instanceof Error ? e.message : t("errorList"));
       });
     return () => controller.abort();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [allowed, page, status, reviewStatus, version, expired]);
 
   async function withdraw(item: Item) {
@@ -75,7 +74,7 @@ export default function CorpusAdmin() {
       await api(`/corpus/documents/${item.id}/withdraw`, { method: "POST" });
       setConfirming(null); setDetail(null); setData(null); setVersion(v => v + 1);
     } catch (e) {
-      if (e instanceof ApiError && e.status === 401) expired(); else setError(e instanceof Error ? e.message : "Chiqarib bo‘lmadi.");
+      if (e instanceof ApiError && e.status === 401) expired(); else setError(e instanceof Error ? e.message : t("errorWithdraw"));
     } finally { setWithdrawing(false); }
   }
 
@@ -85,14 +84,14 @@ export default function CorpusAdmin() {
       await api(`/corpus/documents/${item.id}/approve`, { method: "POST" });
       setDetail(null); setData(null); setVersion(v => v + 1);
     } catch (e) {
-      if (e instanceof ApiError && e.status === 401) expired(); else setError(e instanceof Error ? e.message : "Tasdiqlab bo‘lmadi.");
+      if (e instanceof ApiError && e.status === 401) expired(); else setError(e instanceof Error ? e.message : t("errorApprove"));
     } finally { setModerating(false); }
   }
 
   function openReject(item: Item) { setRejecting(item); setRejectReason(""); setRejectReasonError(null); }
 
   function proceedToConfirmReject() {
-    if (!rejectReason.trim()) { setRejectReasonError("Rad etish sababi majburiy."); return; }
+    if (!rejectReason.trim()) { setRejectReasonError(t("errorRejectReasonRequired")); return; }
     setConfirmingReject(rejecting); setRejecting(null);
   }
 
@@ -106,18 +105,20 @@ export default function CorpusAdmin() {
       });
       setConfirmingReject(null); setDetail(null); setData(null); setVersion(v => v + 1);
     } catch (e) {
-      if (e instanceof ApiError && e.status === 401) expired(); else setError(e instanceof Error ? e.message : "Rad etib bo‘lmadi.");
+      if (e instanceof ApiError && e.status === 401) expired(); else setError(e instanceof Error ? e.message : t("errorReject"));
     } finally { setModerating(false); }
   }
 
   if (!user) return null;
   if (!allowed) {
     return <Rise><Card>
-      <EmptyState icon={<IconDatabase />} title="Ruxsat yo‘q"
-        description="Bu bo‘lim faqat administrator yoki korpus boshqaruvchisi uchun." />
+      <EmptyState icon={<IconDatabase />} title={t("accessDeniedTitle")} description={t("accessDeniedDescription")} />
     </Card></Rise>;
   }
 
+  // Document titles/authors are corpus data, not UI copy -- always in Uzbek
+  // regardless of the viewer's interface language, so the comparison stays
+  // locked to "uz-UZ" (its dotted/dotless I casing rules) rather than following `locale`.
   const needle = search.trim().toLocaleLowerCase("uz-UZ");
   const visibleItems = !data ? [] : !needle ? data.items
     : data.items.filter(item => item.title.toLocaleLowerCase("uz-UZ").includes(needle) || item.author_display.toLocaleLowerCase("uz-UZ").includes(needle));
@@ -125,44 +126,44 @@ export default function CorpusAdmin() {
   return <Rise>
     <Card>
       <div className={pageStyles.sectionHeading}>
-        <h2>Korpus boshqaruvi</h2>
-        <Button icon={<IconPlus />} onClick={() => setAddOpen(true)}>Hujjat qo‘shish</Button>
+        <h2>{t("heading")}</h2>
+        <Button icon={<IconPlus />} onClick={() => setAddOpen(true)}>{t("addDocumentButton")}</Button>
       </div>
-      <p className={pageStyles.muted}>Tekshiruvda nomzod manba sifatida ishlatiladigan hujjatlar. Matnning o‘zi hech qachon ko‘rsatilmaydi — faqat metama’lumot.</p>
+      <p className={pageStyles.muted}>{t("description")}</p>
 
       <div className={styles.filters}>
-        <Input className={styles.search} placeholder="Nomi yoki muallif bo‘yicha qidirish" aria-label="Qidirish"
+        <Input className={styles.search} placeholder={t("searchPlaceholder")} aria-label={t("searchLabel")}
           value={search} onChange={e => setSearch(e.target.value)} />
-        <Select className={styles.select} value={status} aria-label="Holat bo‘yicha filtr"
+        <Select className={styles.select} value={status} aria-label={t("statusFilterLabel")}
           onChange={e => { setData(null); setStatus(e.target.value); setPage(1); }}>
-          <option value="active">Faol</option>
-          <option value="withdrawn">Chiqarilgan</option>
-          <option value="all">Barchasi</option>
+          <option value="active">{t("statusActive")}</option>
+          <option value="withdrawn">{t("statusWithdrawn")}</option>
+          <option value="all">{t("statusAll")}</option>
         </Select>
-        <Select className={styles.select} value={reviewStatus} aria-label="Ko‘rib chiqish holati bo‘yicha filtr"
+        <Select className={styles.select} value={reviewStatus} aria-label={t("reviewFilterLabel")}
           onChange={e => { setData(null); setReviewStatus(e.target.value); setPage(1); }}>
-          <option value="">Ko‘rib chiqish: barchasi</option>
-          <option value="pending">Moderatsiya navbati (kutilmoqda)</option>
-          <option value="approved">Tasdiqlangan</option>
-          <option value="rejected">Rad etilgan</option>
+          <option value="">{t("reviewAll")}</option>
+          <option value="pending">{t("reviewPending")}</option>
+          <option value="approved">{t("reviewApproved")}</option>
+          <option value="rejected">{t("reviewRejected")}</option>
         </Select>
       </div>
       {search.trim() && <p className={pageStyles.muted} style={{ marginTop: "calc(-1 * var(--sp-3))", marginBottom: "var(--sp-4)" }}>
-        Qidiruv faqat joriy sahifadagi hujjatlar orasida ishlaydi.
+        {t("searchScopeNote")}
       </p>}
 
-      {error && <Alert variant="error">{error} <LinkButton onClick={() => { setData(null); setVersion(v => v + 1); }}>Qayta urinish</LinkButton></Alert>}
+      {error && <Alert variant="error">{error} <LinkButton onClick={() => { setData(null); setVersion(v => v + 1); }}>{t("retry")}</LinkButton></Alert>}
 
-      {!data && !error && <div className={styles.table} role="status" aria-label="Korpus yuklanmoqda">
+      {!data && !error && <div className={styles.table} role="status" aria-label={t("loadingLabel")}>
         {[0, 1, 2].map(i => <Skeleton key={i} height="4.25rem" style={{ borderRadius: "var(--r-md)" }} />)}
       </div>}
 
       {data && <>
         {!visibleItems.length
-          ? <EmptyState icon={<IconDatabase />} title="Hujjat yo‘q"
-              description={search.trim() ? "Qidiruvga mos hujjat joriy sahifada topilmadi." : "Bu filtr bo‘yicha korpusda hujjat topilmadi."} />
+          ? <EmptyState icon={<IconDatabase />} title={t("emptyTitle")}
+              description={search.trim() ? t("emptyDescriptionSearch") : t("emptyDescriptionFilter")} />
           : <div className={styles.table}>
-              <div className={styles.headerRow}><span>Hujjat</span><span>Turi</span><span>Yil</span><span>Holat</span><span /></div>
+              <div className={styles.headerRow}><span>{t("headerDoc")}</span><span>{t("headerType")}</span><span>{t("headerYear")}</span><span>{t("headerStatus")}</span><span /></div>
               {visibleItems.map(item => (
                 <div key={item.id} role="button" tabIndex={0} className={styles.row} onClick={() => setDetail(item)}
                   onKeyDown={e => {
@@ -186,13 +187,13 @@ export default function CorpusAdmin() {
                   <span className={styles.actions} onClick={e => e.stopPropagation()}>
                     {item.status === "active" && item.review_status === "pending" ? (
                       <>
-                        <IconButton label={`“${item.title}”ni tasdiqlash`} icon={<IconCheck />}
+                        <IconButton label={t("approveLabel", { title: item.title })} icon={<IconCheck />}
                           disabled={moderating} onClick={() => approve(item)} />
-                        <IconButton label={`“${item.title}”ni rad etish`} icon={<IconX />}
+                        <IconButton label={t("rejectLabel", { title: item.title })} icon={<IconX />}
                           disabled={moderating} onClick={() => openReject(item)} />
                       </>
                     ) : item.status === "active" && (
-                      <IconButton label={`“${item.title}”ni chiqarish`} icon={<IconTrash />} onClick={() => setConfirming(item)} />
+                      <IconButton label={t("withdrawRowLabel", { title: item.title })} icon={<IconTrash />} onClick={() => setConfirming(item)} />
                     )}
                   </span>
                 </div>
@@ -208,63 +209,78 @@ export default function CorpusAdmin() {
     <Dialog open={!!detail} onClose={() => setDetail(null)} title={detail?.title ?? ""}>
       {detail && <>
         <dl className={styles.detailGrid}>
-          <dt>Muallif</dt><dd>{detail.author_display}</dd>
-          <dt>Turi</dt><dd>{DOC_TYPE_LABEL[detail.doc_type] ?? detail.doc_type}</dd>
-          <dt>Yil</dt><dd>{detail.year ?? "—"}</dd>
-          <dt>Til</dt><dd>{detail.language_hint}</dd>
-          <dt>Manba izohi</dt><dd>{detail.source_note || "—"}</dd>
-          <dt>Ruxsat asosi</dt><dd>{detail.permission_basis}</dd>
-          <dt>Asl fayl nomi</dt><dd>{detail.original_filename}</dd>
-          <dt>Hajmi</dt><dd>{detail.char_count.toLocaleString("uz-UZ")} belgi, {detail.token_count.toLocaleString("uz-UZ")} token</dd>
-          <dt>Qo‘shilgan</dt><dd>{new Date(detail.created_at).toLocaleString("uz-UZ")}</dd>
-          <dt>Holat</dt><dd><Badge variant={detail.status === "active" ? "accent" : "neutral"}>{STATUS_LABEL[detail.status] ?? detail.status}</Badge></dd>
-          <dt>Ko‘rib chiqish</dt><dd>
+          <dt>{t("detail.author")}</dt><dd>{detail.author_display}</dd>
+          <dt>{t("detail.type")}</dt><dd>{DOC_TYPE_LABEL[detail.doc_type] ?? detail.doc_type}</dd>
+          <dt>{t("detail.year")}</dt><dd>{detail.year ?? "—"}</dd>
+          <dt>{t("detail.language")}</dt><dd>{detail.language_hint}</dd>
+          <dt>{t("detail.sourceNote")}</dt><dd>{detail.source_note || "—"}</dd>
+          <dt>{t("detail.permissionBasis")}</dt><dd>{detail.permission_basis}</dd>
+          <dt>{t("detail.originalFilename")}</dt><dd>{detail.original_filename}</dd>
+          <dt>{t("detail.size")}</dt><dd>{t("detail.sizeValue", { chars: detail.char_count, tokens: detail.token_count })}</dd>
+          <dt>{t("detail.uploadedAt")}</dt><dd>{new Date(detail.created_at).toLocaleString(locale)}</dd>
+          <dt>{t("detail.status")}</dt><dd><Badge variant={detail.status === "active" ? "accent" : "neutral"}>{STATUS_LABEL[detail.status] ?? detail.status}</Badge></dd>
+          <dt>{t("detail.review")}</dt><dd>
             <Badge variant={detail.review_status === "rejected" ? "danger" : detail.review_status === "pending" ? "cyan" : "accent"}>
               {REVIEW_STATUS_LABEL[detail.review_status] ?? detail.review_status}
             </Badge>
           </dd>
           {detail.review_status === "rejected" && detail.rejection_reason && (
-            <><dt>Rad etish sababi</dt><dd>{detail.rejection_reason}</dd></>
+            <><dt>{t("detail.rejectionReason")}</dt><dd>{detail.rejection_reason}</dd></>
           )}
         </dl>
         <div style={{ display: "flex", justifyContent: "flex-end", gap: "var(--sp-3)" }}>
-          <Button variant="secondary" onClick={() => setDetail(null)}>Yopish</Button>
+          <Button variant="secondary" onClick={() => setDetail(null)}>{t("closeButton")}</Button>
           {detail.status === "active" && detail.review_status === "pending" && (
             <>
-              <Button variant="destructive" onClick={() => openReject(detail)}>Rad etish</Button>
-              <Button onClick={() => approve(detail)} loading={moderating}>Tasdiqlash</Button>
+              <Button variant="destructive" onClick={() => openReject(detail)}>{t("rejectButton")}</Button>
+              <Button onClick={() => approve(detail)} loading={moderating}>{t("approveButton")}</Button>
             </>
           )}
-          {detail.status === "active" && detail.review_status !== "pending" && <Button variant="destructive" onClick={() => setConfirming(detail)}>Korpusdan chiqarish</Button>}
+          {detail.status === "active" && detail.review_status !== "pending" && <Button variant="destructive" onClick={() => setConfirming(detail)}>{t("withdrawButton")}</Button>}
         </div>
       </>}
     </Dialog>
 
     <ConfirmDialog open={!!confirming} onClose={() => setConfirming(null)} onConfirm={() => confirming && withdraw(confirming)}
-      title="Korpusdan chiqarish" confirmLabel="Chiqarish" busy={withdrawing}
-      description={confirming && <>“{confirming.title}” korpusdan chiqariladi va uning matni butunlay o‘chiriladi. Bu amalni qaytarib bo‘lmaydi.</>} />
+      title={t("confirmWithdrawTitle")} confirmLabel={t("confirmWithdrawLabel")} busy={withdrawing}
+      description={confirming && t("confirmWithdrawDescription", { title: confirming.title })} />
 
-    <Dialog open={!!rejecting} onClose={() => setRejecting(null)} title="Rad etish sababi">
+    <Dialog open={!!rejecting} onClose={() => setRejecting(null)} title={t("rejectDialogTitle")}>
       {rejecting && <div className={styles.formGrid}>
-        <Field label="Rad etish sababi (majburiy)" htmlFor="reject-reason" error={rejectReasonError ?? undefined}>
+        <Field label={t("rejectReasonLabel")} htmlFor="reject-reason" error={rejectReasonError ?? undefined}>
           <Input id="reject-reason" required value={rejectReason}
             onChange={e => { setRejectReason(e.target.value); setRejectReasonError(null); }} />
         </Field>
         <div style={{ display: "flex", justifyContent: "flex-end", gap: "var(--sp-3)" }}>
-          <Button type="button" variant="secondary" onClick={() => setRejecting(null)}>Bekor qilish</Button>
-          <Button type="button" variant="destructive" onClick={proceedToConfirmReject}>Davom etish</Button>
+          <Button type="button" variant="secondary" onClick={() => setRejecting(null)}>{tCommon("cancel")}</Button>
+          <Button type="button" variant="destructive" onClick={proceedToConfirmReject}>{t("continueButton")}</Button>
         </div>
       </div>}
     </Dialog>
 
     <ConfirmDialog open={!!confirmingReject} onClose={() => setConfirmingReject(null)} onConfirm={rejectConfirmed}
-      title="Hujjatni rad etish" confirmLabel="Rad etish" busy={moderating}
-      description={confirmingReject && <>“{confirmingReject.title}” rad etiladi. Rad etilsa hujjat matni butunlay o‘chiriladi va qaytarib bo‘lmaydi.</>} />
+      title={t("confirmRejectTitle")} confirmLabel={t("confirmRejectLabel")} busy={moderating}
+      description={confirmingReject && t("confirmRejectDescription", { title: confirmingReject.title })} />
   </Rise>;
 }
 
 function AddDocumentDialog({ open, onClose, onAdded }: { open: boolean; onClose: () => void; onAdded: () => void }) {
+  const t = useTranslations("corpus");
+  const tCommon = useTranslations("common");
   const expired = useSessionExpired();
+  const DOC_TYPE_LABEL: Record<string, string> = {
+    bmi: t("docType.bmi"), dissertatsiya: t("docType.dissertatsiya"), kurs_ishi: t("docType.kurs_ishi"),
+    maqola: t("docType.maqola"), boshqa: t("docType.boshqa"),
+  };
+  const VISIBILITY_LABEL: Record<string, string> = { excerpt: t("visibility.excerpt"), metadata_only: t("visibility.metadataOnly") };
+
+  function fileError(file: File) {
+    if (!/\.(txt|docx|pdf)$/i.test(file.name)) return t("fileErrorType");
+    if (!file.size) return t("fileErrorEmpty");
+    if (file.size > 10 * MIB) return t("fileErrorSize");
+    return null;
+  }
+
   const [file, setFile] = useState<File | null>(null);
   const [title, setTitle] = useState("");
   const [author, setAuthor] = useState("");
@@ -318,71 +334,75 @@ function AddDocumentDialog({ open, onClose, onAdded }: { open: boolean; onClose:
       reset(); onAdded();
     } catch (e) {
       if (e instanceof ApiError && e.status === 401) expired();
-      else setError(e instanceof Error && e.name !== "TimeoutError" ? e.message : "Vaqt tugadi. Qayta urinib ko‘ring.");
+      else setError(e instanceof Error && e.name !== "TimeoutError" ? e.message : t("errorTimeout"));
     } finally { inFlight.current = false; setBusy(false); }
   }
 
-  return <Dialog open={open} onClose={close} title="Korpusga hujjat qo‘shish" wide>
+  return <Dialog open={open} onClose={close} title={t("addDoc.title")} wide>
     {confirmDiscard ? (
       <div className={styles.formGrid}>
-        <Alert variant="warning" onLight>Kiritilgan ma’lumotlar hali saqlanmagan. Oynani yopsangiz, ular yo‘qoladi.</Alert>
+        <Alert variant="warning" onLight>{t("addDoc.discardWarning")}</Alert>
         <div style={{ display: "flex", justifyContent: "flex-end", gap: "var(--sp-3)" }}>
-          <Button type="button" variant="secondary" onClick={() => setConfirmDiscard(false)}>Davom etish</Button>
-          <Button type="button" variant="destructive" onClick={discard}>Tashlab ketish</Button>
+          <Button type="button" variant="secondary" onClick={() => setConfirmDiscard(false)}>{t("continueButton")}</Button>
+          <Button type="button" variant="destructive" onClick={discard}>{t("addDoc.discardButton")}</Button>
         </div>
       </div>
     ) : <form onSubmit={submit} className={styles.formGrid}>
       <div className={styles.addDocGrid}>
         <div className={styles.addDocUpload}>
-          <div className={styles.sourceTabs} role="tablist" aria-label="Qo‘shish manbasi">
-            <div className={styles.sourceTab} role="tab" aria-selected="true">
-              <span className={styles.sourceTabLabel}><IconUpload />Kompyuterdan</span>
+          {/* Not a real tab-switcher: the second option is permanently disabled
+             (a future-feature placeholder), so this is a status display with
+             one enabled choice, not a widget needing the tablist/roving-tabindex
+             pattern -- a plain group with aria-current conveys that accurately. */}
+          <div className={styles.sourceTabs} role="group" aria-label={t("addDoc.sourceGroupLabel")}>
+            <div className={`${styles.sourceTab} ${styles.sourceTabActive}`} aria-current="true">
+              <span className={styles.sourceTabLabel}><IconUpload />{t("addDoc.sourceComputer")}</span>
             </div>
-            <button type="button" role="tab" className={`${styles.sourceTab} ${styles.sourceTabDisabled}`} aria-selected="false"
-              disabled title="Google Drive integratsiyasi tez orada qo‘shiladi">
-              <span className={styles.sourceTabLabel}><IconCloud />Google Drive’dan</span>
-              <Badge variant="neutral">Tez orada</Badge>
+            <button type="button" className={`${styles.sourceTab} ${styles.sourceTabDisabled}`}
+              disabled title={t("addDoc.sourceDriveComingSoonTitle")}>
+              <span className={styles.sourceTabLabel}><IconCloud />{t("addDoc.sourceDrive")}</span>
+              <Badge variant="neutral">{t("addDoc.comingSoon")}</Badge>
             </button>
           </div>
           {!file
-            ? <Dropzone label="Fayl tanlang yoki shu yerga tashlang" hint="UTF-8 TXT, DOCX yoki matn qatlamli PDF, 10 MiB gacha."
+            ? <Dropzone label={t("addDoc.dropLabel")} hint={t("addDoc.dropHint")}
                 accept=".txt,.docx,.pdf" onFiles={pick} onLight />
-            : <FileItem name={file.name} size={file.size} onRemove={() => setFile(null)} removeLabel="Faylni olib tashlash" onLight />}
+            : <FileItem name={file.name} size={file.size} onRemove={() => setFile(null)} removeLabel={t("addDoc.removeFileLabel")} onLight />}
         </div>
 
         <div className={styles.addDocFields}>
-          <Field label="Sarlavha" htmlFor="corpus-title" onLight>
+          <Field label={t("addDoc.titleLabel")} htmlFor="corpus-title" onLight>
             <Input id="corpus-title" required maxLength={300} value={title} disabled={busy} onLight
               onChange={e => setTitle(e.target.value)} />
           </Field>
-          <Field label="Muallif (ixtiyoriy)" htmlFor="corpus-author" onLight>
+          <Field label={t("addDoc.authorLabel")} htmlFor="corpus-author" onLight>
             <Input id="corpus-author" maxLength={300} value={author} disabled={busy} onLight
               onChange={e => setAuthor(e.target.value)} />
           </Field>
-          <Field label="Turi" htmlFor="corpus-type" onLight>
+          <Field label={t("addDoc.typeLabel")} htmlFor="corpus-type" onLight>
             <Select id="corpus-type" value={docType} disabled={busy} onLight onChange={e => setDocType(e.target.value)}>
               {Object.entries(DOC_TYPE_LABEL).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
             </Select>
           </Field>
-          <Field label="Yil (ixtiyoriy)" htmlFor="corpus-year" onLight>
+          <Field label={t("addDoc.yearLabel")} htmlFor="corpus-year" onLight>
             <Input id="corpus-year" type="number" min={1900} max={2300} value={year} disabled={busy} onLight
               onChange={e => setYear(e.target.value)} />
           </Field>
-          <Field label="Til belgisi" htmlFor="corpus-lang" onLight>
+          <Field label={t("addDoc.languageLabel")} htmlFor="corpus-lang" onLight>
             <Input id="corpus-lang" maxLength={32} value={language} disabled={busy} onLight
               onChange={e => setLanguage(e.target.value)} />
           </Field>
-          <Field label="Manba izohi (ixtiyoriy)" htmlFor="corpus-note" onLight>
+          <Field label={t("addDoc.sourceNoteLabel")} htmlFor="corpus-note" onLight>
             <Input id="corpus-note" maxLength={2000} value={sourceNote} disabled={busy} onLight
               onChange={e => setSourceNote(e.target.value)} />
           </Field>
-          <Field label="Ruxsat asosi (majburiy)" htmlFor="corpus-permission"
-            hint="Bu hujjatni korpusga qo‘shish huquqi qayerdan kelganini qisqacha yozing." onLight>
+          <Field label={t("addDoc.permissionLabel")} htmlFor="corpus-permission"
+            hint={t("addDoc.permissionHint")} onLight>
             <Input id="corpus-permission" required maxLength={2000} value={permissionBasis} disabled={busy} onLight
               onChange={e => setPermissionBasis(e.target.value)} />
           </Field>
-          <Field label="Ko‘rinish darajasi" htmlFor="corpus-visibility"
-            hint="Faqat ma’lumot: moslik va foiz hisoblanadi, lekin hech qanday matn parchasi ko‘rsatilmaydi." onLight>
+          <Field label={t("addDoc.visibilityLabel")} htmlFor="corpus-visibility"
+            hint={t("addDoc.visibilityHint")} onLight>
             <Select id="corpus-visibility" value={visibility} disabled={busy} onLight onChange={e => setVisibility(e.target.value)}>
               {Object.entries(VISIBILITY_LABEL).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
             </Select>
@@ -393,8 +413,8 @@ function AddDocumentDialog({ open, onClose, onAdded }: { open: boolean; onClose:
       <Pop show={!!error}>{error && <Alert variant="error" onLight>{error}</Alert>}</Pop>
 
       <div className={styles.addDocActions}>
-        <Button type="button" variant="secondary" onClick={close} disabled={busy}>Bekor qilish</Button>
-        <Button type="submit" loading={busy} disabled={!file || !title.trim() || !permissionBasis.trim()}>Qo‘shish</Button>
+        <Button type="button" variant="secondary" onClick={close} disabled={busy}>{tCommon("cancel")}</Button>
+        <Button type="submit" loading={busy} disabled={!file || !title.trim() || !permissionBasis.trim()}>{t("addDoc.submitButton")}</Button>
       </div>
     </form>}
   </Dialog>;

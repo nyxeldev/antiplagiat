@@ -60,7 +60,7 @@ export function Field({ label, hint, error, onLight, children, htmlFor }: FieldP
     <div className={cx(styles.field, onLight && styles.onLight)}>
       <label htmlFor={htmlFor}>{label}</label>
       {children}
-      {hint && !error && <span style={{ fontSize: "var(--fs-xs)", color: "var(--ink-on-dark-faint)" }}>{hint}</span>}
+      {hint && !error && <span style={{ fontSize: "var(--fs-xs)", color: onLight ? "var(--ink-on-light-faint)" : "var(--text-3)" }}>{hint}</span>}
       {error && <Alert variant="error" compact onLight={onLight}>{error}</Alert>}
     </div>
   );
@@ -72,6 +72,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input({ o
 });
 
 export const PasswordInput = forwardRef<HTMLInputElement, InputProps>(function PasswordInput({ onLight, invalid, className, ...rest }, ref) {
+  const t = useTranslations("common");
   const [visible, setVisible] = useState(false);
   const uid = useId();
   return (
@@ -80,7 +81,7 @@ export const PasswordInput = forwardRef<HTMLInputElement, InputProps>(function P
         className={cx(styles.input, onLight && styles.onLight, className)} aria-invalid={invalid || undefined}
         style={{ paddingRight: "2.5rem" }} {...rest} />
       <button type="button" className={styles.inputToggle} onClick={() => setVisible(v => !v)}
-        aria-label={visible ? "Parolni yashirish" : "Parolni ko‘rsatish"} aria-pressed={visible} tabIndex={-1}>
+        aria-label={visible ? t("hidePassword") : t("showPassword")} aria-pressed={visible} tabIndex={-1}>
         {visible ? <IconEyeOff /> : <IconEye />}
       </button>
     </div>

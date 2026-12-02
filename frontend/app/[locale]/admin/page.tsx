@@ -1,4 +1,5 @@
 "use client";
+import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { api, ApiError } from "../../../lib/client-api";
 import { useSessionExpired, useUser } from "../../account-shell";
@@ -10,9 +11,6 @@ import { Dialog } from "../../ui/Dialog";
 import styles from "./admin.module.css";
 import pageStyles from "../../page.module.css";
 
-const ROLE_LABEL: Record<string, string> = {
-  talaba: "Talaba", ustoz: "Ustoz", kafedra_mudiri: "Kafedra mudiri", admin: "Admin", super_admin: "Super admin",
-};
 const ASSIGNABLE_ROLES = ["talaba", "ustoz", "kafedra_mudiri", "admin"];
 const UNASSIGNED = "";
 
@@ -23,6 +21,12 @@ type AdminUser = {
 type Kafedra = { id: string; nomi: string; qisqa_kodi: string; created_at: string };
 
 export default function AdminPanel() {
+  const t = useTranslations("admin");
+  const locale = useLocale();
+  const ROLE_LABEL: Record<string, string> = {
+    talaba: t("roles.talaba"), ustoz: t("roles.ustoz"), kafedra_mudiri: t("roles.kafedra_mudiri"),
+    admin: t("roles.admin"), super_admin: t("roles.super_admin"),
+  };
   const user = useUser();
   const expired = useSessionExpired();
   const allowed = !!user && ADMIN_ROLES.has(user.role);
@@ -44,10 +48,11 @@ export default function AdminPanel() {
         .then(result => { setUsers(result.items); setError(null); })
         .catch(e => {
           if (controller.signal.aborted) return;
-          if (e instanceof ApiError && e.status === 401) expired(); else setError(e instanceof Error ? e.message : "Foydalanuvchilar ro‘yxati olinmadi.");
+          if (e instanceof ApiError && e.status === 401) expired(); else setError(e instanceof Error ? e.message : t("errorUsersLoad"));
         });
     }, q ? 300 : 0);
     return () => { clearTimeout(timer); controller.abort(); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [allowed, q, version, expired]);
 
   useEffect(() => {
@@ -57,9 +62,10 @@ export default function AdminPanel() {
       .then(result => { setKafedraList(result.items); })
       .catch(e => {
         if (controller.signal.aborted) return;
-        if (e instanceof ApiError && e.status === 401) expired(); else setError(e instanceof Error ? e.message : "Kafedralar ro‘yxati olinmadi.");
+        if (e instanceof ApiError && e.status === 401) expired(); else setError(e instanceof Error ? e.message : t("errorKafedraLoad"));
       });
     return () => controller.abort();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [allowed, version, expired]);
 
   function withBusy(id: string, task: () => Promise<void>) {
@@ -67,7 +73,7 @@ export default function AdminPanel() {
     setError(null);
     task()
       .then(() => setVersion(v => v + 1))
-      .catch(e => { if (e instanceof ApiError && e.status === 401) expired(); else setError(e instanceof Error ? e.message : "Amalni bajarib bo‘lmadi."); })
+      .catch(e => { if (e instanceof ApiError && e.status === 401) expired(); else setError(e instanceof Error ? e.message : t("errorAction")); })
       .finally(() => setBusyIds(prev => { const next = new Set(prev); next.delete(id); return next; }));
   }
 
@@ -98,28 +104,28 @@ export default function AdminPanel() {
   if (!user) return null;
   if (!allowed) {
     return <Rise><Card>
-      <EmptyState icon={<IconShield />} title="Ruxsat yo‘q" description="Bu bo‘lim faqat administrator uchun." />
+      <EmptyState icon={<IconShield />} title={t("accessDeniedTitle")} description={t("accessDeniedDescription")} />
     </Card></Rise>;
   }
 
   return <Rise>
     <Card className={styles.section}>
       <div className={pageStyles.sectionHeading}>
-        <h2>Foydalanuvchilar</h2>
-        <Button icon={<IconPlus />} onClick={() => setAddAccountOpen(true)}>Yangi akkaunt</Button>
+        <h2>{t("usersHeading")}</h2>
+        <Button icon={<IconPlus />} onClick={() => setAddAccountOpen(true)}>{t("newAccountButton")}</Button>
       </div>
-      <p className={pageStyles.muted}>Rol tayinlash, kafedraga biriktirish va ustozlarga korpusga taklif qilish huquqini berish.</p>
+      <p className={pageStyles.muted}>{t("usersDescription")}</p>
 
-      <Input placeholder="Login bo‘yicha qidirish" aria-label="Qidirish" value={q} onChange={e => setQ(e.target.value)}
+      <Input placeholder={t("searchPlaceholder")} aria-label={t("searchLabel")} value={q} onChange={e => setQ(e.target.value)}
         style={{ marginBottom: "var(--sp-4)" }} />
 
-      {error && <Alert variant="error">{error} <LinkButton onClick={() => setVersion(v => v + 1)}>Qayta urinish</LinkButton></Alert>}
+      {error && <Alert variant="error">{error} <LinkButton onClick={() => setVersion(v => v + 1)}>{t("retry")}</LinkButton></Alert>}
 
-      {users === null && !error ? <p className={pageStyles.muted}>Yuklanmoqda…</p> : users && (
+      {users === null && !error ? <p className={pageStyles.muted}>{t("loading")}</p> : users && (
         !users.length
-          ? <EmptyState icon={<IconUser />} title="Topilmadi" description="Qidiruvga mos foydalanuvchi yo‘q." />
+          ? <EmptyState icon={<IconUser />} title={t("usersEmptyTitle")} description={t("usersEmptyDescription")} />
           : <div className={styles.table}>
-              <div className={styles.headerRow}><span>Login</span><span>Rol</span><span>Kafedra</span><span /><span /></div>
+              <div className={styles.headerRow}><span>{t("headerLogin")}</span><span>{t("headerRole")}</span><span>{t("headerKafedra")}</span><span /><span /></div>
               {users.map(row => {
                 const busy = busyIds.has(row.id);
                 const isSelf = row.id === user.id;
@@ -129,28 +135,28 @@ export default function AdminPanel() {
                     {row.full_name && <div className={styles.meta}>{row.full_name}</div>}
                   </div>
                   {row.role === "super_admin" ? <Badge variant="accent">{ROLE_LABEL.super_admin}</Badge> : (
-                    <Select className={styles.select} aria-label={`${row.username} roli`} value={row.role} disabled={busy}
+                    <Select className={styles.select} aria-label={t("roleSelectLabel", { username: row.username })} value={row.role} disabled={busy}
                       onChange={e => changeRole(row, e.target.value)}>
                       {ASSIGNABLE_ROLES.map(role => <option key={role} value={role}>{ROLE_LABEL[role]}</option>)}
                     </Select>
                   )}
-                  <Select className={styles.select} aria-label={`${row.username} kafedrasi`}
+                  <Select className={styles.select} aria-label={t("kafedraSelectLabel", { username: row.username })}
                     value={(row.kafedra_id && kafedraList?.find(k => k.id === row.kafedra_id)?.qisqa_kodi) || UNASSIGNED}
                     disabled={busy || !kafedraList} onChange={e => changeKafedra(row, e.target.value)}>
-                    <option value={UNASSIGNED}>— biriktirilmagan —</option>
+                    <option value={UNASSIGNED}>{t("kafedraUnassigned")}</option>
                     {kafedraList?.map(k => <option key={k.id} value={k.qisqa_kodi}>{k.nomi}</option>)}
                   </Select>
                   <span className={styles.actions}>
-                    <Badge variant={row.enabled ? "accent" : "neutral"}>{row.enabled ? "Faol" : "O‘chirilgan"}</Badge>
-                    <IconButton label={isSelf ? "O‘z akkauntingizni o‘chira olmaysiz"
-                        : row.enabled ? "Akkauntni o‘chirish" : "Akkauntni qayta faollashtirish"}
+                    <Badge variant={row.enabled ? "accent" : "neutral"}>{row.enabled ? t("statusActive") : t("statusDisabled")}</Badge>
+                    <IconButton label={isSelf ? t("selfDisableLabel")
+                        : row.enabled ? t("disableAccountLabel") : t("enableAccountLabel")}
                       icon={row.enabled ? <IconX /> : <IconCheck />} disabled={busy || isSelf} onClick={() => toggleEnabled(row)} />
                   </span>
                   <span className={styles.actions}>
                     {row.role === "ustoz" && (
                       <>
-                        <Badge variant={row.can_submit_to_corpus ? "accent" : "neutral"}>{row.can_submit_to_corpus ? "Taklif: bor" : "Taklif: yo‘q"}</Badge>
-                        <IconButton label={row.can_submit_to_corpus ? "Taklif huquqini olib tashlash" : "Taklif huquqini berish"}
+                        <Badge variant={row.can_submit_to_corpus ? "accent" : "neutral"}>{row.can_submit_to_corpus ? t("submissionGranted") : t("submissionDenied")}</Badge>
+                        <IconButton label={row.can_submit_to_corpus ? t("submissionRevokeLabel") : t("submissionGrantLabel")}
                           icon={row.can_submit_to_corpus ? <IconX /> : <IconCheck />} disabled={busy} onClick={() => toggleSubmission(row)} />
                       </>
                     )}
@@ -163,18 +169,18 @@ export default function AdminPanel() {
 
     <Card className={styles.section}>
       <div className={pageStyles.sectionHeading}>
-        <h2>Kafedralar</h2>
-        <Button icon={<IconPlus />} onClick={() => setAddKafedraOpen(true)}>Yangi kafedra</Button>
+        <h2>{t("kafedraHeading")}</h2>
+        <Button icon={<IconPlus />} onClick={() => setAddKafedraOpen(true)}>{t("newKafedraButton")}</Button>
       </div>
-      {kafedraList === null && !error ? <p className={pageStyles.muted}>Yuklanmoqda…</p> : kafedraList && (
+      {kafedraList === null && !error ? <p className={pageStyles.muted}>{t("loading")}</p> : kafedraList && (
         !kafedraList.length
-          ? <EmptyState icon={<IconShield />} title="Kafedra yo‘q" description="Hali birorta ham kafedra yaratilmagan." />
+          ? <EmptyState icon={<IconShield />} title={t("kafedraEmptyTitle")} description={t("kafedraEmptyDescription")} />
           : <div className={styles.kafedraTable}>
               {kafedraList.map(k => (
                 <div key={k.id} className={styles.kafedraRow}>
                   <span className={styles.username}>{k.nomi}</span>
                   <Badge>{k.qisqa_kodi}</Badge>
-                  <span className={styles.meta}>{new Date(k.created_at).toLocaleDateString("uz-UZ")}</span>
+                  <span className={styles.meta}>{new Date(k.created_at).toLocaleDateString(locale)}</span>
                 </div>
               ))}
             </div>
@@ -189,6 +195,8 @@ export default function AdminPanel() {
 }
 
 function AddAccountDialog({ open, onClose, onAdded }: { open: boolean; onClose: () => void; onAdded: () => void }) {
+  const t = useTranslations("admin");
+  const tCommon = useTranslations("common");
   const expired = useSessionExpired();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
@@ -211,21 +219,25 @@ function AddAccountDialog({ open, onClose, onAdded }: { open: boolean; onClose: 
       });
       reset(); onAdded();
     } catch (e) {
-      if (e instanceof ApiError && e.status === 401) expired(); else setError(e instanceof Error ? e.message : "Akkaunt yaratilmadi.");
+      if (e instanceof ApiError && e.status === 401) expired(); else setError(e instanceof Error ? e.message : t("errorAccountCreate"));
     } finally { inFlight.current = false; setBusy(false); }
   }
 
-  return <Dialog open={open} onClose={close} title="Yangi akkaunt yaratish">
+  const ROLE_LABEL: Record<string, string> = {
+    talaba: t("roles.talaba"), ustoz: t("roles.ustoz"), kafedra_mudiri: t("roles.kafedra_mudiri"), admin: t("roles.admin"),
+  };
+
+  return <Dialog open={open} onClose={close} title={t("dialogNewAccountTitle")}>
     <form onSubmit={submit} className={styles.formGrid}>
-      <Field label="Login" htmlFor="admin-new-username">
+      <Field label={t("loginFieldLabel")} htmlFor="admin-new-username">
         <Input id="admin-new-username" required maxLength={100} value={username} disabled={busy}
           onChange={e => setUsername(e.target.value)} />
       </Field>
-      <Field label="Parol" htmlFor="admin-new-password" hint="Kamida 8 belgi.">
+      <Field label={t("passwordFieldLabel")} htmlFor="admin-new-password" hint={t("passwordHint")}>
         <PasswordInput id="admin-new-password" required value={password} disabled={busy}
           onChange={e => setPassword(e.target.value)} />
       </Field>
-      <Field label="Rol" htmlFor="admin-new-role">
+      <Field label={t("roleFieldLabel")} htmlFor="admin-new-role">
         <Select id="admin-new-role" value={role} disabled={busy} onChange={e => setRole(e.target.value)}>
           {ASSIGNABLE_ROLES.map(r => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}
         </Select>
@@ -234,14 +246,16 @@ function AddAccountDialog({ open, onClose, onAdded }: { open: boolean; onClose: 
       <Pop show={!!error}>{error && <Alert variant="error">{error}</Alert>}</Pop>
 
       <div style={{ display: "flex", justifyContent: "flex-end", gap: "var(--sp-3)" }}>
-        <Button type="button" variant="secondary" onClick={close} disabled={busy}>Bekor qilish</Button>
-        <Button type="submit" loading={busy} disabled={!username.trim() || !password}>Yaratish</Button>
+        <Button type="button" variant="secondary" onClick={close} disabled={busy}>{tCommon("cancel")}</Button>
+        <Button type="submit" loading={busy} disabled={!username.trim() || !password}>{t("create")}</Button>
       </div>
     </form>
   </Dialog>;
 }
 
 function AddKafedraDialog({ open, onClose, onAdded }: { open: boolean; onClose: () => void; onAdded: () => void }) {
+  const t = useTranslations("admin");
+  const tCommon = useTranslations("common");
   const expired = useSessionExpired();
   const [nomi, setNomi] = useState("");
   const [qisqaKodi, setQisqaKodi] = useState("");
@@ -263,17 +277,17 @@ function AddKafedraDialog({ open, onClose, onAdded }: { open: boolean; onClose: 
       });
       reset(); onAdded();
     } catch (e) {
-      if (e instanceof ApiError && e.status === 401) expired(); else setError(e instanceof Error ? e.message : "Kafedra yaratilmadi.");
+      if (e instanceof ApiError && e.status === 401) expired(); else setError(e instanceof Error ? e.message : t("errorKafedraCreate"));
     } finally { inFlight.current = false; setBusy(false); }
   }
 
-  return <Dialog open={open} onClose={close} title="Yangi kafedra yaratish">
+  return <Dialog open={open} onClose={close} title={t("dialogNewKafedraTitle")}>
     <form onSubmit={submit} className={styles.formGrid}>
-      <Field label="Nomi" htmlFor="admin-new-kafedra-nomi">
+      <Field label={t("kafedraNameLabel")} htmlFor="admin-new-kafedra-nomi">
         <Input id="admin-new-kafedra-nomi" required maxLength={300} value={nomi} disabled={busy}
           onChange={e => setNomi(e.target.value)} />
       </Field>
-      <Field label="Qisqa kod" htmlFor="admin-new-kafedra-kodi" hint="Masalan: dasturiy-injiniring">
+      <Field label={t("kafedraCodeLabel")} htmlFor="admin-new-kafedra-kodi" hint={t("kafedraCodeHint")}>
         <Input id="admin-new-kafedra-kodi" required maxLength={32} value={qisqaKodi} disabled={busy}
           onChange={e => setQisqaKodi(e.target.value)} />
       </Field>
@@ -281,8 +295,8 @@ function AddKafedraDialog({ open, onClose, onAdded }: { open: boolean; onClose: 
       <Pop show={!!error}>{error && <Alert variant="error">{error}</Alert>}</Pop>
 
       <div style={{ display: "flex", justifyContent: "flex-end", gap: "var(--sp-3)" }}>
-        <Button type="button" variant="secondary" onClick={close} disabled={busy}>Bekor qilish</Button>
-        <Button type="submit" loading={busy} disabled={!nomi.trim() || !qisqaKodi.trim()}>Yaratish</Button>
+        <Button type="button" variant="secondary" onClick={close} disabled={busy}>{tCommon("cancel")}</Button>
+        <Button type="submit" loading={busy} disabled={!nomi.trim() || !qisqaKodi.trim()}>{t("create")}</Button>
       </div>
     </form>
   </Dialog>;

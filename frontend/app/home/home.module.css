@@ -17,7 +17,12 @@
 
 .topbar {
   grid-column: 1 / -1;
-  z-index: 1;
+  position: relative;
+  /* One above .marketing/.formSide (both z-index: 1): plain siblings with
+     equal z-index paint in DOM order, and both of those come after this in
+     the markup, so without this the language/theme dropdowns would paint
+     underneath the login card instead of over it. */
+  z-index: 2;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -102,7 +107,10 @@
   display: flex;
   align-items: flex-start;
   justify-content: center;
-  padding: var(--sp-4) clamp(1.5rem, 5vw, 3rem) var(--sp-16);
+  /* Extra clearance above the card (vs. .marketing's sp-4) so the topbar's
+     open dropdowns have breathing room above it, not just the z-index that
+     keeps them from being covered by it. */
+  padding: var(--sp-10) clamp(1.5rem, 5vw, 3rem) var(--sp-16);
 }
 .formCard {
   position: sticky;

@@ -8,6 +8,8 @@ import { useAvatarUrl } from "../use-avatar-url";
 import { IconDatabase, IconHistory, IconHome, IconKey, IconLogout, IconMenu, IconShield, IconUpload, IconUser, IconX } from "../icons";
 import { Alert, Avatar, IconButton } from "../ui/primitives";
 import { LogoLockup } from "../ui/brand";
+import { LanguageSwitcher } from "../theme/LanguageSwitcher";
+import { ThemeToggle } from "../theme/ThemeToggle";
 import styles from "./shell.module.css";
 
 type NavKey = "home" | "history" | "corpus" | "corpusSubmit" | "admin" | "profile";
@@ -69,6 +71,10 @@ export default function AppShell({ user, onLogout, busy, error, children }: { us
         })}
       </nav>
       <div className={styles.spacer} />
+      <div className={styles.settingsRow}>
+        <LanguageSwitcher menuPlacement="above" />
+        <ThemeToggle />
+      </div>
       <div className={styles.userCard}>
         <Avatar className={styles.userAvatar} size="2.25rem" src={avatarUrl} fallback={<IconUser />} />
         <span className={styles.userName}>{user.full_name || user.username}</span>
@@ -92,6 +98,10 @@ export default function AppShell({ user, onLogout, busy, error, children }: { us
             className={styles.menuToggle} onClick={() => setDrawerOpen(o => !o)} />
           <h1>{titleFor(pathname)}</h1>
           <div className={styles.spacer} />
+          <div className={styles.topbarSettings}>
+            <LanguageSwitcher compact />
+            <ThemeToggle compact />
+          </div>
           <IconButton label={tNav("signOut")} icon={<IconLogout />} className={styles.topbarLogout} onClick={onLogout} disabled={busy} />
         </header>
         <main className={styles.main}>
@@ -104,7 +114,7 @@ export default function AppShell({ user, onLogout, busy, error, children }: { us
             return (
               <Link key={item.href} href={item.href} className={styles.tabbarLink} aria-current={active ? "page" : undefined}>
                 {active && <motion.span layoutId="tabbarNavIndicator" className={styles.tabbarIndicator} transition={indicatorTransition} />}
-                <span className={styles.tabbarLinkContent}>{item.icon}<span>{tNav(item.key)}</span></span>
+                <span className={styles.tabbarLinkContent}>{item.icon}<span className={styles.tabbarLabel}>{tNav(item.key)}</span></span>
               </Link>
             );
           })}
