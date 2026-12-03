@@ -232,11 +232,12 @@ def cancel_submission(request: Request, document_id: str):
 
 
 @router.get("/corpus/documents")
-def listing(request: Request, page: int = 1, status: str = "active", review_status: str | None = None):
+def listing(request: Request, page: int = 1, status: str = "active", review_status: str | None = None,
+           kafedra_id: str | None = None):
     manager = auth.require_corpus_manager(request)
     rate_limit.enforce(manager["id"], "corpus")
     return JSONResponse(corpus.list_documents(page, status, review_status=review_status,
-                                              **corpus.manager_scope(manager)), headers=HEADERS)
+                                              **corpus.manager_scope(manager, kafedra_id)), headers=HEADERS)
 
 
 @router.get("/corpus/documents/{document_id}")

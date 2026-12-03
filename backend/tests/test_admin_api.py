@@ -16,6 +16,7 @@ from starlette.requests import Request
 from backend import admin_api, auth, manage
 from backend.persistence import ServiceError
 from backend.tests.postgres_fixture import isolated_postgres, runtime_environment
+from backend.tests.test_auth import request as bare_request
 
 CLUSTER = {}
 
@@ -91,6 +92,10 @@ class AdminApiTests(unittest.TestCase):
     def create_kafedra(self, nomi, qisqa_kodi):
         return asyncio.run(admin_api.create_kafedra(self.post("/admin/kafedra", {
             "nomi": nomi, "qisqa_kodi": qisqa_kodi})))
+
+    def reset_password(self, user_id, password):
+        return asyncio.run(admin_api.reset_password(
+            self.post(f"/admin/users/{user_id}/password", {"password": password}), user_id))
 
     # --- users ---
 
@@ -199,6 +204,53 @@ class AdminApiTests(unittest.TestCase):
         created = self.payload(self.create_account(self.unique("badcode"), secrets.token_urlsafe(24), "talaba"))
         with self.assertRaises(ServiceError) as raised:
             self.set_kafedra(created["id"], "no-such-code-" + uuid.uuid4().hex[:8])
+        self.assertEqual(raised.exception.status, 404)
+
+    # --- password reset (admin resetting ANOTHER account's forgotten password) ---
+    #
+    # Only the reset itself goes through the real admin_api endpoint (proving
+    # the route + runtime DB grant actually work, this module's whole point);
+    # every test here creates its account with manage.create_user() directly
+    # (the exact same insert admin_api.create_account() itself makes, minus
+    # the HTTP layer) rather than through self.create_account(), and every
+    # test but the happy path below calls auth.admin_reset_password()
+    # directly too. Both skip only the rate_limit.enforce() side effect --
+    # this class's tests all share one real CLUSTER["admin_id"] and its
+    # "admin" rate-limit budget (30/min, backend/rate_limit.py), which the
+    # rest of this class's endpoint-routed calls already spend in full.
+
+    def test_reset_password_logs_in_with_new_password_only(self):
+        username, old_password = self.unique("forgot-password"), secrets.token_urlsafe(24)
+        user_id = manage.create_user(None, username, old_password, "talaba")
+        new_password = secrets.token_urlsafe(24)
+        reset = self.payload(self.reset_password(user_id, new_password))
+        self.assertEqual(reset["username"], username)
+        new_token, _ = auth.login(username, new_password)
+        self.assertTrue(new_token)
+        with self.assertRaises(ServiceError) as raised:
+            auth.login(username, old_password)
+        self.assertEqual(raised.exception.status, 401)
+
+    def test_reset_password_invalidates_every_existing_session(self):
+        username, old_password = self.unique("reset-sessions"), secrets.token_urlsafe(24)
+        user_id = manage.create_user(None, username, old_password, "talaba")
+        token_a, _ = auth.login(username, old_password)
+        token_b, _ = auth.login(username, old_password)
+        auth.admin_reset_password(user_id, secrets.token_urlsafe(24))
+        for dead_token in (token_a, token_b):
+            with self.subTest(token=dead_token), self.assertRaises(ServiceError) as raised:
+                auth.require_user(bare_request(cookie=dead_token))
+            self.assertEqual(raised.exception.status, 401)
+
+    def test_reset_password_rejects_weak_password(self):
+        user_id = manage.create_user(None, self.unique("weak-reset"), secrets.token_urlsafe(24), "talaba")
+        with self.assertRaises(ServiceError) as raised:
+            auth.admin_reset_password(user_id, "1" * manage.MIN_PASSWORD_CHARS)
+        self.assertEqual(raised.exception.status, 400)
+
+    def test_reset_password_rejects_unknown_user(self):
+        with self.assertRaises(ServiceError) as raised:
+            auth.admin_reset_password(uuid.uuid4(), secrets.token_urlsafe(24))
         self.assertEqual(raised.exception.status, 404)
 
 

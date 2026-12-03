@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { api, ApiError } from "../../../lib/client-api";
 import { useSessionExpired, useUser } from "../../account-shell";
 import { ADMIN_ROLES } from "../../shell/AppShell";
-import { IconCheck, IconPlus, IconShield, IconUser, IconX } from "../../icons";
+import { IconCheck, IconKey, IconPlus, IconShield, IconUser, IconX } from "../../icons";
 import { Pop, Rise } from "../../motion";
 import { Alert, Badge, Button, Card, EmptyState, Field, IconButton, Input, LinkButton, PasswordInput, Select } from "../../ui/primitives";
 import { Dialog } from "../../ui/Dialog";
@@ -39,6 +39,7 @@ export default function AdminPanel() {
   const [busyIds, setBusyIds] = useState<Set<string>>(new Set());
   const [addAccountOpen, setAddAccountOpen] = useState(false);
   const [addKafedraOpen, setAddKafedraOpen] = useState(false);
+  const [resettingPassword, setResettingPassword] = useState<AdminUser | null>(null);
 
   useEffect(() => {
     if (!allowed) return;
@@ -151,6 +152,8 @@ export default function AdminPanel() {
                     <IconButton label={isSelf ? t("selfDisableLabel")
                         : row.enabled ? t("disableAccountLabel") : t("enableAccountLabel")}
                       icon={row.enabled ? <IconX /> : <IconCheck />} disabled={busy || isSelf} onClick={() => toggleEnabled(row)} />
+                    <IconButton label={t("resetPasswordLabel", { username: row.username })}
+                      icon={<IconKey />} disabled={busy} onClick={() => setResettingPassword(row)} />
                   </span>
                   <span className={styles.actions}>
                     {row.role === "ustoz" && (
@@ -191,6 +194,8 @@ export default function AdminPanel() {
       onAdded={() => { setAddAccountOpen(false); setVersion(v => v + 1); }} />
     <AddKafedraDialog open={addKafedraOpen} onClose={() => setAddKafedraOpen(false)}
       onAdded={() => { setAddKafedraOpen(false); setVersion(v => v + 1); }} />
+    <ResetPasswordDialog target={resettingPassword} onClose={() => setResettingPassword(null)}
+      onReset={() => { setResettingPassword(null); setVersion(v => v + 1); }} />
   </Rise>;
 }
 
@@ -297,6 +302,56 @@ function AddKafedraDialog({ open, onClose, onAdded }: { open: boolean; onClose: 
       <div style={{ display: "flex", justifyContent: "flex-end", gap: "var(--sp-3)" }}>
         <Button type="button" variant="secondary" onClick={close} disabled={busy}>{tCommon("cancel")}</Button>
         <Button type="submit" loading={busy} disabled={!nomi.trim() || !qisqaKodi.trim()}>{t("create")}</Button>
+      </div>
+    </form>
+  </Dialog>;
+}
+
+function ResetPasswordDialog({ target, onClose, onReset }: { target: AdminUser | null; onClose: () => void; onReset: () => void }) {
+  const t = useTranslations("admin");
+  const tCommon = useTranslations("common");
+  const expired = useSessionExpired();
+  const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const inFlight = useRef(false);
+  const mismatch = !!password && !!confirmPassword && password !== confirmPassword;
+
+  function reset() { setPassword(""); setConfirmPassword(""); setError(null); }
+  function close() { if (busy) return; reset(); onClose(); }
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    if (!target || !password || mismatch || inFlight.current) return;
+    inFlight.current = true; setBusy(true); setError(null);
+    try {
+      await api(`/admin/users/${target.id}/password`, {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ password }),
+      });
+      reset(); onReset();
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 401) expired(); else setError(e instanceof Error ? e.message : t("errorPasswordReset"));
+    } finally { inFlight.current = false; setBusy(false); }
+  }
+
+  return <Dialog open={!!target} onClose={close} title={target ? t("dialogResetPasswordTitle", { username: target.username }) : ""}>
+    <form onSubmit={submit} className={styles.formGrid}>
+      <Field label={t("newPasswordFieldLabel")} htmlFor="admin-reset-password" hint={t("passwordHint")}>
+        <PasswordInput id="admin-reset-password" required autoComplete="new-password" value={password} disabled={busy}
+          onChange={e => setPassword(e.target.value)} />
+      </Field>
+      <Field label={t("confirmPasswordFieldLabel")} htmlFor="admin-reset-password-confirm"
+        error={mismatch ? t("errorPasswordMismatch") : undefined}>
+        <PasswordInput id="admin-reset-password-confirm" required autoComplete="new-password" value={confirmPassword} disabled={busy}
+          onChange={e => setConfirmPassword(e.target.value)} />
+      </Field>
+
+      <Pop show={!!error}>{error && <Alert variant="error">{error}</Alert>}</Pop>
+
+      <div style={{ display: "flex", justifyContent: "flex-end", gap: "var(--sp-3)" }}>
+        <Button type="button" variant="secondary" onClick={close} disabled={busy}>{tCommon("cancel")}</Button>
+        <Button type="submit" loading={busy} disabled={!password || mismatch}>{t("resetPasswordSubmit")}</Button>
       </div>
     </form>
   </Dialog>;

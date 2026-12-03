@@ -336,6 +336,41 @@ def change_password(user_id, old_password, new_password, config=None):
     return {"status": "changed"}
 
 
+def admin_reset_password(user_id, new_password, config=None):
+    """Admin-only password reset for ANOTHER account (roles-phase1 2-bosqich
+    kengaytmasi, admin panel) -- change_password()dan farqli, joriy parolni
+    so'ramaydi, chunki bu yerda so'rovchi akkauntning o'zi emas, admin/
+    super_admin boshqa birov uchun bajaradi. Buni ilgari hech qanday yo'l
+    (API ham, CLI ham) qoplamagan edi -- parolini unutgan foydalanuvchi
+    uchun o'z-o'zidan amalga oshiriladigan change_password() yetarli emas
+    (eski parol kerak), demak yagona chora bo'lib qolardi.
+
+    change_password() bilan bir xil uzunlik/soddalik tekshiruvi va, xuddi
+    o'sha sababga ko'ra, akkauntning har bir sessiyasini to'liq tozalash --
+    parolni bilmay eski sessiya orqali davom etayotgan kimsa bo'lsa, admin
+    parolni almashtirgandan keyin ham davom etolmasligi kerak.
+    """
+    from backend.manage import MAX_PASSWORD_CHARS, MIN_PASSWORD_CHARS, weak_password_reason
+    try:
+        user_id = str(uuid.UUID(str(user_id)))
+    except (ValueError, TypeError, AttributeError):
+        raise ServiceError("not_found", "Foydalanuvchi topilmadi.", 404) from None
+    with database(config) as conn:
+        row = conn.execute("SELECT username FROM antiplagiat.users WHERE id=%s", (user_id,)).fetchone()
+    if not row:
+        raise ServiceError("not_found", "Foydalanuvchi topilmadi.", 404)
+    if not isinstance(new_password, str) or not MIN_PASSWORD_CHARS <= len(new_password) <= MAX_PASSWORD_CHARS:
+        raise ServiceError("validation_error", f"Yangi parol {MIN_PASSWORD_CHARS}-{MAX_PASSWORD_CHARS} belgi bo‘lishi kerak.", 400)
+    weak = weak_password_reason(new_password, row["username"])
+    if weak:
+        raise ServiceError("validation_error", f"Juda sodda parol: {weak}.", 400)
+    hashed = password_hash(new_password)
+    with database(config) as conn:
+        conn.execute("UPDATE antiplagiat.users SET password_hash=%s WHERE id=%s", (hashed, user_id))
+        conn.execute("DELETE FROM antiplagiat.sessions WHERE user_id=%s", (user_id,))
+    return {"id": user_id, "username": row["username"], "status": "reset"}
+
+
 def logout(request):
     require_user(request)
     with database() as conn:

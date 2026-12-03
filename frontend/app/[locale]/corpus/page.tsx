@@ -3,7 +3,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { api, ApiError } from "../../../lib/client-api";
 import { useSessionExpired, useUser } from "../../account-shell";
-import { IconCheck, IconCloud, IconDatabase, IconPlus, IconTrash, IconUpload, IconX } from "../../icons";
+import { IconCheck, IconChevronRight, IconCloud, IconDatabase, IconPlus, IconTrash, IconUpload, IconUser, IconX } from "../../icons";
 import { Pop, Rise } from "../../motion";
 import { Alert, Badge, Button, Card, EmptyState, Field, IconButton, Input, LinkButton, Pagination, Select, Skeleton } from "../../ui/primitives";
 import { ConfirmDialog, Dialog } from "../../ui/Dialog";
@@ -19,8 +19,29 @@ type Item = {
   language_hint: string; source_note: string; permission_basis: string; original_filename: string;
   content_sha256: string; char_count: number; token_count: number; status: string;
   review_status: string; rejection_reason: string | null; uploaded_by_user_id: string;
+  uploaded_by_username: string | null; uploaded_by_full_name: string | null;
   created_at: string; withdrawn_at: string | null;
 };
+type Kafedra = { id: string; nomi: string; qisqa_kodi: string; created_at: string };
+// Not a real kafedra id -- selects the SAME scoped view (manager_scope() in
+// backend/corpus.py) a kafedra_mudiri gets, but for kafedrasiz ("umumiy")
+// documents only. Mirrors backend/corpus.py's UMUMIY_SCOPE constant.
+const UMUMIY_SCOPE = "umumiy";
+
+function groupByUploader(items: Item[]) {
+  const groups: { key: string; label: string; items: Item[] }[] = [];
+  const byKey = new Map<string, { key: string; label: string; items: Item[] }>();
+  for (const item of items) {
+    let group = byKey.get(item.uploaded_by_user_id);
+    if (!group) {
+      group = { key: item.uploaded_by_user_id, label: item.uploaded_by_full_name || item.uploaded_by_username || "—", items: [] };
+      byKey.set(item.uploaded_by_user_id, group);
+      groups.push(group);
+    }
+    group.items.push(item);
+  }
+  return groups;
+}
 
 export default function CorpusAdmin() {
   const t = useTranslations("corpus");
@@ -51,14 +72,42 @@ export default function CorpusAdmin() {
   const [rejectReason, setRejectReason] = useState("");
   const [rejectReasonError, setRejectReasonError] = useState<string | null>(null);
   const [confirmingReject, setConfirmingReject] = useState<Item | null>(null);
+  const [kafedraList, setKafedraList] = useState<Kafedra[] | null>(null);
+  const [kafedraError, setKafedraError] = useState<string | null>(null);
+  const [selectedKafedra, setSelectedKafedra] = useState<{ id: string | null; nomi: string } | null>(null);
 
   const allowed = !!user && (user.role === "admin" || user.role === "super_admin" || user.role === "kafedra_mudiri");
+  // admin/super_admin pick a kafedra first, then see the exact same scoped
+  // view a kafedra_mudiri gets automatically for its own kafedra -- see
+  // backend/corpus.py's manager_scope(). kafedra_mudiri never sees this
+  // picker: its own kafedra is fixed server-side.
+  const needsKafedraPicker = !!user && (user.role === "admin" || user.role === "super_admin");
+  const scopeReady = !needsKafedraPicker || !!selectedKafedra;
+
+  function selectKafedra(choice: { id: string | null; nomi: string } | null) {
+    setData(null); setPage(1); setSelectedKafedra(choice);
+  }
 
   useEffect(() => {
-    if (!allowed) return;
+    if (!allowed || !needsKafedraPicker) return;
+    const controller = new AbortController();
+    api("/admin/kafedra", { signal: controller.signal })
+      .then(result => { setKafedraList(result.items); setKafedraError(null); })
+      .catch(e => {
+        if (controller.signal.aborted) return;
+        if (e instanceof ApiError && e.status === 401) expired(); else setKafedraError(e instanceof Error ? e.message : t("errorKafedraListLoad"));
+      });
+    return () => controller.abort();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [allowed, needsKafedraPicker, version, expired]);
+
+  useEffect(() => {
+    if (!allowed || !scopeReady) return;
     const controller = new AbortController();
     const reviewParam = reviewStatus ? `&review_status=${reviewStatus}` : "";
-    api(`/corpus/documents?page=${page}&status=${status}${reviewParam}`, { signal: controller.signal })
+    const kafedraParam = needsKafedraPicker && selectedKafedra
+      ? `&kafedra_id=${encodeURIComponent(selectedKafedra.id ?? UMUMIY_SCOPE)}` : "";
+    api(`/corpus/documents?page=${page}&status=${status}${reviewParam}${kafedraParam}`, { signal: controller.signal })
       .then(result => { setData(result); setError(null); })
       .catch(e => {
         if (controller.signal.aborted) return;
@@ -66,7 +115,7 @@ export default function CorpusAdmin() {
       });
     return () => controller.abort();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [allowed, page, status, reviewStatus, version, expired]);
+  }, [allowed, scopeReady, page, status, reviewStatus, selectedKafedra, version, expired]);
 
   async function withdraw(item: Item) {
     setWithdrawing(true); setError(null);
@@ -131,75 +180,114 @@ export default function CorpusAdmin() {
       </div>
       <p className={pageStyles.muted}>{t("description")}</p>
 
-      <div className={styles.filters}>
-        <Input className={styles.search} placeholder={t("searchPlaceholder")} aria-label={t("searchLabel")}
-          value={search} onChange={e => setSearch(e.target.value)} />
-        <Select className={styles.select} value={status} aria-label={t("statusFilterLabel")}
-          onChange={e => { setData(null); setStatus(e.target.value); setPage(1); }}>
-          <option value="active">{t("statusActive")}</option>
-          <option value="withdrawn">{t("statusWithdrawn")}</option>
-          <option value="all">{t("statusAll")}</option>
-        </Select>
-        <Select className={styles.select} value={reviewStatus} aria-label={t("reviewFilterLabel")}
-          onChange={e => { setData(null); setReviewStatus(e.target.value); setPage(1); }}>
-          <option value="">{t("reviewAll")}</option>
-          <option value="pending">{t("reviewPending")}</option>
-          <option value="approved">{t("reviewApproved")}</option>
-          <option value="rejected">{t("reviewRejected")}</option>
-        </Select>
-      </div>
-      {search.trim() && <p className={pageStyles.muted} style={{ marginTop: "calc(-1 * var(--sp-3))", marginBottom: "var(--sp-4)" }}>
-        {t("searchScopeNote")}
-      </p>}
+      {needsKafedraPicker && !selectedKafedra ? (
+        <>
+          <p className={pageStyles.muted}>{t("kafedraPickerDescription")}</p>
+          {kafedraError && <Alert variant="error">{kafedraError} <LinkButton onClick={() => setVersion(v => v + 1)}>{t("retry")}</LinkButton></Alert>}
+          {kafedraList === null && !kafedraError ? (
+            <div className={styles.kafedraPicker} role="status" aria-label={t("loadingLabel")}>
+              {[0, 1].map(i => <Skeleton key={i} height="3.5rem" style={{ borderRadius: "var(--r-md)" }} />)}
+            </div>
+          ) : kafedraList && <div className={styles.kafedraPicker}>
+            <button type="button" className={styles.kafedraPickerRow}
+              onClick={() => selectKafedra({ id: null, nomi: t("umumiyKafedraLabel") })}>
+              <span>{t("umumiyKafedraLabel")}</span>
+              <IconChevronRight />
+            </button>
+            {kafedraList.map(k => (
+              <button key={k.id} type="button" className={styles.kafedraPickerRow}
+                onClick={() => selectKafedra({ id: k.id, nomi: k.nomi })}>
+                <span>{k.nomi}</span>
+                <IconChevronRight />
+              </button>
+            ))}
+          </div>}
+        </>
+      ) : <>
+        {needsKafedraPicker && selectedKafedra && (
+          <div className={styles.breadcrumb}>
+            <LinkButton onClick={() => selectKafedra(null)}>{t("backToKafedraList")}</LinkButton>
+            <Badge>{selectedKafedra.nomi}</Badge>
+          </div>
+        )}
 
-      {error && <Alert variant="error">{error} <LinkButton onClick={() => { setData(null); setVersion(v => v + 1); }}>{t("retry")}</LinkButton></Alert>}
+        <div className={styles.filters}>
+          <Input className={styles.search} placeholder={t("searchPlaceholder")} aria-label={t("searchLabel")}
+            value={search} onChange={e => setSearch(e.target.value)} />
+          <Select className={styles.select} value={status} aria-label={t("statusFilterLabel")}
+            onChange={e => { setData(null); setStatus(e.target.value); setPage(1); }}>
+            <option value="active">{t("statusActive")}</option>
+            <option value="withdrawn">{t("statusWithdrawn")}</option>
+            <option value="all">{t("statusAll")}</option>
+          </Select>
+          <Select className={styles.select} value={reviewStatus} aria-label={t("reviewFilterLabel")}
+            onChange={e => { setData(null); setReviewStatus(e.target.value); setPage(1); }}>
+            <option value="">{t("reviewAll")}</option>
+            <option value="pending">{t("reviewPending")}</option>
+            <option value="approved">{t("reviewApproved")}</option>
+            <option value="rejected">{t("reviewRejected")}</option>
+          </Select>
+        </div>
+        {search.trim() && <p className={pageStyles.muted} style={{ marginTop: "calc(-1 * var(--sp-3))", marginBottom: "var(--sp-4)" }}>
+          {t("searchScopeNote")}
+        </p>}
 
-      {!data && !error && <div className={styles.table} role="status" aria-label={t("loadingLabel")}>
-        {[0, 1, 2].map(i => <Skeleton key={i} height="4.25rem" style={{ borderRadius: "var(--r-md)" }} />)}
-      </div>}
+        {error && <Alert variant="error">{error} <LinkButton onClick={() => { setData(null); setVersion(v => v + 1); }}>{t("retry")}</LinkButton></Alert>}
 
-      {data && <>
-        {!visibleItems.length
-          ? <EmptyState icon={<IconDatabase />} title={t("emptyTitle")}
-              description={search.trim() ? t("emptyDescriptionSearch") : t("emptyDescriptionFilter")} />
-          : <div className={styles.table}>
-              <div className={styles.headerRow}><span>{t("headerDoc")}</span><span>{t("headerType")}</span><span>{t("headerYear")}</span><span>{t("headerStatus")}</span><span /></div>
-              {visibleItems.map(item => (
-                <div key={item.id} role="button" tabIndex={0} className={styles.row} onClick={() => setDetail(item)}
-                  onKeyDown={e => {
-                    if (e.target !== e.currentTarget) return;
-                    if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setDetail(item); }
-                  }}>
-                  <div>
-                    <div className={styles.title}>{item.title}</div>
-                    <div className={styles.author}>{item.author_display}</div>
+        {!data && !error && <div className={styles.table} role="status" aria-label={t("loadingLabel")}>
+          {[0, 1, 2].map(i => <Skeleton key={i} height="4.25rem" style={{ borderRadius: "var(--r-md)" }} />)}
+        </div>}
+
+        {data && <>
+          {!visibleItems.length
+            ? <EmptyState icon={<IconDatabase />} title={t("emptyTitle")}
+                description={search.trim() ? t("emptyDescriptionSearch") : t("emptyDescriptionFilter")} />
+            : <div className={styles.groups}>
+                {groupByUploader(visibleItems).map(group => (
+                  <div key={group.key} className={styles.group}>
+                    <div className={styles.groupHeading}><IconUser />{group.label}</div>
+                    <div className={styles.table}>
+                      <div className={styles.headerRow}><span>{t("headerDoc")}</span><span>{t("headerType")}</span><span>{t("headerYear")}</span><span>{t("headerStatus")}</span><span /></div>
+                      {group.items.map(item => (
+                        <div key={item.id} role="button" tabIndex={0} className={styles.row} onClick={() => setDetail(item)}
+                          onKeyDown={e => {
+                            if (e.target !== e.currentTarget) return;
+                            if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setDetail(item); }
+                          }}>
+                          <div>
+                            <div className={styles.title}>{item.title}</div>
+                            <div className={styles.author}>{item.author_display}</div>
+                          </div>
+                          <span>{DOC_TYPE_LABEL[item.doc_type] ?? item.doc_type}</span>
+                          <span className={styles.year}>{item.year ?? "—"}</span>
+                          <span style={{ display: "flex", flexDirection: "column", gap: "var(--sp-1)", alignItems: "flex-start" }}>
+                            <Badge variant={item.status === "active" ? "accent" : "neutral"}>{STATUS_LABEL[item.status] ?? item.status}</Badge>
+                            {item.review_status !== "approved" && (
+                              <Badge variant={item.review_status === "rejected" ? "danger" : "cyan"}>
+                                {REVIEW_STATUS_LABEL[item.review_status] ?? item.review_status}
+                              </Badge>
+                            )}
+                          </span>
+                          <span className={styles.actions} onClick={e => e.stopPropagation()}>
+                            {item.status === "active" && item.review_status === "pending" ? (
+                              <>
+                                <IconButton label={t("approveLabel", { title: item.title })} icon={<IconCheck />}
+                                  disabled={moderating} onClick={() => approve(item)} />
+                                <IconButton label={t("rejectLabel", { title: item.title })} icon={<IconX />}
+                                  disabled={moderating} onClick={() => openReject(item)} />
+                              </>
+                            ) : item.status === "active" && (
+                              <IconButton label={t("withdrawRowLabel", { title: item.title })} icon={<IconTrash />} onClick={() => setConfirming(item)} />
+                            )}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
                   </div>
-                  <span>{DOC_TYPE_LABEL[item.doc_type] ?? item.doc_type}</span>
-                  <span className={styles.year}>{item.year ?? "—"}</span>
-                  <span style={{ display: "flex", flexDirection: "column", gap: "var(--sp-1)", alignItems: "flex-start" }}>
-                    <Badge variant={item.status === "active" ? "accent" : "neutral"}>{STATUS_LABEL[item.status] ?? item.status}</Badge>
-                    {item.review_status !== "approved" && (
-                      <Badge variant={item.review_status === "rejected" ? "danger" : "cyan"}>
-                        {REVIEW_STATUS_LABEL[item.review_status] ?? item.review_status}
-                      </Badge>
-                    )}
-                  </span>
-                  <span className={styles.actions} onClick={e => e.stopPropagation()}>
-                    {item.status === "active" && item.review_status === "pending" ? (
-                      <>
-                        <IconButton label={t("approveLabel", { title: item.title })} icon={<IconCheck />}
-                          disabled={moderating} onClick={() => approve(item)} />
-                        <IconButton label={t("rejectLabel", { title: item.title })} icon={<IconX />}
-                          disabled={moderating} onClick={() => openReject(item)} />
-                      </>
-                    ) : item.status === "active" && (
-                      <IconButton label={t("withdrawRowLabel", { title: item.title })} icon={<IconTrash />} onClick={() => setConfirming(item)} />
-                    )}
-                  </span>
-                </div>
-              ))}
-            </div>}
-        {data.items.length > 0 && <Pagination page={page} hasNext={data.has_next} onChange={next => { setData(null); setPage(next); }} />}
+                ))}
+              </div>}
+          {data.items.length > 0 && <Pagination page={page} hasNext={data.has_next} onChange={next => { setData(null); setPage(next); }} />}
+        </>}
       </>}
     </Card>
 

@@ -78,6 +78,12 @@ RESTRICTED_REASON = "Muallif matn ko‘rsatilishini cheklagan."
 # rather than a second purge path.
 REVIEW_STATUSES = ("pending", "approved", "rejected")
 PAGE_SIZE = 20
+# roles-phase1 2-bosqich kengaytmasi: admin/super_admin panelida kafedra
+# bo'yicha ko'rinishni so'rashda "umumiy" (kafedrasiz) bo'limni tanlash uchun
+# sentinel -- haqiqiy kafedra identifikatori hech qachon bu qiymatga teng
+# bo'la olmaydi (UUID), shu sababli chalkashlik yo'q. manager_scope() ga
+# qarang.
+UMUMIY_SCOPE = "umumiy"
 
 
 class CorpusError(ServiceError):
@@ -223,16 +229,31 @@ def add_document(metadata, extracted, uploaded_by, raw_bytes, config=None,
             "char_count": len(extracted["text"]), "review_status": review_status}
 
 
-def manager_scope(user):
+def manager_scope(user, kafedra_id=None):
     """kafedra_mudiri is restricted to its own kafedra plus kafedrasiz
     ("umumiy", kafedra_id IS NULL) documents; admin/super_admin stay
-    unrestricted, same as before roles-phase1 Sect.19. Splat the result into
-    list_documents()/get_document()/withdraw()/approve()/reject()'s
-    scope_active/scope_kafedra_id keywords.
+    unrestricted BY DEFAULT, same as before roles-phase1 Sect.19. Splat the
+    result into list_documents()/get_document()/withdraw()/approve()/
+    reject()'s scope_active/scope_kafedra_id keywords.
+
+    kafedra_id (roles-phase1 2-bosqich kengaytmasi, admin panelidagi kafedra
+    bo'yicha ko'rish): admin/super_admin uchun ixtiyoriy, aniq skop so'rovi --
+    ular kafedra_mudiri ko'radigan AYNAN BIR XIL skoplangan ko'rinishni,
+    o'zlari tanlagan bitta kafedra (yoki UMUMIY_SCOPE orqali kafedrasiz
+    "umumiy" bo'lim) bo'yicha oladi. kafedra_mudiri uchun bu parametr har
+    doim e'tiborsiz qoldiriladi -- mijoz tomonidan yuborilgan qiymatga
+    ishonib o'z kafedrasidan chetga chiqishga yo'l qo'yilmaydi.
     """
     if user.get("role") == "kafedra_mudiri":
         return {"scope_active": True, "scope_kafedra_id": user.get("kafedra_id")}
-    return {}
+    if kafedra_id is None:
+        return {}
+    if kafedra_id == UMUMIY_SCOPE:
+        return {"scope_active": True, "scope_kafedra_id": None}
+    try:
+        return {"scope_active": True, "scope_kafedra_id": str(uuid.UUID(str(kafedra_id)))}
+    except (ValueError, TypeError, AttributeError):
+        raise CorpusError("corpus_filter", "Kafedra identifikatori noto‘g‘ri.", 400) from None
 
 
 def list_documents(page=1, status="active", config=None, *, review_status=None, uploaded_by=None,
@@ -247,6 +268,14 @@ def list_documents(page=1, status="active", config=None, *, review_status=None, 
     True, only documents whose kafedra_id matches scope_kafedra_id OR is NULL
     ("umumiy") are returned -- see manager_scope(). scope_active defaults to
     False (unfiltered), so every existing caller/test is unaffected.
+
+    Each item also carries uploaded_by_username/uploaded_by_full_name (LEFT
+    JOIN -- never absent, since accounts are only ever disabled, never hard
+    deleted, but LEFT rather than INNER all the same so a listing can never
+    be silently shortened by a join). roles-phase1 2-bosqich kengaytmasi:
+    kafedra_mudiri/admin's `/corpus` ko'rinishi endi manbalarni shu ustoz
+    nomi bo'yicha guruhlaydi (frontend), shu uchun qo'shildi -- avval faqat
+    `uploaded_by_user_id` (xom uuid) bor edi.
     """
     # Validated here so a direct call behaves the same as one routed by FastAPI.
     if status not in ("active", "withdrawn", "all"):
@@ -260,13 +289,15 @@ def list_documents(page=1, status="active", config=None, *, review_status=None, 
     offset = (page - 1) * PAGE_SIZE
     with database(config) as conn:
         rows = conn.execute(
-            "SELECT id,title,author_display,doc_type,year,language_hint,source_note,permission_basis,"
-            "original_filename,content_sha256,char_count,token_count,status,review_status,"
-            "rejection_reason,uploaded_by_user_id,kafedra_id,created_at,withdrawn_at"
-            " FROM antiplagiat.corpus_documents WHERE (%s='all' OR status=%s)"
-            " AND (%s::text IS NULL OR review_status=%s) AND (%s::uuid IS NULL OR uploaded_by_user_id=%s)"
-            " AND (NOT %s OR kafedra_id=%s OR kafedra_id IS NULL)"
-            " ORDER BY created_at DESC,id DESC LIMIT %s OFFSET %s",
+            "SELECT d.id,d.title,d.author_display,d.doc_type,d.year,d.language_hint,d.source_note,"
+            "d.permission_basis,d.original_filename,d.content_sha256,d.char_count,d.token_count,d.status,"
+            "d.review_status,d.rejection_reason,d.uploaded_by_user_id,d.kafedra_id,d.created_at,d.withdrawn_at,"
+            "u.username AS uploaded_by_username,u.full_name AS uploaded_by_full_name"
+            " FROM antiplagiat.corpus_documents d LEFT JOIN antiplagiat.users u ON u.id=d.uploaded_by_user_id"
+            " WHERE (%s='all' OR d.status=%s)"
+            " AND (%s::text IS NULL OR d.review_status=%s) AND (%s::uuid IS NULL OR d.uploaded_by_user_id=%s)"
+            " AND (NOT %s OR d.kafedra_id=%s OR d.kafedra_id IS NULL)"
+            " ORDER BY d.created_at DESC,d.id DESC LIMIT %s OFFSET %s",
             (status, status, review_status, review_status, uploaded_by, uploaded_by,
              scope_active, scope_kafedra_id, PAGE_SIZE + 1, offset)).fetchall()
     return {"page": page, "has_next": len(rows) > PAGE_SIZE,

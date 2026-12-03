@@ -1034,6 +1034,70 @@ class CorpusKafedraScopingTests(CorpusFixture, unittest.TestCase):
                 corpus_api.listing(Request(self.scope("GET", "/corpus/documents"))))["items"]}
         self.assertTrue({doc_a["id"], doc_b["id"], doc_shared["id"]} <= ids_admin)
 
+    def test_admin_can_scope_listing_to_one_chosen_kafedra_via_kafedra_id(self):
+        """roles-phase1 2-bosqich kengaytmasi (admin panel kafedra bo'yicha
+        ko'rish): admin/super_admin endi kafedra_mudiri ko'radigan AYNAN BIR
+        XIL skoplangan ko'rinishni, `kafedra_id` query parametri orqali
+        tanlagan bitta kafedrasi bo'yicha oladi.
+        """
+        doc_a = self.add(self.unique(UZ + " admin A tanlovi"), "scope-admin-a-" + uuid.uuid4().hex[:8],
+                         kafedra_id=self.kafedra_a)
+        doc_b = self.add(self.unique(UZ + " admin B tanlovi"), "scope-admin-b-" + uuid.uuid4().hex[:8],
+                         kafedra_id=self.kafedra_b)
+        doc_shared = self.add(self.unique(UZ + " admin umumiy tanlovi"), "scope-admin-shared-" + uuid.uuid4().hex[:8])
+
+        with patch.object(corpus_api.auth, "require_user",
+                          return_value={"id": str(self.admin_id), "role": "admin"}):
+            ids_a = {item["id"] for item in self.payload(
+                corpus_api.listing(Request(self.scope("GET", "/corpus/documents")),
+                                   kafedra_id=str(self.kafedra_a)))["items"]}
+        self.assertIn(doc_a["id"], ids_a)
+        self.assertIn(doc_shared["id"], ids_a)
+        self.assertNotIn(doc_b["id"], ids_a)
+
+    def test_admin_can_scope_listing_to_the_umumiy_bucket_only(self):
+        doc_a = self.add(self.unique(UZ + " admin umumiy band A"), "scope-admin-umumiy-a-" + uuid.uuid4().hex[:8],
+                         kafedra_id=self.kafedra_a)
+        doc_shared = self.add(self.unique(UZ + " admin umumiy band shared"),
+                              "scope-admin-umumiy-shared-" + uuid.uuid4().hex[:8])
+
+        with patch.object(corpus_api.auth, "require_user",
+                          return_value={"id": str(self.admin_id), "role": "admin"}):
+            ids = {item["id"] for item in self.payload(
+                corpus_api.listing(Request(self.scope("GET", "/corpus/documents")),
+                                   kafedra_id=corpus.UMUMIY_SCOPE))["items"]}
+        self.assertIn(doc_shared["id"], ids)
+        self.assertNotIn(doc_a["id"], ids)
+
+    def test_kafedra_mudiri_ignores_a_client_supplied_kafedra_id(self):
+        """A kafedra_mudiri's own scope always wins -- it can never widen its
+        view to another kafedra by sending a kafedra_id of its own, even
+        though that same query parameter is honored for admin/super_admin.
+        """
+        doc_b = self.add(self.unique(UZ + " mudiri boshqa kafedra urinishi"),
+                         "scope-mudiri-escape-" + uuid.uuid4().hex[:8], kafedra_id=self.kafedra_b)
+        with patch.object(corpus_api.auth, "require_user", return_value=self.manager_of(self.kafedra_a)):
+            ids = {item["id"] for item in self.payload(
+                corpus_api.listing(Request(self.scope("GET", "/corpus/documents")),
+                                   kafedra_id=str(self.kafedra_b)))["items"]}
+        self.assertNotIn(doc_b["id"], ids)
+
+    def test_admin_scoping_rejects_an_invalid_kafedra_id(self):
+        with patch.object(corpus_api.auth, "require_user",
+                          return_value={"id": str(self.admin_id), "role": "admin"}):
+            with self.assertRaises(corpus.CorpusError) as raised:
+                corpus_api.listing(Request(self.scope("GET", "/corpus/documents")), kafedra_id="not-a-uuid")
+        self.assertEqual(raised.exception.status, 400)
+
+    def test_listing_includes_the_uploaders_display_name(self):
+        doc = self.add(self.unique(UZ + " yuklovchi nomi"), "scope-uploader-" + uuid.uuid4().hex[:8])
+        with patch.object(corpus_api.auth, "require_user",
+                          return_value={"id": str(self.admin_id), "role": "admin"}):
+            items = self.payload(corpus_api.listing(Request(self.scope("GET", "/corpus/documents"))))["items"]
+        found = next(item for item in items if item["id"] == doc["id"])
+        self.assertEqual(found["uploaded_by_user_id"], str(self.admin_id))
+        self.assertTrue(found["uploaded_by_username"])
+
     def test_other_kafedras_document_is_a_404_not_a_403_and_stays_untouched(self):
         doc_b = self.add(self.unique(UZ + " faqat B kafedrasiga"), "scope-404-" + uuid.uuid4().hex[:8],
                          kafedra_id=self.kafedra_b)

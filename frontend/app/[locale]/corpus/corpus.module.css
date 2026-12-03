@@ -2,6 +2,25 @@
 .filters .select { max-width: 12rem; }
 .filters .search { flex: 1 1 16rem; max-width: 24rem; }
 
+.kafedraPicker { display: flex; flex-direction: column; gap: var(--sp-2); }
+.kafedraPickerRow {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--sp-4);
+  padding: var(--sp-4); border-radius: var(--r-md); border: 1px solid var(--border-1);
+  background: none; text-align: start; width: 100%; font: inherit; color: inherit; cursor: pointer;
+}
+.kafedraPickerRow:hover { border-color: var(--border-2); }
+.kafedraPickerRow svg { width: 1.1rem; height: 1.1rem; flex: none; color: var(--text-3); }
+
+.breadcrumb { display: flex; align-items: center; gap: var(--sp-3); margin-bottom: var(--sp-5); }
+
+.groups { display: flex; flex-direction: column; gap: var(--sp-5); }
+.group { display: flex; flex-direction: column; gap: var(--sp-2); }
+.groupHeading {
+  display: flex; align-items: center; gap: var(--sp-2); padding: 0 var(--sp-1);
+  font-weight: 650; font-size: var(--fs-sm); color: var(--text-2);
+}
+.groupHeading svg { width: 1rem; height: 1rem; flex: none; }
+
 .table { display: flex; flex-direction: column; gap: var(--sp-2); }
 .headerRow { display: none; }
 .row {

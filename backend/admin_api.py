@@ -84,6 +84,20 @@ async def set_enabled(request: Request, user_id: str):
     return JSONResponse(auth.set_enabled(user_id, body.get("enabled"), admin["id"]), headers=HEADERS)
 
 
+@router.post("/admin/users/{user_id}/password")
+async def reset_password(request: Request, user_id: str):
+    """Admin/super_admin resets another account's forgotten password --
+    see auth.admin_reset_password()'s docstring for why this exists.
+    """
+    admin = await run_in_threadpool(auth.require_admin, request)
+    rate_limit.enforce(admin["id"], "admin")
+    body = await _read_json_body(request)
+    password = body.get("password")
+    if not isinstance(password, str):
+        raise ServiceError("validation_error", "password majburiy.", 400)
+    return JSONResponse(auth.admin_reset_password(user_id, password), headers=HEADERS)
+
+
 @router.get("/admin/kafedra")
 def list_kafedra(request: Request):
     admin = auth.require_admin(request)
