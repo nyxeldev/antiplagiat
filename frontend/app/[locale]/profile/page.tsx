@@ -264,7 +264,7 @@ export default function ProfilePage() {
         <form onSubmit={submitUsername} className={styles.formGrid}>
           <h3 className={styles.subHeading}>{t("usernameHeading")}</h3>
           <Field label={t("usernameLabel")} htmlFor="profile-username" hint={t("usernameHint")}>
-            <Input id="profile-username" required minLength={3} maxLength={64} pattern="[a-z0-9][a-z0-9_.-]{2,63}"
+            <Input id="profile-username" required minLength={3} maxLength={64} pattern="[a-z0-9][a-z0-9_.\-]{2,63}"
               value={username} disabled={userBusy} onChange={e => setUsername(e.target.value)} />
           </Field>
           <Pop show={!!userError}>{userError && <Alert variant="error">{userError}</Alert>}</Pop>
