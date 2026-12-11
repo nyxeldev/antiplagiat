@@ -1,0 +1,63 @@
+name: Kunlik snapshot
+
+# Har kuni loyiha o'lchovlarini qayta hisoblab `docs/snapshot.md` ni yangilaydi.
+# Rejalashtirilgan (schedule) workflow faqat repozitoriyning default tarmog'idan
+# ishga tushadi -- bu fayl default tarmoqda turishi shart.
+on:
+  schedule:
+    # 07:17 UTC = 12:17 (Asia/Tashkent). Yumaloq soatlar GitHub'da navbatda
+    # uzoq turadi, shuning uchun 17-daqiqa tanlangan.
+    - cron: "17 7 * * *"
+  # Qo'lda tekshirish uchun: Actions -> Kunlik snapshot -> Run workflow.
+  workflow_dispatch:
+
+# GITHUB_TOKEN'ga commit qilish huquqi kerak.
+permissions:
+  contents: write
+
+concurrency:
+  group: daily-snapshot
+  cancel-in-progress: false
+
+jobs:
+  snapshot:
+    runs-on: ubuntu-latest
+    env:
+      # Commit vaqt belgisi +05:00 bilan yozilishi uchun -- aks holda commit
+      # UTC sanasiga tushib, hissa grafigida kun chegarasida chalkashadi.
+      TZ: Asia/Tashkent
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # project_snapshot.py commit sonini sanaydi, shuning uchun to'liq
+          # tarix kerak (shallow klonda son 1 bo'lib chiqadi).
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+
+      - name: Snapshot generatsiya qilish
+        run: python scripts/project_snapshot.py
+
+      - name: O'zgarishni commit qilish
+        run: |
+          set -euo pipefail
+
+          # Muallif email'i GitHub akkauntga bog'langan bo'lishi shart --
+          # aks holda commit hissa grafigida ko'rinmaydi.
+          git config user.name "Jahongir"
+          git config user.email "79809878+nyxeldev@users.noreply.github.com"
+
+          git add docs/snapshot.md
+
+          if git diff --cached --quiet; then
+            echo "docs/snapshot.md o'zgarmadi -- commit qilinmadi."
+            exit 0
+          fi
+
+          git commit -m "docs: kunlik loyiha snapshot ($(date +%F))"
+
+          # Oraliqda boshqa commit kelgan bo'lishi mumkin.
+          git pull --rebase --autostash origin "${GITHUB_REF_NAME}"
+          git push origin "HEAD:${GITHUB_REF_NAME}"

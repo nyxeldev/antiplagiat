@@ -20,6 +20,8 @@ Butun internet, barcha ilmiy bazalar yoki yopiq nashrlar qamrab olinishi va’da
 | [docs/architecture.md](docs/architecture.md) | Komponentlar, ma’lumotlar oqimi, algoritmlar va tashqi manbalar |
 | [docs/roadmap.md](docs/roadmap.md) | Bosqichlar, tekshirish shartlari va BMI tajribalari |
 | [docs/decisions.md](docs/decisions.md) | Koddan ko'rinmaydigan mahsulot qarorlari (rol matritsasi, korpus excerpt chegarasi, benchmark metodologiyasi) |
+| [docs/snapshot.md](docs/snapshot.md) | Loyiha o'lchovlari (fayl, endpoint, test soni) — `scripts/project_snapshot.py` avtomatik yangilaydi |
+| [devlog/](devlog/) | Kunlik qisqa ish yozuvlari: qaysi kuni nima qilingani va nega |
 
 ## Dastlabki texnologiyalar
 
