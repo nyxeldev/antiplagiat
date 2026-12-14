@@ -2,7 +2,7 @@
 
 Bu fayl `scripts/project_snapshot.py` tomonidan avtomatik yoziladi -- qo'lda tahrirlamang, o'zgarish keyingi ishga tushishda yo'qoladi.
 
-**Yangilangan:** 2026-12-14 03:49 +0500
+**Yangilangan:** 2026-12-14 09:48 +0500
 
 ## Kod hajmi
 
@@ -12,8 +12,8 @@ Bu fayl `scripts/project_snapshot.py` tomonidan avtomatik yoziladi -- qo'lda tah
 | Frontend (TypeScript) | 27 fayl · 2048 satr · 1884 kod satri |
 | Skriptlar (Python) | 7 fayl · 1721 satr · 1451 kod satri |
 | Hujjatlar (Markdown) | 11 fayl · 1422 satr |
-| Devlog (Markdown) | 3 fayl · 185 satr |
-| **Jami** | **84 fayl · 12382 satr** |
+| Devlog (Markdown) | 4 fayl · 242 satr |
+| **Jami** | **85 fayl · 12439 satr** |
 
 ## Qatlam tafsilotlari
 
@@ -43,7 +43,7 @@ Bu fayl `scripts/project_snapshot.py` tomonidan avtomatik yoziladi -- qo'lda tah
 
 | Ko'rsatkich | Soni |
 | --- | --- |
-| sarlavha | 20 |
+| sarlavha | 24 |
 
 ## Bog'liqliklar
 
@@ -58,7 +58,7 @@ Bu fayl `scripts/project_snapshot.py` tomonidan avtomatik yoziladi -- qo'lda tah
 | Ko'rsatkich | Qiymat |
 | --- | --- |
 | Tarmoq | feature/uz-morph-v3 |
-| Oxirgi commit | f5f81b2 - docs: kunlik loyiha snapshot (2026-12-13) |
-| Oxirgi commit sanasi | 2026-12-13 |
-| Commitlar (shu klonda ko'rinadigan) | 99 |
+| Oxirgi commit | 65375ad - docs: kunlik loyiha snapshot (2026-12-14) |
+| Oxirgi commit sanasi | 2026-12-14 |
+| Commitlar (shu klonda ko'rinadigan) | 100 |
 
