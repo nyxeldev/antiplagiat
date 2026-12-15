@@ -2,7 +2,7 @@
 
 Bu fayl `scripts/project_snapshot.py` tomonidan avtomatik yoziladi -- qo'lda tahrirlamang, o'zgarish keyingi ishga tushishda yo'qoladi.
 
-**Yangilangan:** 2026-12-14 09:48 +0500
+**Yangilangan:** 2026-12-15 08:33 +0500
 
 ## Kod hajmi
 
@@ -58,7 +58,7 @@ Bu fayl `scripts/project_snapshot.py` tomonidan avtomatik yoziladi -- qo'lda tah
 | Ko'rsatkich | Qiymat |
 | --- | --- |
 | Tarmoq | feature/uz-morph-v3 |
-| Oxirgi commit | 65375ad - docs: kunlik loyiha snapshot (2026-12-14) |
+| Oxirgi commit | 05ac870 - docs: devlog 2026-12-14 — kafedra qamrovi UIda ko'rinmaydi |
 | Oxirgi commit sanasi | 2026-12-14 |
-| Commitlar (shu klonda ko'rinadigan) | 100 |
+| Commitlar (shu klonda ko'rinadigan) | 101 |
 
