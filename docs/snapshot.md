@@ -2,7 +2,7 @@
 
 Bu fayl `scripts/project_snapshot.py` tomonidan avtomatik yoziladi -- qo'lda tahrirlamang, o'zgarish keyingi ishga tushishda yo'qoladi.
 
-**Yangilangan:** 2026-12-16 09:51 +0500
+**Yangilangan:** 2026-12-16 22:55 +0500
 
 ## Kod hajmi
 
@@ -58,7 +58,7 @@ Bu fayl `scripts/project_snapshot.py` tomonidan avtomatik yoziladi -- qo'lda tah
 | Ko'rsatkich | Qiymat |
 | --- | --- |
 | Tarmoq | feature/uz-morph-v3 |
-| Oxirgi commit | e12335a - docs: kunlik loyiha snapshot (2026-12-16) |
+| Oxirgi commit | de7c7a5 - docs: devlog 2026-12-16 — rol matritsasi testi endpointlarni tekshirmaydi |
 | Oxirgi commit sanasi | 2026-12-16 |
-| Commitlar (shu klonda ko'rinadigan) | 104 |
+| Commitlar (shu klonda ko'rinadigan) | 105 |
 
