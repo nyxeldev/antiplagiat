@@ -2,7 +2,7 @@
 
 Bu fayl `scripts/project_snapshot.py` tomonidan avtomatik yoziladi -- qo'lda tahrirlamang, o'zgarish keyingi ishga tushishda yo'qoladi.
 
-**Yangilangan:** 2026-12-16 22:55 +0500
+**Yangilangan:** 2026-12-17 09:50 +0500
 
 ## Kod hajmi
 
@@ -12,8 +12,8 @@ Bu fayl `scripts/project_snapshot.py` tomonidan avtomatik yoziladi -- qo'lda tah
 | Frontend (TypeScript) | 27 fayl · 2048 satr · 1884 kod satri |
 | Skriptlar (Python) | 7 fayl · 1721 satr · 1451 kod satri |
 | Hujjatlar (Markdown) | 11 fayl · 1422 satr |
-| Devlog (Markdown) | 6 fayl · 346 satr |
-| **Jami** | **87 fayl · 12543 satr** |
+| Devlog (Markdown) | 7 fayl · 414 satr |
+| **Jami** | **88 fayl · 12611 satr** |
 
 ## Qatlam tafsilotlari
 
@@ -43,7 +43,7 @@ Bu fayl `scripts/project_snapshot.py` tomonidan avtomatik yoziladi -- qo'lda tah
 
 | Ko'rsatkich | Soni |
 | --- | --- |
-| sarlavha | 32 |
+| sarlavha | 36 |
 
 ## Bog'liqliklar
 
@@ -58,7 +58,7 @@ Bu fayl `scripts/project_snapshot.py` tomonidan avtomatik yoziladi -- qo'lda tah
 | Ko'rsatkich | Qiymat |
 | --- | --- |
 | Tarmoq | feature/uz-morph-v3 |
-| Oxirgi commit | de7c7a5 - docs: devlog 2026-12-16 — rol matritsasi testi endpointlarni tekshirmaydi |
+| Oxirgi commit | 75affd1 - docs: kunlik loyiha snapshot (2026-12-16) |
 | Oxirgi commit sanasi | 2026-12-16 |
-| Commitlar (shu klonda ko'rinadigan) | 105 |
+| Commitlar (shu klonda ko'rinadigan) | 106 |
 
