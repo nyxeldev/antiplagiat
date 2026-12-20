@@ -390,9 +390,9 @@ function AddDocumentDialog({ open, onClose, onAdded, isAdmin, kafedraList, defau
   };
 
   function fileError(file: File) {
-    if (!/\.(txt|docx|pdf)$/i.test(file.name)) return t("fileErrorType");
+    if (!/\.(txt|docx|pptx|pdf)$/i.test(file.name)) return t("fileErrorType");
     if (!file.size) return t("fileErrorEmpty");
-    if (file.size > 10 * MIB) return t("fileErrorSize");
+    if (file.size > 100 * MIB) return t("fileErrorSize");
     return null;
   }
 
@@ -532,7 +532,7 @@ function AddDocumentDialog({ open, onClose, onAdded, isAdmin, kafedraList, defau
             </button>}
           </div>
           <Dropzone label={t("addDoc.dropLabel")} hint={t("addDoc.dropHint")}
-            accept=".txt,.docx,.pdf" multiple onFiles={pick} />
+            accept=".txt,.docx,.pptx,.pdf" multiple onFiles={pick} />
           {items.length > 0 && <div className={styles.batchList}>
             {items.map(item => (
               <div key={item.id} className={`${styles.batchRow} ${item.status === "error" ? styles.error : ""}`}>

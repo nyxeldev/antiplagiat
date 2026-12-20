@@ -11,7 +11,7 @@ from starlette.requests import Request
 
 from backend.comparison import api, extract as extraction, matching, runner, uploads
 from backend.comparison.policy import ComparisonError, MAX_FILE_BYTES
-from backend.tests.fixtures import TEXT, docx, pdf, multipart
+from backend.tests.fixtures import TEXT, docx, pdf, pptx, multipart
 
 
 def document(text, name="sample.txt"):
@@ -212,7 +212,8 @@ class ExtractionTests(unittest.TestCase):
             return extraction.extract(path, name)
 
     def test_three_formats_and_positions(self):
-        for data, name, kind in [(TEXT.encode(), "a.txt", "paragraph"), (docx(), "a.docx", "paragraph"), (pdf(), "a.pdf", "page")]:
+        for data, name, kind in [(TEXT.encode(), "a.txt", "paragraph"), (docx(), "a.docx", "paragraph"),
+                                  (pdf(), "a.pdf", "page"), (pptx(), "a.pptx", "slide")]:
             with self.subTest(name=name):
                 result = self.parse(data, name)
                 self.assertEqual(result["text"].strip(), TEXT)
@@ -285,6 +286,82 @@ class ExtractionTests(unittest.TestCase):
         with patch.object(extraction, "MAX_PAGES", 0), self.assertRaises(ComparisonError) as raised:
             self.parse(pdf(), "a.pdf")
         self.assertEqual(raised.exception.code, "page_limit")
+
+    def test_pptx_multiple_slides_and_archive_limits(self):
+        result = self.parse(pptx(["birinchi slayd", "ikkinchi slayd"]), "a.pptx")
+        self.assertEqual(result["text"], "birinchi slayd\n\nikkinchi slayd")
+        self.assertEqual([s["kind"] for s in result["segments"]], ["slide", "slide"])
+        for constant, value in [("MAX_ZIP_BYTES", 100), ("MAX_ZIP_ENTRIES", 1)]:
+            with self.subTest(constant=constant), patch.object(extraction, constant, value), self.assertRaises(ComparisonError) as raised:
+                self.parse(pptx(), "a.pptx")
+            self.assertEqual(raised.exception.code, "archive_limit")
+
+    def test_pdf_ocr_pending_pages_and_splice(self):
+        # Without ocr_requested, a scanned page still fails immediately --
+        # the default behaviour is unchanged.
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "scan.pdf"
+            path.write_bytes(pdf(text="", scan=True))
+            with self.assertRaises(ComparisonError) as raised:
+                extraction.extract(path, "scan.pdf")
+            self.assertEqual(raised.exception.code, "no_text_layer")
+            result = extraction.extract(path, "scan.pdf", ocr_requested=True)
+            self.assertEqual(len(result["pending_ocr_pages"]), 1)
+            self.assertEqual(result["pending_ocr_pages"][0]["page"], 0)
+            self.assertTrue(result["pending_ocr_pages"][0]["image_b64"])
+            self.assertEqual(result["page_texts"], [None])
+            spliced = extraction.assemble_pdf_pages(["OCR orqali olingan matn"], "scan.pdf")
+            self.assertEqual(spliced["text"], "OCR orqali olingan matn")
+            self.assertEqual(spliced["format"], "pdf")
+            with self.assertRaises(ComparisonError) as raised:
+                extraction.assemble_pdf_pages([None], "scan.pdf")
+            self.assertEqual(raised.exception.code, "corrupt")
+
+    def test_pdf_ocr_page_limit(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "scan.pdf"
+            path.write_bytes(pdf(text="", scan=True))
+            with patch.object(extraction, "MAX_OCR_PAGES", 0), self.assertRaises(ComparisonError) as raised:
+                extraction.extract(path, "scan.pdf", ocr_requested=True)
+            self.assertEqual(raised.exception.code, "ocr_page_limit")
+
+
+class OcrTests(unittest.TestCase):
+    def test_missing_key_raises_unavailable(self):
+        from backend import ocr
+        from backend.persistence import ServiceError
+        with patch.dict("os.environ", {"ANTIPLAGIAT_GOOGLE_VISION_API_KEY": ""}):
+            with self.assertRaises(ServiceError) as raised:
+                ocr.ocr_page_image(b"fake-image-bytes")
+            self.assertEqual(raised.exception.code, "ocr_unavailable")
+
+    def test_vision_response_is_parsed(self):
+        from backend import ocr
+        response = MagicMock()
+        response.raise_for_status = lambda: None
+        response.json = lambda: {"responses": [{"fullTextAnnotation": {"text": "tanilgan matn"}}]}
+        with patch.object(ocr.httpx, "Client") as client_cls:
+            client_cls.return_value.__enter__.return_value.post.return_value = response
+            text = ocr.ocr_page_image(b"fake-image-bytes", api_key="test-key")
+        self.assertEqual(text, "tanilgan matn")
+
+    def test_network_error_raises_unavailable(self):
+        from backend import ocr
+        from backend.persistence import ServiceError
+        import httpx as httpx_module
+        with patch.object(ocr.httpx, "Client") as client_cls:
+            client_cls.return_value.__enter__.return_value.post.side_effect = httpx_module.ConnectError("synthetic")
+            with self.assertRaises(ServiceError) as raised:
+                ocr.ocr_page_image(b"fake-image-bytes", api_key="test-key")
+            self.assertEqual(raised.exception.code, "ocr_unavailable")
+
+    def test_ocr_pages_runs_concurrently_and_maps_by_page(self):
+        import asyncio
+        from backend import ocr
+        pending = [{"page": 0, "image_b64": "aa=="}, {"page": 2, "image_b64": "bb=="}]
+        with patch.object(ocr, "ocr_page_image", side_effect=lambda image, api_key=None: f"text-{len(image)}"):
+            result = asyncio.run(ocr.ocr_pages(pending, concurrency=2))
+        self.assertEqual(set(result), {0, 2})
 
 
 class UploadTests(unittest.TestCase):
@@ -413,7 +490,7 @@ class WorkerTests(unittest.TestCase):
                 (folder / str(i)).write_text(TEXT, encoding="utf-8")
                 items.append({"path": str(i), "name": f"{i}.txt"})
             self.assertEqual(runner.run_worker(folder, items)["coverage_percent"], 100)
-        code = "from backend.comparison.resources import restrict_worker\nrestrict_worker()\ntry:\n bytearray(600*1024*1024)\nexcept MemoryError:\n print('limited')\n"
+        code = "from backend.comparison.resources import restrict_worker\nrestrict_worker()\ntry:\n bytearray(1200*1024*1024)\nexcept MemoryError:\n print('limited')\n"
         result = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=10)
         self.assertEqual(result.returncode, 0)
         self.assertEqual(result.stdout.strip(), "limited")

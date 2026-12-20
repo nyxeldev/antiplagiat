@@ -13,7 +13,7 @@ import { Dropzone, StepBadge } from "./ui/Dropzone";
 import { FileItem } from "./ui/FileItem";
 import styles from "./page.module.css";
 const MIB = 1024 * 1024;
-const accept = ".txt,.docx,.pdf";
+const accept = ".txt,.docx,.pptx,.pdf";
 
 export default function Comparison() {
   const t = useTranslations("dashboard");
@@ -21,13 +21,14 @@ export default function Comparison() {
   const [document, setDocument] = useState<File | null>(null); const [sources, setSources] = useState<File[]>([]);
   const [includeCorpus, setIncludeCorpus] = useState(true);
   const [morphAware, setMorphAware] = useState(false);
+  const [ocrRequested, setOcrRequested] = useState(false);
   const [busy, setBusy] = useState(false); const [error, setError] = useState<string | null>(null); const [report, setReport] = useState<Report | null>(null);
 
   function fileError(files: File[]) {
-    if (files.some(file => !/\.(txt|docx|pdf)$/i.test(file.name))) return t("errorFileType");
+    if (files.some(file => !/\.(txt|docx|pptx|pdf)$/i.test(file.name))) return t("errorFileType");
     if (files.some(file => !file.size)) return t("errorEmptyFile");
-    if (files.some(file => file.size > 10 * MIB)) return t("errorFileTooBig");
-    if (files.reduce((sum, file) => sum + file.size, 0) > 30 * MIB) return t("errorTotalTooBig");
+    if (files.some(file => file.size > 100 * MIB)) return t("errorFileTooBig");
+    if (files.reduce((sum, file) => sum + file.size, 0) > 300 * MIB) return t("errorTotalTooBig");
     return null;
   }
   function resetResult() { key.current = null; setReport(null); setError(null); }
@@ -46,9 +47,10 @@ export default function Comparison() {
     inFlight.current = true; setBusy(true); setError(null); setReport(null); key.current ??= crypto.randomUUID();
     const data = new FormData(); data.append("document", document); sources.forEach(source => data.append("sources", source));
     try {
-      const params = includeCorpus
-        ? `?include_corpus=true${morphAware ? "&normalization=v3-matching" : ""}` : "";
-      const path = `/compare${params}`;
+      const parts = [] as string[];
+      if (includeCorpus) { parts.push("include_corpus=true"); if (morphAware) parts.push("normalization=v3-matching"); }
+      if (ocrRequested) parts.push("ocr_requested=true");
+      const path = `/compare${parts.length ? `?${parts.join("&")}` : ""}`;
       const result = await api(path, { method: "POST", body: data, headers: { "Idempotency-Key": key.current }, signal: AbortSignal.timeout(100_000) });
       if (!result.saved || !result.report_id) throw new Error(t("errorNotSaved"));
       setReport(result);
@@ -112,6 +114,13 @@ export default function Comparison() {
                 accept={accept} multiple describedBy="upload-help" onFiles={addSources} />}
             </div>
           </Disclosure>
+
+          <label className={styles.corpusOption} htmlFor="ocr-requested">
+            <input id="ocr-requested" type="checkbox" checked={ocrRequested} disabled={busy}
+              onChange={event => { setOcrRequested(event.target.checked); resetResult(); }} />
+            <span>{t("ocrCheckLabel")}</span>
+          </label>
+          <p className={styles.muted}>{t("ocrDescription")}</p>
         </fieldset>
       </StaggerItem>
 

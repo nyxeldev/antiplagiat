@@ -93,6 +93,8 @@ async function openPicker(accessToken: string, apiKey: string): Promise<PickedDo
         "text/plain",
         "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
         "application/vnd.google-apps.document",
+        "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+        "application/vnd.google-apps.presentation",
       ].join(",")
     );
     const picker = new google.picker.PickerBuilder()
@@ -114,6 +116,10 @@ const NATIVE_EXPORT: Record<string, { mimeType: string; extension: string }> = {
   "application/vnd.google-apps.document": {
     mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
     extension: ".docx",
+  },
+  "application/vnd.google-apps.presentation": {
+    mimeType: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+    extension: ".pptx",
   },
 };
 

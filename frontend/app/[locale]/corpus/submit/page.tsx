@@ -45,7 +45,7 @@ type BatchItem = { id: string; file: File; title: string; status: "queued" | "up
 
 function newBatchItem(file: File): BatchItem {
   return { id: `${file.name}-${file.size}-${file.lastModified}-${Math.random().toString(36).slice(2)}`,
-    file, title: file.name.replace(/\.(txt|docx|pdf)$/i, ""), status: "queued" };
+    file, title: file.name.replace(/\.(txt|docx|pptx|pdf)$/i, ""), status: "queued" };
 }
 
 export default function SubmitCorpusDocument() {
@@ -65,9 +65,9 @@ export default function SubmitCorpusDocument() {
   };
 
   function fileError(file: File) {
-    if (!/\.(txt|docx|pdf)$/i.test(file.name)) return t("fileErrorType");
+    if (!/\.(txt|docx|pptx|pdf)$/i.test(file.name)) return t("fileErrorType");
     if (!file.size) return t("fileErrorEmpty");
-    if (file.size > 10 * MIB) return t("fileErrorSize");
+    if (file.size > 100 * MIB) return t("fileErrorSize");
     return null;
   }
 
@@ -83,6 +83,7 @@ export default function SubmitCorpusDocument() {
   const [permissionBasis, setPermissionBasis] = useState("");
   const [visibility, setVisibility] = useState("excerpt");
   const [fanId, setFanId] = useState(UMUMIY_SCOPE);
+  const [ocrRequested, setOcrRequested] = useState(false);
   const [fanList, setFanList] = useState<Fan[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
@@ -154,6 +155,7 @@ export default function SubmitCorpusDocument() {
       body.append("file", item.file); body.append("title", item.title.trim()); body.append("doc_type", docType);
       body.append("permission_basis", permissionBasis); body.append("visibility", visibility);
       body.append("fan_id", fanId);
+      if (ocrRequested) body.append("ocr_requested", "true");
       try {
         await api("/corpus/submissions", { method: "POST", body, signal: AbortSignal.timeout(60_000) });
         setItems(prev => prev.map(i => i.id === item.id ? { ...i, status: "done" } : i));
@@ -199,7 +201,7 @@ export default function SubmitCorpusDocument() {
       <p className={pageStyles.muted}>{t("description")}</p>
       <form onSubmit={submit} className={corpusStyles.formGrid}>
         <Dropzone label={t("dropLabel")} hint={t("dropHint")}
-          accept=".txt,.docx,.pdf" multiple onFiles={pick} />
+          accept=".txt,.docx,.pptx,.pdf" multiple onFiles={pick} />
         {items.length > 0 && <div className={corpusStyles.batchList}>
           {items.map(item => (
             <div key={item.id} className={`${corpusStyles.batchRow} ${item.status === "error" ? corpusStyles.error : ""}`}>
@@ -236,6 +238,12 @@ export default function SubmitCorpusDocument() {
             {fanList?.map(f => <option key={f.id} value={f.id}>{localizedName(f.nomi, locale)}</option>)}
           </Select>
         </Field>
+        <label className={pageStyles.corpusOption} htmlFor="submit-ocr">
+          <input id="submit-ocr" type="checkbox" checked={ocrRequested} disabled={busy}
+            onChange={e => setOcrRequested(e.target.checked)} />
+          <span>{t("ocrCheckLabel")}</span>
+        </label>
+        <p className={pageStyles.muted}>{t("ocrDescription")}</p>
         <Pop show={!!formError}>{formError && <Alert variant="error">{formError}</Alert>}</Pop>
         <Pop show={submitted}>{submitted && <Alert variant="success">{t("submittedMessage")}</Alert>}</Pop>
         <div style={{ display: "flex", justifyContent: "flex-end" }}>

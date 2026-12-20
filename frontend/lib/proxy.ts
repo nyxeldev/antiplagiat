@@ -1,7 +1,7 @@
 import type { NextRequest } from "next/server";
 
-const MAX_UPLOAD = 30 * 1024 * 1024 + 64 * 1024;
-const MAX_CORPUS_UPLOAD = 10 * 1024 * 1024 + 64 * 1024;
+const MAX_UPLOAD = 300 * 1024 * 1024 + 64 * 1024;
+const MAX_CORPUS_UPLOAD = 100 * 1024 * 1024 + 64 * 1024;
 const MAX_AVATAR_UPLOAD = 1024 * 1024 + 64 * 1024;
 const AVATAR_GET_PATTERN = /^\/auth\/avatar\/[0-9a-f-]{36}$/i;
 function error(message: string, status: number) {
