@@ -8,11 +8,36 @@ const DRIVE_FILE_SCOPE = "https://www.googleapis.com/auth/drive.file";
 const GIS_SRC = "https://accounts.google.com/gsi/client";
 const GAPI_SRC = "https://apis.google.com/js/api.js";
 
-function googleGlobal(): any {
-  return (window as any).google;
+type TokenClient = {
+  callback: (response: { error?: string; access_token: string }) => void;
+  error_callback: (error: { type: string }) => void;
+  requestAccessToken: (options: { prompt: string }) => void;
+};
+type PickedDoc = { id: string; name: string; mimeType: string };
+type PickerData = { action: string; docs?: PickedDoc[] };
+type GoogleNamespace = {
+  accounts: { oauth2: { initTokenClient: (options: { client_id: string; scope: string; callback: () => void }) => TokenClient } };
+  picker: {
+    DocsView: new (viewId: unknown) => { setMimeTypes: (mimeTypes: string) => unknown };
+    ViewId: { DOCS: unknown };
+    PickerBuilder: new () => {
+      addView: (view: unknown) => PickerBuilder;
+      setOAuthToken: (token: string) => PickerBuilder;
+      setDeveloperKey: (key: string) => PickerBuilder;
+      setCallback: (callback: (data: PickerData) => void) => PickerBuilder;
+      build: () => { setVisible: (visible: boolean) => void };
+    };
+    Action: { PICKED: string; CANCEL: string };
+  };
+};
+type PickerBuilder = InstanceType<GoogleNamespace["picker"]["PickerBuilder"]>;
+type GapiNamespace = { load: (name: string, options: { callback: () => void; onerror: () => void }) => void };
+
+function googleGlobal(): GoogleNamespace {
+  return (window as unknown as { google: GoogleNamespace }).google;
 }
-function gapiGlobal(): any {
-  return (window as any).gapi;
+function gapiGlobal(): GapiNamespace {
+  return (window as unknown as { gapi: GapiNamespace }).gapi;
 }
 
 function loadScript(src: string) {
@@ -30,7 +55,7 @@ function loadScript(src: string) {
 
 let gisReady: Promise<void> | null = null;
 let pickerReady: Promise<void> | null = null;
-let tokenClient: any = null;
+let tokenClient: TokenClient | null = null;
 
 function ensureGis() {
   return (gisReady ??= loadScript(GIS_SRC));
@@ -49,16 +74,16 @@ async function getAccessToken(clientId: string): Promise<string> {
   return new Promise((resolve, reject) => {
     const google = googleGlobal();
     tokenClient ??= google.accounts.oauth2.initTokenClient({ client_id: clientId, scope: DRIVE_FILE_SCOPE, callback: () => {} });
-    tokenClient.callback = (response: any) => {
+    tokenClient.callback = (response) => {
       if (response.error) reject(new Error(response.error));
       else resolve(response.access_token);
     };
-    tokenClient.error_callback = (e: any) => reject(new Error(e.type));
+    tokenClient.error_callback = (e) => reject(new Error(e.type));
     tokenClient.requestAccessToken({ prompt: "" });
   });
 }
 
-async function openPicker(accessToken: string, apiKey: string): Promise<any[]> {
+async function openPicker(accessToken: string, apiKey: string): Promise<PickedDoc[]> {
   await ensurePicker();
   const google = googleGlobal();
   return new Promise((resolve) => {
@@ -74,7 +99,7 @@ async function openPicker(accessToken: string, apiKey: string): Promise<any[]> {
       .addView(docsView)
       .setOAuthToken(accessToken)
       .setDeveloperKey(apiKey)
-      .setCallback((data: any) => {
+      .setCallback((data) => {
         if (data.action === google.picker.Action.PICKED) resolve(data.docs ?? []);
         else if (data.action === google.picker.Action.CANCEL) resolve([]);
       })
@@ -92,7 +117,7 @@ const NATIVE_EXPORT: Record<string, { mimeType: string; extension: string }> = {
   },
 };
 
-async function downloadPickedFile(doc: any, accessToken: string): Promise<File> {
+async function downloadPickedFile(doc: PickedDoc, accessToken: string): Promise<File> {
   const native = NATIVE_EXPORT[doc.mimeType];
   const url = native
     ? `https://www.googleapis.com/drive/v3/files/${doc.id}/export?mimeType=${encodeURIComponent(native.mimeType)}`
