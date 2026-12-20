@@ -52,6 +52,16 @@ export async function proxy(request: NextRequest, path: string) {
       : (api.protocol !== "http:" || !["127.0.0.1", "localhost", "[::1]"].includes(api.hostname) || api.username || api.password))
       return error("Backend manzili lokal HTTP manzil bo‘lishi kerak.", 503);
     const headers = new Headers({ "X-Antiplagiat-Local": "1" });
+    if (publicDeploy) {
+      // backend/auth.py's LoginLimiter keys on this under public_deploy()
+      // instead of request.client.host, which is always this frontend's own
+      // egress address there -- Vercel's edge sets x-forwarded-for on the
+      // inbound request itself (overwriting any client-sent value), so the
+      // first entry is the real caller, not something the browser can spoof.
+      const forwardedFor = request.headers.get("x-forwarded-for");
+      const clientIp = forwardedFor?.split(",")[0]?.trim();
+      if (clientIp) headers.set("X-Antiplagiat-Client-Ip", clientIp);
+    }
     if (type) headers.set("Content-Type", type);
     if (request.headers.get("origin")) headers.set("Origin", request.headers.get("origin")!);
     const cookie = request.cookies.get("antiplagiat_session")?.value;

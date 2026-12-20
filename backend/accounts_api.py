@@ -37,7 +37,7 @@ async def _read_json_body(request):
 @router.post("/auth/login")
 async def login(request: Request):
     auth.guard(request)
-    auth.limiter.check(request.client.host)
+    auth.limiter.check(auth.login_peer(request))
     body = bytearray()
     try:
         async with asyncio.timeout(10):

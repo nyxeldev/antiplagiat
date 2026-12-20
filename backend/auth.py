@@ -101,6 +101,28 @@ def guard(request):
         raise ServiceError("origin", "So‘rov origin tekshiruvidan o‘tmadi.", 403)
 
 
+def login_peer(request):
+    """LoginLimiter's bucket key. Under public_deploy(), request.client.host
+    is always this app's own frontend's egress address for every caller
+    (see guard()'s comment above) -- keying on it would put every user
+    behind one shared 10-per-5-minutes bucket. frontend/lib/proxy.ts sets
+    X-Antiplagiat-Client-Ip from its own inbound X-Forwarded-For (set by
+    Vercel's edge, not attacker-controllable) only when public_deploy is on;
+    trusting it here is no wider than the existing trust boundary guard()
+    already requires for this request to have reached this far. Outside
+    public_deploy the backend is only ever reached over loopback from the
+    same machine's frontend dev server, so request.client.host is already
+    the real caller and is used unchanged -- X-Forwarded-For itself is never
+    trusted there, since in that mode it would just be an attacker-settable
+    header with no proxy obligated to overwrite it.
+    """
+    if public_deploy():
+        peer = request.headers.get("x-antiplagiat-client-ip")
+        if peer:
+            return peer
+    return request.client.host if request.client else "unknown"
+
+
 class LoginLimiter:
     def __init__(self):
         self.lock, self.attempts = threading.Lock(), {}
