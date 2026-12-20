@@ -12,7 +12,6 @@ import { ConfirmDialog } from "../../ui/Dialog";
 import { Dropzone } from "../../ui/Dropzone";
 import { LanguageSwitcher } from "../../theme/LanguageSwitcher";
 import { ThemeToggle } from "../../theme/ThemeToggle";
-import { useTheme } from "../../theme/ThemeProvider";
 import pageStyles from "../../page.module.css";
 import styles from "./profile.module.css";
 
@@ -30,7 +29,6 @@ export default function ProfilePage() {
   const user = useUser();
   const expired = useSessionExpired();
   const refreshUser = useRefreshUser();
-  const { choice: themeChoice } = useTheme();
 
   const ROLE_LABEL: Record<string, string> = {
     talaba: t("roles.talaba"), ustoz: t("roles.ustoz"), kafedra_mudiri: t("roles.kafedra_mudiri"),
@@ -82,26 +80,8 @@ export default function ProfilePage() {
   const [revoking, setRevoking] = useState(false);
   const [revokeBusy, setRevokeBusy] = useState(false);
 
-  // --- Ko'rinish va til: the active theme/language is already applied to
-  // this browser the moment the user picks it (ThemeProvider/next-intl's own
-  // Link); here we only mirror that choice to the account, the same
-  // fire-and-forget way every other `set_*` field on this page is persisted.
-  const themeSyncedWith = useRef<string | null>(user?.theme ?? null);
-  const localeSyncedWith = useRef<string | null>(user?.locale ?? null);
-  useEffect(() => {
-    if (!user || themeSyncedWith.current === themeChoice) return;
-    themeSyncedWith.current = themeChoice;
-    api("/auth/theme", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ theme: themeChoice }) })
-      .then(refreshUser).catch(() => {});
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [themeChoice, user]);
-  useEffect(() => {
-    if (!user || localeSyncedWith.current === locale) return;
-    localeSyncedWith.current = locale;
-    api("/auth/locale", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ locale }) })
-      .then(refreshUser).catch(() => {});
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [locale, user]);
+  // Theme/locale account sync now lives in account-shell.tsx, at the top of
+  // the authenticated tree, so it runs from any page -- not just this one.
 
   useEffect(() => {
     const controller = new AbortController();

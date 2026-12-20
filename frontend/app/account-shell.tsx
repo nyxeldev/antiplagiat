@@ -1,11 +1,12 @@
 "use client";
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { api, ApiError } from "../lib/client-api";
 import type { LocalizedName } from "../lib/localized-name";
 import { IconLoader } from "./icons";
 import Home from "./home/Home";
 import AppShell from "./shell/AppShell";
+import { useTheme } from "./theme/ThemeProvider";
 const SessionContext = createContext<() => void>(() => {});
 export const useSessionExpired = () => useContext(SessionContext);
 export type User = {
@@ -28,6 +29,8 @@ const RefreshContext = createContext<() => void>(() => {});
 export const useRefreshUser = () => useContext(RefreshContext);
 export default function AccountShell({ children }: { children: ReactNode }) {
   const t = useTranslations("session");
+  const locale = useLocale();
+  const { choice: themeChoice } = useTheme();
   const [user, setUser] = useState<User | null>(null); const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false); const [error, setError] = useState<string | null>(null);
   const [loginName, setLoginName] = useState(""); const [password, setPassword] = useState("");
@@ -51,6 +54,28 @@ export default function AccountShell({ children }: { children: ReactNode }) {
     try { const result = await api("/auth/me"); if (current === epoch.current) setUser({ ...result.user, avatar_version: Date.now() }); }
     catch { /* a real session problem surfaces on the next natural check (focus/pageshow/any API call) */ }
   }, []);
+  // --- Ko'rinish va til: the active theme/language is already applied to
+  // this browser the moment the user picks it (ThemeProvider/next-intl's own
+  // Link), from ANY page -- the switchers live on the home screen and
+  // throughout the app, not just /profile. This mirrors that choice to the
+  // account from here, at the top of the authenticated tree, so it is never
+  // missed just because /profile happens not to be mounted.
+  const themeSyncedWith = useRef<string | null>(user?.theme ?? null);
+  const localeSyncedWith = useRef<string | null>(user?.locale ?? null);
+  useEffect(() => {
+    if (!user || themeSyncedWith.current === themeChoice) return;
+    themeSyncedWith.current = themeChoice;
+    api("/auth/theme", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ theme: themeChoice }) })
+      .then(refreshUser).catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [themeChoice, user]);
+  useEffect(() => {
+    if (!user || localeSyncedWith.current === locale) return;
+    localeSyncedWith.current = locale;
+    api("/auth/locale", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ locale }) })
+      .then(refreshUser).catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [locale, user]);
   async function login(event: FormEvent) {
     event.preventDefault(); if (mutation.current) return; mutation.current = true; epoch.current++; setBusy(true); setError(null);
     try {
