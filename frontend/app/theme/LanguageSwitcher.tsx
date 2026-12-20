@@ -13,7 +13,7 @@ import styles from "./LanguageSwitcher.module.css";
  * topbar/profile layout; each option shows a flag glyph next to its name.
  * role="menu" (not "listbox"), since choosing an option navigates to a new
  * URL rather than setting a value on this widget. */
-export function LanguageSwitcher({ className, menuPlacement = "below", compact = false }: { className?: string; menuPlacement?: "below" | "above"; compact?: boolean }) {
+export function LanguageSwitcher({ className, menuPlacement = "below", compact = false, fullWidth = false, menuAnchorStart = false }: { className?: string; menuPlacement?: "below" | "above"; compact?: boolean; fullWidth?: boolean; menuAnchorStart?: boolean }) {
   const active = useLocale() as Locale;
   const pathname = usePathname();
   const t = useTranslations("language");
@@ -40,8 +40,8 @@ export function LanguageSwitcher({ className, menuPlacement = "below", compact =
   const ActiveFlag = FLAGS[active];
 
   return (
-    <div ref={rootRef} className={`${styles.root} ${className ?? ""}`}>
-      <button type="button" ref={triggerRef} className={`${styles.trigger} ${compact ? styles.triggerCompact : ""}`}
+    <div ref={rootRef} className={`${styles.root} ${className ?? ""}`} data-compact={compact} data-anchor-start={menuAnchorStart || undefined}>
+      <button type="button" ref={triggerRef} className={`${styles.trigger} ${compact ? styles.triggerCompact : ""} ${fullWidth ? styles.triggerFull : ""}`}
         aria-haspopup="menu" aria-expanded={open} aria-label={`${t("label")}: ${localeLabels[active]}`}
         onClick={() => setOpen((value) => !value)}>
         <ActiveFlag className={styles.flag} />

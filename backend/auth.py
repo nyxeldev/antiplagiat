@@ -41,23 +41,61 @@ def token_hash(token):
     return hashlib.sha256(token.encode("ascii")).hexdigest()
 
 
+def public_deploy():
+    """Opt-in gate for a real public deployment (e.g. alwaysdata), where the
+    backend is reached over the internet rather than proxied from a local
+    frontend dev server -- see docs/decisions.md [S29]. Unset by default, so
+    local dev and the [S28] demo tunnel are unaffected.
+    """
+    import os
+    return os.environ.get("ANTIPLAGIAT_PUBLIC_DEPLOY") == "1"
+
+
 def public_origin():
     import os
     origin = os.environ.get("ANTIPLAGIAT_PUBLIC_ORIGIN", "http://127.0.0.1:3000")
     parsed = urlsplit(origin)
-    if (parsed.scheme not in {"http", "https"} or parsed.hostname not in {"127.0.0.1", "localhost", "::1"}
-            or parsed.username or parsed.password or parsed.path or parsed.query or parsed.fragment):
+    allowed_hosts = None if public_deploy() else {"127.0.0.1", "localhost", "::1"}
+    if (parsed.scheme not in {"http", "https"} or (allowed_hosts is not None and parsed.hostname not in allowed_hosts)
+            or not parsed.hostname or parsed.username or parsed.password or parsed.path or parsed.query or parsed.fragment):
         raise ServiceError("configuration", "Lokal origin sozlamasi noto‘g‘ri.", 503)
     return origin
 
 
+def tunnel_origin():
+    """A second, temporary trusted Origin for a public demo tunnel (e.g.
+    cloudflared) in front of the frontend dev server -- see docs/decisions.md
+    [S28]. The backend itself is still only ever reached over loopback
+    (request.url.hostname/request.client.host above are unaffected); this
+    only widens which browser-sent Origin header guard() accepts. Unset by
+    default -- clear ANTIPLAGIAT_PUBLIC_TUNNEL_ORIGIN once the tunnel is torn
+    down, same lifecycle as the frontend's own ANTIPLAGIAT_PUBLIC_ORIGIN.
+    """
+    import os
+    return os.environ.get("ANTIPLAGIAT_PUBLIC_TUNNEL_ORIGIN") or None
+
+
+def deploy_hostname():
+    import os
+    return os.environ.get("ANTIPLAGIAT_BACKEND_HOSTNAME") or None
+
+
 def guard(request):
-    if (request.url.hostname not in {"127.0.0.1", "localhost", "::1"}
+    if public_deploy():
+        # Reached over the internet behind alwaysdata's own reverse proxy:
+        # request.client.host is that proxy's address, never the real caller,
+        # so it is not a meaningful check here (unlike LoginLimiter's peer,
+        # which never trusts X-Forwarded-For either, for a different reason).
+        # The backend's own hostname and the Origin/Sec-Fetch-Site checks
+        # below are what carries the trust boundary in this mode.
+        if request.url.hostname != deploy_hostname() or request.headers.get("x-antiplagiat-local") != "1":
+            raise ServiceError("local_only", "Faqat lokal interfeys orqali foydalaning.", 403)
+    elif (request.url.hostname not in {"127.0.0.1", "localhost", "::1"}
             or not request.client or request.client.host not in {"127.0.0.1", "::1"}
             or request.headers.get("x-antiplagiat-local") != "1"):
         raise ServiceError("local_only", "Faqat lokal interfeys orqali foydalaning.", 403)
     origin = request.headers.get("origin")
-    if (origin and origin != public_origin()) or (request.method not in {"GET", "HEAD"} and not origin):
+    if (origin and origin != public_origin() and origin != tunnel_origin()) or (request.method not in {"GET", "HEAD"} and not origin):
         raise ServiceError("origin", "So‘rov origin tekshiruvidan o‘tmadi.", 403)
     if request.headers.get("sec-fetch-site") == "cross-site":
         raise ServiceError("origin", "So‘rov origin tekshiruvidan o‘tmadi.", 403)
@@ -390,7 +428,9 @@ def get_profile(user_id, config=None):
     with database(config) as conn:
         row = conn.execute(
             "SELECT u.id, u.username, u.role, u.can_submit_to_corpus, u.kafedra_id, u.full_name,"
-            " u.created_at, (u.avatar IS NOT NULL) AS has_avatar, u.theme, u.locale, k.nomi AS kafedra_nomi"
+            " u.created_at, (u.avatar IS NOT NULL) AS has_avatar, u.theme, u.locale,"
+            " k.nomi AS kafedra_nomi, k.nomi_ru AS kafedra_nomi_ru, k.nomi_en AS kafedra_nomi_en,"
+            " k.nomi_ar AS kafedra_nomi_ar"
             " FROM antiplagiat.users u LEFT JOIN antiplagiat.kafedra k ON k.id = u.kafedra_id"
             " WHERE u.id=%s", (user_id,)).fetchone()
     if not row:
@@ -398,7 +438,10 @@ def get_profile(user_id, config=None):
     return {"id": str(row["id"]), "username": row["username"], "role": row["role"],
            "can_submit_to_corpus": row["can_submit_to_corpus"],
            "kafedra_id": str(row["kafedra_id"]) if row["kafedra_id"] else None,
-           "kafedra_nomi": row["kafedra_nomi"], "full_name": row["full_name"],
+           "kafedra_nomi": ({"uz": row["kafedra_nomi"], "ru": row["kafedra_nomi_ru"],
+                             "en": row["kafedra_nomi_en"], "ar": row["kafedra_nomi_ar"]}
+                            if row["kafedra_nomi"] else None),
+           "full_name": row["full_name"],
            "created_at": row["created_at"].isoformat(), "has_avatar": row["has_avatar"],
            "theme": row["theme"], "locale": row["locale"]}
 

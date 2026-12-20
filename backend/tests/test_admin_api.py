@@ -43,6 +43,17 @@ class AdminApiTests(unittest.TestCase):
         self.patcher = patch.object(admin_api.auth, "require_admin", return_value=self.admin_user)
         self.patcher.start()
         self.addCleanup(self.patcher.stop)
+        # This suite shares one admin_id across ~30 tests inside a single
+        # process run; "admin" rate-limiting itself is already covered,
+        # scope-agnostically, by test_corpus_integration.py's RateLimitTests
+        # (which exercises rate_limit.enforce() directly). Without this, the
+        # real DB-backed limiter -- keyed to a fixed calendar minute, see
+        # backend/rate_limit.py -- makes this module's pass/fail depend on
+        # how its ~30-40 admin-scope calls happen to land across a minute
+        # boundary, not on the behavior under test.
+        self.rate_limit_patcher = patch.object(admin_api.rate_limit, "enforce", return_value=None)
+        self.rate_limit_patcher.start()
+        self.addCleanup(self.rate_limit_patcher.stop)
         self.runtime = runtime_environment(CLUSTER["runtime"])
         self.runtime.__enter__()
         self.addCleanup(self.runtime.__exit__, None, None, None)
@@ -92,6 +103,21 @@ class AdminApiTests(unittest.TestCase):
     def create_kafedra(self, nomi, qisqa_kodi):
         return asyncio.run(admin_api.create_kafedra(self.post("/admin/kafedra", {
             "nomi": nomi, "qisqa_kodi": qisqa_kodi})))
+
+    def update_kafedra(self, kafedra_id, nomi, qisqa_kodi):
+        return asyncio.run(admin_api.update_kafedra(
+            self.post(f"/admin/kafedra/{kafedra_id}", {"nomi": nomi, "qisqa_kodi": qisqa_kodi}), kafedra_id))
+
+    def create_fan(self, nomi, qisqa_kodi):
+        return asyncio.run(admin_api.create_fan(self.post("/admin/fan", {
+            "nomi": nomi, "qisqa_kodi": qisqa_kodi})))
+
+    def update_fan(self, fan_id, nomi, qisqa_kodi):
+        return asyncio.run(admin_api.update_fan(
+            self.post(f"/admin/fan/{fan_id}", {"nomi": nomi, "qisqa_kodi": qisqa_kodi}), fan_id))
+
+    def translate(self, text):
+        return asyncio.run(admin_api.translate(self.post("/admin/translate", {"text": text})))
 
     def reset_password(self, user_id, password):
         return asyncio.run(admin_api.reset_password(
@@ -188,6 +214,87 @@ class AdminApiTests(unittest.TestCase):
         with self.assertRaises(ServiceError) as raised:
             self.create_kafedra(self.unique("Kafedra Ikki"), qisqa_kodi)
         self.assertEqual(raised.exception.status, 409)
+
+    def test_kafedra_update_renames_and_recodes(self):
+        created = self.payload(self.create_kafedra(self.unique("Eski Kafedra"), self.unique("eski")))
+        new_nomi, new_kodi = self.unique("Yangilangan Kafedra"), self.unique("yangi")
+        updated = self.payload(self.update_kafedra(created["id"], new_nomi, new_kodi))
+        self.assertEqual(updated["nomi"]["uz"], new_nomi)
+        listed = self.payload(admin_api.list_kafedra(self.get("/admin/kafedra")))["items"]
+        self.assertIn(new_kodi, [row["qisqa_kodi"] for row in listed])
+
+    def test_kafedra_update_rejects_duplicate_qisqa_kodi(self):
+        taken = self.unique("taken-kafedra")
+        self.create_kafedra(self.unique("Band Kafedra"), taken)
+        created = self.payload(self.create_kafedra(self.unique("O‘zgaruvchi Kafedra"), self.unique("ozg")))
+        with self.assertRaises(ServiceError) as raised:
+            self.update_kafedra(created["id"], created["nomi"]["uz"], taken)
+        self.assertEqual(raised.exception.status, 409)
+
+    def test_kafedra_update_rejects_unknown_id(self):
+        with self.assertRaises(ServiceError) as raised:
+            self.update_kafedra(str(uuid.uuid4()), self.unique("Yo‘q Kafedra"), self.unique("yoq"))
+        self.assertEqual(raised.exception.status, 404)
+
+    # --- fan + kafedra/fan translation ---
+
+    def test_kafedra_create_returns_nomi_as_a_locale_object_with_translations_unset(self):
+        created = self.payload(self.create_kafedra(self.unique("Nomi Obyekt"), self.unique("no")))
+        self.assertEqual(created["nomi"], {"uz": created["nomi"]["uz"], "ru": None, "en": None, "ar": None})
+
+    def test_fan_create_and_list_roundtrip(self):
+        nomi, qisqa_kodi = self.unique("Yangi Fan"), self.unique("yf")
+        created = self.payload(self.create_fan(nomi, qisqa_kodi))
+        self.assertEqual(created["nomi"], {"uz": nomi, "ru": None, "en": None, "ar": None})
+        listed = self.payload(admin_api.list_fan(self.get("/admin/fan")))["items"]
+        self.assertIn(created["id"], [row["id"] for row in listed])
+        self.assertIn(qisqa_kodi, [row["qisqa_kodi"] for row in listed])
+
+    def test_fan_create_rejects_duplicate_qisqa_kodi(self):
+        qisqa_kodi = self.unique("dup-fan")
+        self.create_fan(self.unique("Fan Bir"), qisqa_kodi)
+        with self.assertRaises(ServiceError) as raised:
+            self.create_fan(self.unique("Fan Ikki"), qisqa_kodi)
+        self.assertEqual(raised.exception.status, 409)
+
+    def test_fan_update_renames_and_recodes(self):
+        created = self.payload(self.create_fan(self.unique("Eski Fan"), self.unique("eski-fan")))
+        new_nomi, new_kodi = self.unique("Yangilangan Fan"), self.unique("yangi-fan")
+        updated = self.payload(self.update_fan(created["id"], new_nomi, new_kodi))
+        self.assertEqual(updated["nomi"]["uz"], new_nomi)
+        listed = self.payload(admin_api.list_fan(self.get("/admin/fan")))["items"]
+        self.assertIn(new_kodi, [row["qisqa_kodi"] for row in listed])
+
+    def test_fan_update_rejects_duplicate_qisqa_kodi(self):
+        taken = self.unique("taken-fan")
+        self.create_fan(self.unique("Band Fan"), taken)
+        created = self.payload(self.create_fan(self.unique("O‘zgaruvchi Fan"), self.unique("ozg-fan")))
+        with self.assertRaises(ServiceError) as raised:
+            self.update_fan(created["id"], created["nomi"]["uz"], taken)
+        self.assertEqual(raised.exception.status, 409)
+
+    def test_fan_update_rejects_unknown_id(self):
+        with self.assertRaises(ServiceError) as raised:
+            self.update_fan(str(uuid.uuid4()), self.unique("Yo‘q Fan"), self.unique("yoq-fan"))
+        self.assertEqual(raised.exception.status, 404)
+
+    def test_translate_returns_ru_en_ar_from_deepl(self):
+        with patch.object(admin_api.translation, "translate_name",
+                          return_value={"ru": "Информатика", "en": "Computer science", "ar": "علوم الحاسوب"}):
+            result = self.payload(self.translate("Informatika"))
+        self.assertEqual(result, {"ru": "Информатика", "en": "Computer science", "ar": "علوم الحاسوب"})
+
+    def test_translate_rejects_blank_text(self):
+        with self.assertRaises(ServiceError) as raised:
+            self.translate("   ")
+        self.assertEqual(raised.exception.status, 400)
+
+    def test_translate_propagates_service_unavailable_from_deepl(self):
+        with patch.object(admin_api.translation, "translate_name",
+                          side_effect=ServiceError("translation_unavailable", "down", 503)):
+            with self.assertRaises(ServiceError) as raised:
+                self.translate("Informatika")
+        self.assertEqual(raised.exception.status, 503)
 
     def test_kafedra_assignment_sets_and_clears(self):
         qisqa_kodi = self.unique("assign-kafedra")

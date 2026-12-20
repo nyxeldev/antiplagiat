@@ -3,7 +3,7 @@ import { motion } from "framer-motion";
 import { useTranslations } from "next-intl";
 import { forwardRef, useId, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from "react";
 import { tap } from "../motion";
-import { IconAlertCircle, IconCheckCircle, IconChevronDown, IconEye, IconEyeOff, IconInfo, IconLoader } from "../icons";
+import { IconAlertCircle, IconCheckCircle, IconChevronDown, IconEye, IconEyeOff, IconInfo, IconLoader, IconSearch } from "../icons";
 import styles from "./ui.module.css";
 
 function cx(...parts: Array<string | false | undefined>) { return parts.filter(Boolean).join(" "); }
@@ -84,6 +84,15 @@ export const PasswordInput = forwardRef<HTMLInputElement, InputProps>(function P
         aria-label={visible ? t("hidePassword") : t("showPassword")} aria-pressed={visible} tabIndex={-1}>
         {visible ? <IconEyeOff /> : <IconEye />}
       </button>
+    </div>
+  );
+});
+
+export const SearchInput = forwardRef<HTMLInputElement, InputProps>(function SearchInput({ onLight, className, ...rest }, ref) {
+  return (
+    <div className={cx(styles.inputWrap, onLight && styles.onLight)}>
+      <IconSearch className={styles.searchIcon} />
+      <input ref={ref} className={cx(styles.input, styles.inputWithIcon, onLight && styles.onLight, className)} {...rest} />
     </div>
   );
 });

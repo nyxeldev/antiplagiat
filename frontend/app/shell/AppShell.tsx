@@ -5,12 +5,19 @@ import { useState, type ReactNode } from "react";
 import { Link, usePathname } from "../../i18n/navigation";
 import { Pop } from "../motion";
 import { useAvatarUrl } from "../use-avatar-url";
-import { IconDatabase, IconHistory, IconHome, IconKey, IconLogout, IconMenu, IconShield, IconUpload, IconUser, IconX } from "../icons";
+import { useMediaQuery } from "../use-media-query";
+import { IconChevronRight, IconDatabase, IconHistory, IconHome, IconKey, IconLogout, IconMenu, IconShield, IconUpload, IconUser, IconX } from "../icons";
 import { Alert, Avatar, IconButton } from "../ui/primitives";
-import { LogoLockup } from "../ui/brand";
+import { LogoLockup, LogoMark } from "../ui/brand";
 import { LanguageSwitcher } from "../theme/LanguageSwitcher";
 import { ThemeToggle } from "../theme/ThemeToggle";
 import styles from "./shell.module.css";
+
+const SIDEBAR_COLLAPSED_KEY = "antiplagiat-sidebar-collapsed";
+function readStoredCollapsed(): boolean {
+  if (typeof window === "undefined") return false;
+  try { return window.localStorage.getItem(SIDEBAR_COLLAPSED_KEY) === "1"; } catch { return false; }
+}
 
 type NavKey = "home" | "history" | "corpus" | "corpusSubmit" | "admin" | "profile";
 const NAV: { href: string; key: NavKey; icon: ReactNode }[] = [
@@ -33,6 +40,27 @@ export default function AppShell({ user, onLogout, busy, error, children }: { us
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [drawerPathname, setDrawerPathname] = useState(pathname);
   if (pathname !== drawerPathname) { setDrawerPathname(pathname); setDrawerOpen(false); }
+  // Desktop-only (>=1024px, see shell.module.css): an icon-only rail instead
+  // of the full labeled sidebar. Remembered across visits, same pattern as
+  // ThemeProvider's own localStorage-backed choice.
+  const [collapsed, setCollapsed] = useState(readStoredCollapsed);
+  // The icon-rail treatment itself is desktop-only (see shell.module.css's
+  // `@media (min-width: 1024px)` gate on .collapsedLayout) -- but the props
+  // this state feeds into LanguageSwitcher/ThemeToggle/the nav's `title`
+  // attr are plain JS, not CSS, so they'd stay collapsed-shaped (a compact
+  // icon button, a logo-only brand row) even once the layout itself has
+  // fallen back to the always-expanded tablet/mobile drawer. Gate the
+  // *rendered* effect on viewport too, so a preference saved while collapsed
+  // on desktop doesn't leak into the drawer on a narrower one.
+  const isDesktopRail = useMediaQuery("(min-width: 1024px)");
+  const railCollapsed = collapsed && isDesktopRail;
+  function toggleCollapsed() {
+    setCollapsed(value => {
+      const next = !value;
+      try { window.localStorage.setItem(SIDEBAR_COLLAPSED_KEY, next ? "1" : "0"); } catch { /* storage disabled */ }
+      return next;
+    });
+  }
 
   function titleFor(path: string) {
     if (path === "/") return tNav("home");
@@ -57,23 +85,29 @@ export default function AppShell({ user, onLogout, busy, error, children }: { us
 
   const nav = (
     <>
-      <LogoLockup className={styles.brand} org={tCommon("institutionShort")} />
+      <div className={styles.brandRow}>
+        {railCollapsed ? <LogoMark size={32} /> : <LogoLockup className={styles.brand} org={tCommon("institutionShort")} />}
+        <IconButton label={collapsed ? tNav("expandSidebar") : tNav("collapseSidebar")}
+          icon={<IconChevronRight className={styles.collapseIcon} data-collapsed={collapsed} />}
+          className={styles.collapseToggle} onClick={toggleCollapsed} />
+      </div>
 
       <nav className={styles.nav} aria-label={tNav("mainNav")}>
         {items.map(item => {
           const active = pathname === item.href;
           return (
-            <Link key={item.href} href={item.href} className={styles.navLink} aria-current={active ? "page" : undefined}>
+            <Link key={item.href} href={item.href} className={styles.navLink} aria-current={active ? "page" : undefined}
+              title={railCollapsed ? tNav(item.key) : undefined}>
               {active && <motion.span layoutId="sidebarNavIndicator" className={styles.navIndicator} transition={indicatorTransition} />}
-              <span className={styles.navLinkContent}>{item.icon}{tNav(item.key)}</span>
+              <span className={styles.navLinkContent}>{item.icon}<span className={styles.navLabel}>{tNav(item.key)}</span></span>
             </Link>
           );
         })}
       </nav>
       <div className={styles.spacer} />
       <div className={styles.settingsRow}>
-        <LanguageSwitcher menuPlacement="above" />
-        <ThemeToggle />
+        <LanguageSwitcher menuPlacement="above" compact={railCollapsed} fullWidth={!railCollapsed} menuAnchorStart={railCollapsed} />
+        <ThemeToggle menuPlacement="above" compact={railCollapsed} fullWidth={!railCollapsed} menuAnchorStart={railCollapsed} />
       </div>
       <div className={styles.userCard}>
         <Avatar className={styles.userAvatar} size="2.25rem" src={avatarUrl} fallback={<IconUser />} />
@@ -84,7 +118,7 @@ export default function AppShell({ user, onLogout, busy, error, children }: { us
   );
 
   return (
-    <div className={styles.layout}>
+    <div className={`${styles.layout} ${railCollapsed ? styles.collapsedLayout : ""}`}>
       <aside className={`${styles.sidebar} ${drawerOpen ? styles.open : ""}`} aria-label={tNav("sidebarLabel")}>{nav}</aside>
       <AnimatePresence>
         {drawerOpen && (

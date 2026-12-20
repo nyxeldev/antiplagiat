@@ -171,6 +171,15 @@ def migration_preflight(conn, runtime_role, files, diagnostic):
              "SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='antiplagiat' "
              "AND table_name='users' AND column_name='locale') AS present"),
         ],
+        "012_fan_and_translations": [
+            ("kafedra_nomi_ru_column",
+             "SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='antiplagiat' "
+             "AND table_name='kafedra' AND column_name='nomi_ru') AS present"),
+            ("fan_table", "SELECT to_regclass('antiplagiat.fan') IS NOT NULL AS present"),
+            ("corpus_documents_fan_id_column",
+             "SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='antiplagiat' "
+             "AND table_name='corpus_documents' AND column_name='fan_id') AS present"),
+        ],
     }
     for version, probes in pending_objects.items():
         if version not in known or version in applied:
@@ -262,6 +271,15 @@ def migrate(config, runtime_role="antiplagiat_app", *, check=False, diagnostic=N
                     # set_locale), xuddi full_name/username kabi.
                     ("users_preferences_access", "GRANT UPDATE(theme, locale) ON antiplagiat.users TO {}"),
                     ("kafedra_access", "GRANT SELECT, INSERT ON antiplagiat.kafedra TO {}"),
+                    # Admin panel kafedra rename/recode (docs/decisions.md Sect.26):
+                    # mirrors the users_* column-scoped UPDATE grants above.
+                    # nomi_ru/en/ar (ko'p tillilik) shu grantga qo'shildi -- ular ham
+                    # xuddi nomi/qisqa_kodi kabi faqat admin tahrir oqimidan yoziladi.
+                    ("kafedra_update_access", "GRANT UPDATE(nomi, nomi_ru, nomi_en, nomi_ar, qisqa_kodi) ON antiplagiat.kafedra TO {}"),
+                    # Yangi "fan" (o'quv predmeti) jadvali -- kafedra bilan bir xil
+                    # grant shakli (SELECT/INSERT + nomi-ustunlariga cheklangan UPDATE).
+                    ("fan_access", "GRANT SELECT, INSERT ON antiplagiat.fan TO {}"),
+                    ("fan_update_access", "GRANT UPDATE(nomi, nomi_ru, nomi_en, nomi_ar, qisqa_kodi) ON antiplagiat.fan TO {}"),
                     ("sessions_access", "GRANT SELECT, INSERT, DELETE ON antiplagiat.sessions TO {}"),
                     ("reports_access", "GRANT SELECT, INSERT ON antiplagiat.reports TO {}"),
                     ("reports_purge", "GRANT UPDATE(snapshot, deleted_at) ON antiplagiat.reports TO {}"),
@@ -320,21 +338,41 @@ def create_user(config, username, password, role="talaba"):
     return user_id
 
 
-def search_users(config, query, limit=20):
+def search_users(config, query, role=None, kafedra_id=None, enabled=None, page=1, limit=20):
     """Admin panel (roles-phase1 3-bosqich, docs/decisions.md Sect.20) uchun
     login bo'yicha qidiruv -- parol xeshi hech qachon qaytarilmaydi.
+
+    role/kafedra_id/enabled are additional, optional filters (None =
+    unfiltered, backward compatible with every existing call). Previously
+    this had no pagination at all -- a flat LIMIT 20 silently dropped every
+    match past the 20th with no indication anything was missing. Now it
+    fetches limit+1 rows and reports has_next, the same pattern already used
+    by corpus.list_documents/reports.history.
     """
+    try:
+        page = min(max(int(page), 1), 100_000)
+    except (TypeError, ValueError):
+        page = 1
+    offset = (page - 1) * limit
     with database(config) as conn:
         rows = conn.execute(
             "SELECT u.id, u.username, u.full_name, u.role, u.can_submit_to_corpus, u.enabled,"
-            " u.kafedra_id, k.nomi AS kafedra_nomi"
+            " u.kafedra_id, k.nomi AS kafedra_nomi, k.nomi_ru AS kafedra_nomi_ru,"
+            " k.nomi_en AS kafedra_nomi_en, k.nomi_ar AS kafedra_nomi_ar"
             " FROM antiplagiat.users u LEFT JOIN antiplagiat.kafedra k ON k.id = u.kafedra_id"
-            " WHERE u.username ILIKE %s ORDER BY u.username LIMIT %s",
-            (f"%{query}%", limit)).fetchall()
-    return [{"id": str(row["id"]), "username": row["username"], "full_name": row["full_name"], "role": row["role"],
-            "can_submit_to_corpus": row["can_submit_to_corpus"], "enabled": row["enabled"],
-            "kafedra_id": str(row["kafedra_id"]) if row["kafedra_id"] else None,
-            "kafedra_nomi": row["kafedra_nomi"]} for row in rows]
+            " WHERE u.username ILIKE %s"
+            " AND (%s::text IS NULL OR u.role=%s)"
+            " AND (%s::uuid IS NULL OR u.kafedra_id=%s)"
+            " AND (%s::boolean IS NULL OR u.enabled=%s)"
+            " ORDER BY u.username LIMIT %s OFFSET %s",
+            (f"%{query}%", role, role, kafedra_id, kafedra_id, enabled, enabled, limit + 1, offset)).fetchall()
+    return {"has_next": len(rows) > limit,
+            "items": [{"id": str(row["id"]), "username": row["username"], "full_name": row["full_name"],
+                      "role": row["role"], "can_submit_to_corpus": row["can_submit_to_corpus"],
+                      "enabled": row["enabled"], "kafedra_id": str(row["kafedra_id"]) if row["kafedra_id"] else None,
+                      "kafedra_nomi": {"uz": row["kafedra_nomi"], "ru": row["kafedra_nomi_ru"],
+                                       "en": row["kafedra_nomi_en"], "ar": row["kafedra_nomi_ar"]}
+                                      if row["kafedra_nomi"] else None} for row in rows[:limit]]}
 
 
 def corpus_manager_user_id(config, username):

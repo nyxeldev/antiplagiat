@@ -6,12 +6,15 @@
    below (--surface-*, --text-*, --border-*, --accent, --gold, status colors).
    "System" resolves to dark/light before paint (see app/theme/ThemeProvider).
 
-   The *reading* surface ("paper" — the report sheet) is a deliberate, separate
-   concept: it stays a fixed light sheet regardless of the shell's theme (like
-   paper under any light), toggled per-component via `.onLight` /
-   `[data-surface="light"]" — unchanged from before this file was reorganized.
+   The *reading* surface ("paper") is used by modal dialogs and a few other
+   fixed-light components via `.onLight` / `[data-surface="light"]", which
+   intentionally stay light regardless of the shell's theme. The report view
+   used to do this too but now follows the active theme like every other
+   screen (see report.module.css) — only the categorical source-highlight
+   chips there stay on the fixed-light tokens, since those chips are always
+   pale regardless of page theme.
    ========================================================================== */
-@import url("https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300..700;1,9..144,400..600&family=Inter:wght@400;500;600;700&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap");
 
 :root {
   /* --- paper: fixed light reading surface, independent of shell theme --- */
@@ -35,6 +38,11 @@
   --mark-bg: #ffe28a;
   --mark-ink: #1a1304;
   --mark-bg-cyan: #bfeaff;
+  /* text color for the categorical source chip (--src-soft-N): that chip's
+     background stays a fixed pale tint regardless of the shell's theme, so
+     its text must too, instead of following --text-1 into a light color
+     that would vanish on the still-pale chip in dark mode. */
+  --ink-on-chip: #15182e;
 
   /* --- source palette: tells N report sources apart in the reading view and
      the sources table. Purely categorical -- assigned by position, never by
@@ -66,7 +74,7 @@
   --r-pill: 999px;
 
   /* --- typography ------------------------------------------------------- */
-  --font-display: "Fraunces", "Georgia", serif;
+  --font-display: "Inter", "Segoe UI", system-ui, sans-serif;
   --font-body: "Inter", "Segoe UI", system-ui, sans-serif;
   --font-mono: ui-monospace, "Cascadia Code", "Consolas", monospace;
 

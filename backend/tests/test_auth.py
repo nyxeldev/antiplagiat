@@ -147,7 +147,7 @@ class AuthTests(unittest.TestCase):
                 self.assertEqual(conn.execute.call_args.args[1], ("owner-a", "report-b"))
                 self.assertIn("owner_id=%s", conn.execute.call_args.args[0])
             self.assertEqual(reports.history("owner-a", 2)["items"], [])
-            self.assertEqual(conn.execute.call_args.args[1], ("owner-a", 20))
+            self.assertEqual(conn.execute.call_args.args[1], ("owner-a", None, None, 20))
 
 
 class CookieTests(unittest.IsolatedAsyncioTestCase):

@@ -333,6 +333,56 @@ Bu xaritalash haqiqiy legacy-shakldagi qatorlar ustida `backend/tests/test_role_
 
 **Testlar:** `test_accounts_api.py`ga to'rt yangi test klassi (to'liq ism, login o'zgartirish, rasm, sessiyalar), `test_role_permissions.py`ga yetti yangi qator (barchasi `require_user`).
 
+## 26. roles-phase1 — admin panelda kafedrani tahrirlash (nomi/qisqa kodi)
+
+**Qaror (2026-12-11, foydalanuvchi so'rovi — "kafedralarniham edit qilishni qo'sh admin va super adminga"):** [§20]da kafedra faqat yaratilishi (`POST /admin/kafedra`) va ro'yxatlanishi mumkin edi, nomini yoki qisqa kodini keyinchalik o'zgartirishning iloji yo'q edi. Yangi `backend/departments.update()` va `POST /admin/kafedra/{kafedra_id}` (`admin_api.py`) shu bo'shliqni yopadi — `require_admin` orqali allaqachon `admin`+`super_admin`ga ochiq, alohida rol tekshiruvi shart emas edi.
+
+**Runtime DB granti yana kengaytirildi** ([§20]dagi naqshga mos): `kafedra_update_access` qadami — `GRANT UPDATE(nomi, qisqa_kodi) ON antiplagiat.kafedra`. Bu amalda qo'lda ishga tushirilgan `manage.py migrate()` orqali qo'llanadi (migratsiya fayli emas, chunki grantlar `schema_migrations`da kuzatilmaydi — [§20]dagi izohga qarang).
+
+**Frontend:** har bir kafedra qatoriga tahrirlash (qalam) tugmasi qo'shildi, `AddKafedraDialog`ning oldindan to'ldirilgan nusxasi (`EditKafedraDialog`) ochiladi. `frontend/app/api/[...path]/route.ts`ning ruxsat ro'yxatiga `/^\/admin\/kafedra\/[0-9a-f-]{36}$/` qo'shildi — aks holda proxy so'rovni backendga yetkazmasdan 404 qaytarardi.
+
+**Testlar:** `test_admin_api.py`ga uch yangi test (nom/kod yangilanishi, takroriy kod 409, noma'lum id 404).
+
+## 27. roles-phase1 — kafedra/fan nomlarini ko'p tilga tarjima qilish, yangi "fan" (bo'yicha) bo'g'ini
+
+**Qaror (2026-12-13, foydalanuvchi so'rovi — "...kafedra bo'ladimi yo boshqa bo'ladimi ular saytda nechta til bo'lsa barchasiga tarjima qilinishi shart, fan nomi, kafedra nomi, hujjat turi"):** Hujjat turi (`docType.*`) allaqachon next-intl orqali to'liq lokalizatsiya qilingan edi — o'zgarishsiz qoldi. Kafedra nomi esa `antiplagiat.kafedra.nomi`da yagona o'zbekcha matn sifatida saqlanardi; "fan" (o'quv predmeti) butunlay yangi, saytga keng (kafedraga bog'lanmagan) bo'g'in sifatida qo'shildi.
+
+**Backend lokaldan mustasno qoladi** (mavjud naqsh: lokal — doim frontend/next-intl masalasi, backend ko'rib chiqgan foydalanuvchining UI tilini hech qachon bilmagan): `012_fan_and_translations.sql` migratsiyasi `kafedra`ga `nomi_ru/nomi_en/nomi_ar` ustunlarini qo'shadi (`nomi` — asl o'zbekcha, nomi o'zgarmaydi) va yangi `antiplagiat.fan` jadvalini (`nomi`+3 tarjima+`qisqa_kodi`) yaratadi, `corpus_documents`ga `fan_id` (FK, indekslangan) qo'shadi. Har bir o'quvchi endi `{"uz","ru","en","ar"}` obyektini oladi (`backend/manage.py`'s `search_users()`, `backend/corpus.py`'s `list_documents()`, `backend/auth.py`'s `/auth/me`, `backend/admin_api.py`'s kafedra/fan ro'yxati) — frontenddagi yangi `frontend/lib/localized-name.ts`'s `localizedName()` joriy lokalga mosini tanlaydi, yo'q bo'lsa `uz`ga qaytadi.
+
+**Tarjima — DeepL, lekin admin ANIQ bosgandagina:** yangi `backend/translation.py` (yagona tashqi HTTP client — `httpx`, yangi bog'liqlik) `POST /admin/translate` orqali chaqiriladi, faqat admin kafedra/fan yaratish/tahrirlash oynasidagi "Avtomatik tarjima" tugmasini bosganda — hech qachon CRUD saqlash yo'lining o'zida avtomatik emas, shu bilan DeepL uzilishi kafedra/fan yaratish/tahrirlashni hech qachon bloklamaydi. Kalit (`ANTIPLAGIAT_DEEPL_API_KEY`) foydalanuvchining o'zi beradigan muhit o'zgaruvchisi (`scripts/start_backend.ps1`ga ixtiyoriy so'rov qo'shildi, DB parolidagi kabi yashirin kiritish) — bo'sh qoldirilsa, faqat shu bitta tugma ishlamay qoladi, qolgan ilova ta'sirlanmaydi. Mavjud 2 kafedra yozuvi migratsiyadan keyin faqat o'zbekcha nomini ko'rsatadi, admin ularni qo'lda tarjima qilmagunicha (tarmoqqa chiqish migratsiya skriptidan ataylab chiqarib tashlangan).
+
+**`fan_id` ishonch chegarasi yo'q** (`kafedra_id`dan farqli): har qanday yuklovchi (admin, kafedra_mudiri, ustoz) har qanday hujjatga har qanday mavjud fan_id biriktirishi mumkin — `backend/corpus.py`'s `resolve_upload_fan_id()`da rol tarmog'i yo'q. Yangi `GET /corpus/fan` (`require_user`, `require_admin` emas) shu uchun har bir ruxsatli rolga ochiq.
+
+**Runtime DB granti kengaytirildi** ([§20]/[§26]dagi naqshga mos): `kafedra_update_access` endi `nomi_ru, nomi_en, nomi_ar`ni ham qamraydi; yangi `fan_access` (`SELECT, INSERT`) va `fan_update_access` (`UPDATE(nomi, nomi_ru, nomi_en, nomi_ar, qisqa_kodi)`) qadamlari qo'shildi.
+
+**Frontend proxy allowlist** (`frontend/app/api/[...path]/route.ts`) yangilandi — `GET /admin/fan`, `GET /corpus/fan`, `POST /admin/fan`, `POST /admin/translate`, `POST /admin/fan/{id}` qo'shilmaganda bu yo'llar backendga yetmasdan 404 qaytarardi (xuddi [§26]dagi kafedra-tahrirlash yo'li kabi).
+
+**Testlar:** `backend/tests/test_admin_api.py`ga fan CRUD (yaratish/ro'yxat/tahrirlash/takroriy kod 409/noma'lum id 404) va `/admin/translate` (muvaffaqiyat/bo'sh matn 400/DeepL 503) testlari; `backend/tests/test_corpus_integration.py`'s yangi `CorpusFanTests` — `resolve_upload_fan_id()`, rol chegarasi yo'qligi, ro'yxatdagi `fan_id` filtri (aniq/`umumiy`/noto'g'ri) va nested `fan_nomi` shakli; yangi `backend/tests/test_translation.py` — DeepL `httpx.Client`ni mocklab (hech qanday haqiqiy tarmoq/akkauntga bog'liq emas).
+
+## 28. Vaqtinchalik ommaviy demo tunnel — lokal-only himoyaning ataylab, qaytariladigan tor teshigi
+
+**Qaror (2026-12-16, foydalanuvchi so'rovi — "run whole in public. and show public url"):** Ilova arxitekturasi boshidan **qat'iy lokal-only** qilib qurilgan: `frontend/lib/proxy.ts`ning `nextUrl.hostname`/`Origin`/`Host` tekshiruvi va `backend/auth.py`'ning `guard()`'i (deyarli har bir himoyalangan endpointda ishlaydigan yagona darvoza) faqat `127.0.0.1`/`localhost`/`::1`ni qabul qiladi. Foydalanuvchi buni haqiqiy, hammaga ochiq qilishni so'radi (demo/ko'rsatish maqsadida) — bu ataylab qo'yilgan ko'p qatlamli himoyani **vaqtincha** chetlab o'tishni talab qiladi, shuning uchun foydalanuvchiga ko'lam (bitta joy emas, frontend+backend) va xavf (test hisoblar paroli ma'lum — `hamidov1`) aniq tushuntirildi va alohida tasdiqlandi; parollarni almashtirish esa ayni so'rovda rad etildi (xavfni o'zi qabul qildi).
+
+**Minimal, qaytariladigan yechim — ikkita joy, ikkalasi ham bitta ENV o'zgaruvchisi atrofida:**
+- `frontend/lib/proxy.ts`: `nextUrl.hostname` ro'yxatiga faqat `new URL(origin).hostname` (ya'ni `ANTIPLAGIAT_PUBLIC_ORIGIN`ning o'zidan olingan host) qo'shildi — yangi alohida o'zgaruvchi shart emas, mavjud `ANTIPLAGIAT_PUBLIC_ORIGIN`ni tunnel manziliga o'rnatish yetarli.
+- `backend/auth.py`: yangi `tunnel_origin()` — `ANTIPLAGIAT_PUBLIC_TUNNEL_ORIGIN` muhit o'zgaruvchisidan ikkinchi, qo'shimcha ishonchli Origin o'qiydi, `guard()`'ning Origin tekshiruviga qo'shildi. `public_origin()`'ning o'zi (faqat loopback qabul qiladigan qattiq tekshiruvi) **o'zgartirilmadi** — backend hamon faqat loopback orqali ulanadi (`request.url.hostname`/`request.client.host`), chunki uni doim frontend serverining o'zi (bir xil mashinada) chaqiradi; faqat brauzerdan kelgan `Origin` sarlavhasi uchun ikkinchi qabul qilinadigan qiymat qo'shildi.
+
+**Chegirma shart emas (hech narsa standart holatda o'zgarmaydi):** ikkala o'zgaruvchi ham bo'sh bo'lsa (odatdagi lokal ishga tushirish), xulq-atvor **aynan avvalgidek** qoladi — `new URL(origin).hostname` standart `ANTIPLAGIAT_PUBLIC_ORIGIN=http://127.0.0.1:3000` bilan baribir `127.0.0.1` beradi, `tunnel_origin()` esa `None` qaytaradi. Tunnel to'xtagach, ikkala ENV o'zgaruvchisini ham o'chirish (yoki shunchaki serverlarni standart holatda qayta ishga tushirish) yetarli — kod o'zgarishini qaytarish shart emas.
+
+**Testlar:** `backend/tests/test_auth.py`'s mavjud `test_origin_mutations_and_local_only` o'zgarishsiz o'tdi (standart holat ta'sirlanmagani tasdiqlandi); `tunnel_origin()` uchun alohida test yozilmadi — bu operatsion/vaqtinchalik yo'l, doimiy mahsulot xususiyati emas.
+
+## 29. Haqiqiy ommaviy joylashtirish (alwaysdata + Vercel) — loopback-only tekshiruvni doimiy, ammo opt-in kengaytirish
+
+**Qaror (2026-12-18, foydalanuvchi so'rovi — "https://admin.alwaysdata.com/ ga o'rnat backendni, frontendni vercelga qo'yamiz. database ham public bo'lsin, subscription sotvoldim"):** [§28]dagi tunnel faqat `Origin` sarlavhasini kengaytirgan edi — backendning o'zi baribir faqat loopback orqali (frontend bilan bir xil mashinada) chaqirilardi. Bu safar backend haqiqatan ham boshqa serverda (alwaysdata) joylashadi va frontend (Vercel) unga internet orqali murojaat qiladi — `request.url.hostname`/`request.client.host` endi hech qachon loopback bo'lmaydi, shuning uchun `guard()`'ning o'zini o'zgartirish shart edi.
+
+**Yangi, ataylab opt-in ENV darvozasi — `ANTIPLAGIAT_PUBLIC_DEPLOY=1`:**
+- `backend/auth.py`: yangi `public_deploy()` tekshiruvi yoqilganda, `guard()` loopback (`request.client.host`) tekshiruvini o'tkazib yuboradi (alwaysdata'ning teskari proksi ortida bu baribir ma'nosiz — haqiqiy chaqiruvchini bildirmaydi) va `request.url.hostname`ni yangi `ANTIPLAGIAT_BACKEND_HOSTNAME` bilan solishtiradi; `x-antiplagiat-local` va Origin/`Sec-Fetch-Site` tekshiruvlari ikkala rejimda ham saqlanadi — ommaviy rejimda ishonch chegarasini aynan shular ko'taradi. `public_origin()`'ning loopback-only host ro'yxati ham shu bayroq ostida bo'shatiladi (https + haqiqiy domen qabul qilinadi).
+- `frontend/lib/proxy.ts`: bir xil bayroq backend manzili tekshiruvini (`ANTIPLAGIAT_API_URL`) `http://127.0.0.1` dan `https://` + har qanday domenga almashtiradi. `nextUrl.hostname` tekshiruvi [§28]da qo'shilgan `new URL(origin).hostname` orqali allaqachon ishlaydi — Vercel/`nyxeldev.pro` uchun qo'shimcha o'zgarish shart emas.
+
+**Standart holat o'zgarmaydi:** bayroq o'chirilgan/bo'sh bo'lsa (hamon odatiy lokal va [§28] tunnel rejimlari), ikkala faylda ham xulq-atvor so'zma-so'z avvalgidek — bu [§28] kabi operatsion emas, balki **doimiy** kod yo'li (lokal rivojlanish bilan yonma-yon yashaydi), chunki haqiqiy joylashtirish vaqtinchalik emas.
+
+**Testlar:** mavjud `backend/tests/test_auth.py`'s `test_origin_mutations_and_local_only` standart (bayroqsiz) holatda o'zgarishsiz o'tdi.
+
 ---
 
 *Eslatma: ushbu fayl faqat mahsulot/arxitektura qarorlarini qayd etadi. Agent ish uslubi, kodlash konventsiyalari va lokal muhit ko'rsatmalari repo tarkibiga kirmaydi (`.gitignore`). Operatsion tartiblar (zaxira/tiklash, loglar, production ishga tushirish) uchun [docs/operations.md](operations.md) qarang.*

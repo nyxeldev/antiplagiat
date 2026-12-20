@@ -2,6 +2,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { api, ApiError } from "../lib/client-api";
+import type { LocalizedName } from "../lib/localized-name";
 import { IconLoader } from "./icons";
 import Home from "./home/Home";
 import AppShell from "./shell/AppShell";
@@ -9,7 +10,7 @@ const SessionContext = createContext<() => void>(() => {});
 export const useSessionExpired = () => useContext(SessionContext);
 export type User = {
   id: string; username: string; role: string; can_submit_to_corpus?: boolean;
-  kafedra_id?: string | null; kafedra_nomi?: string | null;
+  kafedra_id?: string | null; kafedra_nomi?: LocalizedName | null;
   full_name?: string | null; created_at?: string; has_avatar?: boolean;
   theme?: "light" | "dark" | "system" | null; locale?: "uz" | "en" | "ru" | "ar" | null;
   // Client-only cache-buster, stamped fresh on every /auth/me fetch -- the

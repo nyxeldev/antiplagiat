@@ -2,8 +2,26 @@
 
 .table { display: flex; flex-direction: column; gap: var(--sp-2); }
 .headerRow { display: none; }
+/* Every column but the first is max-content, not a fixed width: a fixed
+   9rem/10rem/7rem/7rem (sized to the shortest locale's label, e.g. "Faol")
+   truncated a native <select>'s own text, or overflowed into the next
+   column, the moment a longer label appeared -- "Заведующий кафедрой",
+   "O'chirilgan", or far longer still in ru/en ("Submission: not granted").
+   max-content sizes each column to what its own row actually needs instead
+   of guessing one width for every locale.
+   The role (14.5rem, up from 9rem) and kafedra (12.5rem, up from 10rem)
+   floors are both bigger than they look: a <select>'s own max-content
+   estimate measured narrower than what it then needed to paint "Заведующий
+   кафедрой" or "— не назначена —" without clipping -- a native-widget
+   rounding gap between the intrinsic-size pass and the actual glyph layout,
+   not something max-content alone fixes. The higher floor absorbs that gap;
+   max-content still takes over and grows the column further for anything
+   longer still (an extremely long kafedra name falls back to the ellipsis
+   + title-tooltip in ui.module.css's .select and this row's own kafedra
+   Select, rather than forcing every row that wide). */
 .row {
-  display: grid; grid-template-columns: minmax(8rem, 1fr) 9rem 10rem 7rem 7rem; align-items: center; gap: var(--sp-3);
+  display: grid; grid-template-columns: minmax(8rem, 1fr) minmax(14.5rem, max-content) minmax(12.5rem, max-content) minmax(7rem, max-content) minmax(7rem, max-content);
+  align-items: center; gap: var(--sp-3);
   padding: var(--sp-4); border-radius: var(--r-md); border: 1px solid var(--border-1);
 }
 .username { font-weight: 650; overflow-wrap: anywhere; }
@@ -11,24 +29,37 @@
 .select { max-width: 100%; }
 .actions { display: flex; align-items: center; gap: var(--sp-2); justify-self: end; }
 
-@media (min-width: 768px) {
+/* 768px (this file's own earlier tablet cutover) isn't wide enough once a
+   row's trailing two columns both need real room: the submission badge
+   alone runs to "Право предлагать: есть" / "Submission: not granted" in
+   ru/en, and that column also carries an icon button next to it. At 768px
+   the row's combined column minimums overflow the page, clipping that badge
+   to a sliver with a forced horizontal scrollbar. 1024px -- this project's
+   own desktop cutover (see tokens.css) -- is where that content actually
+   has room; the stacked card layout already reads fine throughout the full
+   640-1023px tablet range, so it simply keeps running there for longer. */
+@media (min-width: 1024px) {
   .headerRow {
-    display: grid; grid-template-columns: minmax(8rem, 1fr) 9rem 10rem 7rem 7rem; gap: var(--sp-3); padding: 0 var(--sp-4);
+    display: grid; grid-template-columns: minmax(8rem, 1fr) minmax(14.5rem, max-content) minmax(12.5rem, max-content) minmax(7rem, max-content) minmax(7rem, max-content);
+    gap: var(--sp-3); padding: 0 var(--sp-4);
     font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-3);
   }
 }
-@media (max-width: 767px) {
+@media (max-width: 1023px) {
   .row { grid-template-columns: 1fr; row-gap: var(--sp-3); }
   .actions { justify-self: start; }
 }
 
 .kafedraTable { display: flex; flex-direction: column; gap: var(--sp-2); }
 .kafedraRow {
-  display: grid; grid-template-columns: 1fr 9rem 10rem; align-items: center; gap: var(--sp-4);
+  display: grid; grid-template-columns: 1fr 9rem 10rem minmax(2.5rem, max-content);
+  align-items: center; gap: var(--sp-4);
   padding: var(--sp-4); border-radius: var(--r-md); border: 1px solid var(--border-1);
 }
-@media (max-width: 767px) {
+.kafedraRow .actions { justify-self: end; }
+@media (max-width: 1023px) {
   .kafedraRow { grid-template-columns: 1fr; row-gap: var(--sp-2); }
+  .kafedraRow .actions { justify-self: start; }
 }
 
 .formGrid { display: flex; flex-direction: column; gap: var(--sp-4); margin-top: var(--sp-4); }

@@ -257,9 +257,9 @@ def logout(request: Request):
 
 
 @router.get("/reports")
-def history(request: Request, page: int = Query(1, ge=1, le=100000)):
+def history(request: Request, page: int = Query(1, ge=1, le=100000), q: str = ""):
     owner = auth.require_user(request)["id"]
-    return JSONResponse(reports.history(owner, page), headers=HEADERS)
+    return JSONResponse(reports.history(owner, page, q=q.strip() or None), headers=HEADERS)
 
 
 @router.get("/reports/{report_id}")

@@ -64,14 +64,16 @@ export function LogoLockup({
       <div style={{ minWidth: 0, display: "grid", gap: org ? "1px" : 0 }}>
         {org && (
           <span
+            title={org}
             style={{
               font: `600 var(--fs-xs)/1.3 var(--font-body)`,
               letterSpacing: "0.04em",
               textTransform: "uppercase",
               color: "var(--text-3)",
-              whiteSpace: "nowrap",
+              display: "-webkit-box",
+              WebkitLineClamp: 2,
+              WebkitBoxOrient: "vertical",
               overflow: "hidden",
-              textOverflow: "ellipsis",
             }}
           >
             {org}

@@ -9,13 +9,21 @@ from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
 from starlette.concurrency import run_in_threadpool
 
-from backend import auth, departments, manage, rate_limit
+from backend import auth, departments, manage, rate_limit, subjects, translation
 from backend.manage import UsernameTakenError
 from backend.persistence import ServiceError
 
 router = APIRouter()
 HEADERS = {"Cache-Control": "no-store"}
 MAX_BODY_BYTES = 4096
+
+
+def _nomi_object(row):
+    """{"uz","ru","en","ar"} from a kafedra/fan row -- the backend stays
+    locale-agnostic (docs/decisions.md's existing pattern: locale is a
+    frontend/next-intl concern), so every reader gets all 4 variants and
+    picks its own display value."""
+    return {"uz": row["nomi"], "ru": row["nomi_ru"], "en": row["nomi_en"], "ar": row["nomi_ar"]}
 
 
 async def _read_json_body(request):
@@ -35,10 +43,12 @@ async def _read_json_body(request):
 
 
 @router.get("/admin/users")
-def search_users(request: Request, q: str = ""):
+def search_users(request: Request, q: str = "", role: str | None = None, kafedra_id: str | None = None,
+                 enabled: bool | None = None, page: int = 1):
     admin = auth.require_admin(request)
     rate_limit.enforce(admin["id"], "admin")
-    return JSONResponse({"items": manage.search_users(None, q)}, headers=HEADERS)
+    return JSONResponse(manage.search_users(None, q, role=role, kafedra_id=kafedra_id, enabled=enabled, page=page),
+                        headers=HEADERS)
 
 
 @router.post("/admin/users")
@@ -103,7 +113,7 @@ def list_kafedra(request: Request):
     admin = auth.require_admin(request)
     rate_limit.enforce(admin["id"], "admin")
     rows = departments.listing(None)
-    return JSONResponse({"items": [{"id": str(row["id"]), "nomi": row["nomi"], "qisqa_kodi": row["qisqa_kodi"],
+    return JSONResponse({"items": [{"id": str(row["id"]), "nomi": _nomi_object(row), "qisqa_kodi": row["qisqa_kodi"],
                                     "created_at": row["created_at"].isoformat()} for row in rows]}, headers=HEADERS)
 
 
@@ -113,14 +123,96 @@ async def create_kafedra(request: Request):
     rate_limit.enforce(admin["id"], "admin")
     body = await _read_json_body(request)
     nomi, qisqa_kodi = body.get("nomi"), body.get("qisqa_kodi")
+    nomi_ru, nomi_en, nomi_ar = body.get("nomi_ru"), body.get("nomi_en"), body.get("nomi_ar")
     if not isinstance(nomi, str) or not isinstance(qisqa_kodi, str):
         raise ServiceError("validation_error", "nomi/qisqa_kodi majburiy.", 400)
     try:
-        kafedra_id = departments.add(None, nomi, qisqa_kodi)
+        kafedra_id = departments.add(None, nomi, qisqa_kodi, nomi_ru, nomi_en, nomi_ar)
     except ValueError as error:
         # The duplicate-code case raises ServiceError(409) directly and
         # passes through untouched; only the length/blank validation at the
         # top of departments.add() still raises a plain ValueError here.
         raise ServiceError("validation_error", str(error), 400) from None
-    return JSONResponse({"id": str(kafedra_id), "nomi": nomi, "qisqa_kodi": qisqa_kodi},
-                        headers=HEADERS, status_code=201)
+    return JSONResponse({"id": str(kafedra_id), "nomi": {"uz": nomi, "ru": nomi_ru, "en": nomi_en, "ar": nomi_ar},
+                        "qisqa_kodi": qisqa_kodi}, headers=HEADERS, status_code=201)
+
+
+@router.post("/admin/kafedra/{kafedra_id}")
+async def update_kafedra(request: Request, kafedra_id: str):
+    admin = await run_in_threadpool(auth.require_admin, request)
+    rate_limit.enforce(admin["id"], "admin")
+    body = await _read_json_body(request)
+    nomi, qisqa_kodi = body.get("nomi"), body.get("qisqa_kodi")
+    nomi_ru, nomi_en, nomi_ar = body.get("nomi_ru"), body.get("nomi_en"), body.get("nomi_ar")
+    if not isinstance(nomi, str) or not isinstance(qisqa_kodi, str):
+        raise ServiceError("validation_error", "nomi/qisqa_kodi majburiy.", 400)
+    try:
+        departments.update(None, kafedra_id, nomi, qisqa_kodi, nomi_ru, nomi_en, nomi_ar)
+    except ValueError as error:
+        # Same idiom as create_kafedra: only the length/blank validation
+        # raises a plain ValueError here, the duplicate-code and not-found
+        # cases raise ServiceError directly and pass through untouched.
+        raise ServiceError("validation_error", str(error), 400) from None
+    return JSONResponse({"id": kafedra_id, "nomi": {"uz": nomi, "ru": nomi_ru, "en": nomi_en, "ar": nomi_ar},
+                        "qisqa_kodi": qisqa_kodi}, headers=HEADERS)
+
+
+@router.get("/admin/fan")
+def list_fan(request: Request):
+    admin = auth.require_admin(request)
+    rate_limit.enforce(admin["id"], "admin")
+    rows = subjects.listing(None)
+    return JSONResponse({"items": [{"id": str(row["id"]), "nomi": _nomi_object(row), "qisqa_kodi": row["qisqa_kodi"],
+                                    "created_at": row["created_at"].isoformat()} for row in rows]}, headers=HEADERS)
+
+
+@router.post("/admin/fan")
+async def create_fan(request: Request):
+    admin = await run_in_threadpool(auth.require_admin, request)
+    rate_limit.enforce(admin["id"], "admin")
+    body = await _read_json_body(request)
+    nomi, qisqa_kodi = body.get("nomi"), body.get("qisqa_kodi")
+    nomi_ru, nomi_en, nomi_ar = body.get("nomi_ru"), body.get("nomi_en"), body.get("nomi_ar")
+    if not isinstance(nomi, str) or not isinstance(qisqa_kodi, str):
+        raise ServiceError("validation_error", "nomi/qisqa_kodi majburiy.", 400)
+    try:
+        fan_id = subjects.add(None, nomi, qisqa_kodi, nomi_ru, nomi_en, nomi_ar)
+    except ValueError as error:
+        raise ServiceError("validation_error", str(error), 400) from None
+    return JSONResponse({"id": str(fan_id), "nomi": {"uz": nomi, "ru": nomi_ru, "en": nomi_en, "ar": nomi_ar},
+                        "qisqa_kodi": qisqa_kodi}, headers=HEADERS, status_code=201)
+
+
+@router.post("/admin/fan/{fan_id}")
+async def update_fan(request: Request, fan_id: str):
+    admin = await run_in_threadpool(auth.require_admin, request)
+    rate_limit.enforce(admin["id"], "admin")
+    body = await _read_json_body(request)
+    nomi, qisqa_kodi = body.get("nomi"), body.get("qisqa_kodi")
+    nomi_ru, nomi_en, nomi_ar = body.get("nomi_ru"), body.get("nomi_en"), body.get("nomi_ar")
+    if not isinstance(nomi, str) or not isinstance(qisqa_kodi, str):
+        raise ServiceError("validation_error", "nomi/qisqa_kodi majburiy.", 400)
+    try:
+        subjects.update(None, fan_id, nomi, qisqa_kodi, nomi_ru, nomi_en, nomi_ar)
+    except ValueError as error:
+        raise ServiceError("validation_error", str(error), 400) from None
+    return JSONResponse({"id": fan_id, "nomi": {"uz": nomi, "ru": nomi_ru, "en": nomi_en, "ar": nomi_ar},
+                        "qisqa_kodi": qisqa_kodi}, headers=HEADERS)
+
+
+@router.post("/admin/translate")
+async def translate(request: Request):
+    """Kafedra/fan nomi uchun umumiy tarjima -- DeepL (backend/translation.py)
+    orqali o'zbekchadan ru/en/ar'ga. Admin buni ANIQ bosadi (Create/Edit
+    dialogidagi "Avtomatik tarjima" tugmasi) -- hech qachon avtomatik/sezilmas
+    ravishda chaqirilmaydi, shu bilan DeepL uzilishi kafedra/fan
+    yaratish/tahrirlashni hech qachon bloklamaydi.
+    """
+    admin = await run_in_threadpool(auth.require_admin, request)
+    rate_limit.enforce(admin["id"], "admin")
+    body = await _read_json_body(request)
+    text = body.get("text")
+    if not isinstance(text, str) or not text.strip():
+        raise ServiceError("validation_error", "text majburiy.", 400)
+    result = await run_in_threadpool(translation.translate_name, text)
+    return JSONResponse(result, headers=HEADERS)

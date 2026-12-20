@@ -27,6 +27,13 @@
   justify-content: center;
 }
 
+/* See ThemeToggle.module.css -- stacked one-per-row in the sidebar instead
+   of the inline pill's default hug-content width. */
+.triggerFull {
+  width: 100%;
+  justify-content: space-between;
+}
+
 .flag {
   width: 1.15rem;
   height: 0.8rem;
@@ -62,6 +69,12 @@
 .menu[data-placement="above"] {
   top: auto;
   bottom: calc(100% + 0.4rem);
+}
+/* See ThemeToggle.module.css for why this is gated on an explicit
+   menuAnchorStart prop instead of inferred from `compact`. */
+.root[data-anchor-start="true"] .menu {
+  inset-inline-start: 0;
+  inset-inline-end: auto;
 }
 
 .item {

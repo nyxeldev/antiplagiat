@@ -2,15 +2,19 @@
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { api, ApiError } from "../../../lib/client-api";
+import { pickFilesFromDrive } from "../../../lib/google-drive";
+import { localizedName, type LocalizedName } from "../../../lib/localized-name";
 import { useSessionExpired, useUser } from "../../account-shell";
-import { IconCheck, IconChevronRight, IconCloud, IconDatabase, IconPlus, IconTrash, IconUpload, IconUser, IconX } from "../../icons";
+import { IconCheck, IconCloud, IconDatabase, IconLoader, IconPlus, IconTrash, IconUpload, IconUser, IconX } from "../../icons";
 import { Pop, Rise } from "../../motion";
-import { Alert, Badge, Button, Card, EmptyState, Field, IconButton, Input, LinkButton, Pagination, Select, Skeleton } from "../../ui/primitives";
+import { Alert, Badge, Button, Card, EmptyState, Field, IconButton, Input, LinkButton, Pagination, SearchInput, Select, Skeleton } from "../../ui/primitives";
 import { ConfirmDialog, Dialog } from "../../ui/Dialog";
 import { Dropzone } from "../../ui/Dropzone";
-import { FileItem } from "../../ui/FileItem";
+import { iconFor } from "../../ui/FileItem";
+import { useDebouncedValue } from "../../use-debounced-value";
 import styles from "./corpus.module.css";
 import pageStyles from "../../page.module.css";
+import uiStyles from "../../ui/ui.module.css";
 
 const MIB = 1024 * 1024;
 
@@ -20,9 +24,12 @@ type Item = {
   content_sha256: string; char_count: number; token_count: number; status: string;
   review_status: string; rejection_reason: string | null; uploaded_by_user_id: string;
   uploaded_by_username: string | null; uploaded_by_full_name: string | null;
+  kafedra_id: string | null; kafedra_nomi: LocalizedName | null;
+  fan_id: string | null; fan_nomi: LocalizedName | null;
   created_at: string; withdrawn_at: string | null;
 };
-type Kafedra = { id: string; nomi: string; qisqa_kodi: string; created_at: string };
+type Kafedra = { id: string; nomi: LocalizedName; qisqa_kodi: string; created_at: string };
+type Fan = Kafedra;
 // Not a real kafedra id -- selects the SAME scoped view (manager_scope() in
 // backend/corpus.py) a kafedra_mudiri gets, but for kafedrasiz ("umumiy")
 // documents only. Mirrors backend/corpus.py's UMUMIY_SCOPE constant.
@@ -58,6 +65,8 @@ export default function CorpusAdmin() {
   const expired = useSessionExpired();
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState("");
+  const debouncedSearch = useDebouncedValue(search, 300);
+  const [prevDebouncedSearch, setPrevDebouncedSearch] = useState(debouncedSearch);
   const [status, setStatus] = useState("active");
   const [reviewStatus, setReviewStatus] = useState("");
   const [version, setVersion] = useState(0);
@@ -74,22 +83,23 @@ export default function CorpusAdmin() {
   const [confirmingReject, setConfirmingReject] = useState<Item | null>(null);
   const [kafedraList, setKafedraList] = useState<Kafedra[] | null>(null);
   const [kafedraError, setKafedraError] = useState<string | null>(null);
-  const [selectedKafedra, setSelectedKafedra] = useState<{ id: string | null; nomi: string } | null>(null);
+  const [kafedraFilter, setKafedraFilter] = useState(""); // "" = every kafedra combined
+  const [fanList, setFanList] = useState<Fan[] | null>(null);
+  const [fanFilter, setFanFilter] = useState(""); // "" = every fan (unfiltered)
 
   const allowed = !!user && (user.role === "admin" || user.role === "super_admin" || user.role === "kafedra_mudiri");
-  // admin/super_admin pick a kafedra first, then see the exact same scoped
-  // view a kafedra_mudiri gets automatically for its own kafedra -- see
-  // backend/corpus.py's manager_scope(). kafedra_mudiri never sees this
-  // picker: its own kafedra is fixed server-side.
-  const needsKafedraPicker = !!user && (user.role === "admin" || user.role === "super_admin");
-  const scopeReady = !needsKafedraPicker || !!selectedKafedra;
-
-  function selectKafedra(choice: { id: string | null; nomi: string } | null) {
-    setData(null); setPage(1); setSelectedKafedra(choice);
-  }
+  // admin/super_admin get an optional kafedra filter (default: every kafedra
+  // combined); kafedra_mudiri never sees it -- its own kafedra is fixed
+  // server-side (manager_scope() in backend/corpus.py).
+  const isAdmin = !!user && (user.role === "admin" || user.role === "super_admin");
+  // Browsing what's already been withdrawn is a super_admin-only view (backend
+  // enforces this too, in corpus_api.py's listing()/detail() -- admin and
+  // kafedra_mudiri can still withdraw an active document, they just can't
+  // review the withdrawn list afterwards).
+  const isSuperAdmin = !!user && user.role === "super_admin";
 
   useEffect(() => {
-    if (!allowed || !needsKafedraPicker) return;
+    if (!allowed || !isAdmin) return;
     const controller = new AbortController();
     api("/admin/kafedra", { signal: controller.signal })
       .then(result => { setKafedraList(result.items); setKafedraError(null); })
@@ -99,15 +109,29 @@ export default function CorpusAdmin() {
       });
     return () => controller.abort();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [allowed, needsKafedraPicker, version, expired]);
+  }, [allowed, isAdmin, version, expired]);
 
   useEffect(() => {
-    if (!allowed || !scopeReady) return;
+    if (!allowed) return;
+    const controller = new AbortController();
+    api("/corpus/fan", { signal: controller.signal })
+      .then(result => { setFanList(result.items); })
+      .catch(e => {
+        if (controller.signal.aborted) return;
+        if (e instanceof ApiError && e.status === 401) expired(); else setKafedraError(e instanceof Error ? e.message : t("errorFanListLoad"));
+      });
+    return () => controller.abort();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [allowed, version, expired]);
+
+  useEffect(() => {
+    if (!allowed) return;
     const controller = new AbortController();
     const reviewParam = reviewStatus ? `&review_status=${reviewStatus}` : "";
-    const kafedraParam = needsKafedraPicker && selectedKafedra
-      ? `&kafedra_id=${encodeURIComponent(selectedKafedra.id ?? UMUMIY_SCOPE)}` : "";
-    api(`/corpus/documents?page=${page}&status=${status}${reviewParam}${kafedraParam}`, { signal: controller.signal })
+    const kafedraParam = isAdmin && kafedraFilter ? `&kafedra_id=${encodeURIComponent(kafedraFilter)}` : "";
+    const fanParam = fanFilter ? `&fan_id=${encodeURIComponent(fanFilter)}` : "";
+    const searchParam = debouncedSearch.trim() ? `&q=${encodeURIComponent(debouncedSearch.trim())}` : "";
+    api(`/corpus/documents?page=${page}&status=${status}${reviewParam}${kafedraParam}${fanParam}${searchParam}`, { signal: controller.signal })
       .then(result => { setData(result); setError(null); })
       .catch(e => {
         if (controller.signal.aborted) return;
@@ -115,7 +139,13 @@ export default function CorpusAdmin() {
       });
     return () => controller.abort();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [allowed, scopeReady, page, status, reviewStatus, selectedKafedra, version, expired]);
+  }, [allowed, page, status, reviewStatus, isAdmin, kafedraFilter, fanFilter, debouncedSearch, version, expired]);
+
+  // See history/page.tsx's identical check for why this is inline during
+  // render rather than a useEffect: debouncing decouples "the value changed"
+  // from "we're about to refetch", so the reset can't live in the keystroke
+  // handler, but doing it in an effect would cause an extra cascading render.
+  if (debouncedSearch !== prevDebouncedSearch) { setPrevDebouncedSearch(debouncedSearch); setData(null); setPage(1); }
 
   async function withdraw(item: Item) {
     setWithdrawing(true); setError(null);
@@ -165,13 +195,6 @@ export default function CorpusAdmin() {
     </Card></Rise>;
   }
 
-  // Document titles/authors are corpus data, not UI copy -- always in Uzbek
-  // regardless of the viewer's interface language, so the comparison stays
-  // locked to "uz-UZ" (its dotted/dotless I casing rules) rather than following `locale`.
-  const needle = search.trim().toLocaleLowerCase("uz-UZ");
-  const visibleItems = !data ? [] : !needle ? data.items
-    : data.items.filter(item => item.title.toLocaleLowerCase("uz-UZ").includes(needle) || item.author_display.toLocaleLowerCase("uz-UZ").includes(needle));
-
   return <Rise>
     <Card>
       <div className={pageStyles.sectionHeading}>
@@ -180,119 +203,104 @@ export default function CorpusAdmin() {
       </div>
       <p className={pageStyles.muted}>{t("description")}</p>
 
-      {needsKafedraPicker && !selectedKafedra ? (
-        <>
-          <p className={pageStyles.muted}>{t("kafedraPickerDescription")}</p>
-          {kafedraError && <Alert variant="error">{kafedraError} <LinkButton onClick={() => setVersion(v => v + 1)}>{t("retry")}</LinkButton></Alert>}
-          {kafedraList === null && !kafedraError ? (
-            <div className={styles.kafedraPicker} role="status" aria-label={t("loadingLabel")}>
-              {[0, 1].map(i => <Skeleton key={i} height="3.5rem" style={{ borderRadius: "var(--r-md)" }} />)}
-            </div>
-          ) : kafedraList && <div className={styles.kafedraPicker}>
-            <button type="button" className={styles.kafedraPickerRow}
-              onClick={() => selectKafedra({ id: null, nomi: t("umumiyKafedraLabel") })}>
-              <span>{t("umumiyKafedraLabel")}</span>
-              <IconChevronRight />
-            </button>
-            {kafedraList.map(k => (
-              <button key={k.id} type="button" className={styles.kafedraPickerRow}
-                onClick={() => selectKafedra({ id: k.id, nomi: k.nomi })}>
-                <span>{k.nomi}</span>
-                <IconChevronRight />
-              </button>
-            ))}
-          </div>}
-        </>
-      ) : <>
-        {needsKafedraPicker && selectedKafedra && (
-          <div className={styles.breadcrumb}>
-            <LinkButton onClick={() => selectKafedra(null)}>{t("backToKafedraList")}</LinkButton>
-            <Badge>{selectedKafedra.nomi}</Badge>
-          </div>
-        )}
+      {kafedraError && <Alert variant="error">{kafedraError} <LinkButton onClick={() => setVersion(v => v + 1)}>{t("retry")}</LinkButton></Alert>}
 
-        <div className={styles.filters}>
-          <Input className={styles.search} placeholder={t("searchPlaceholder")} aria-label={t("searchLabel")}
-            value={search} onChange={e => setSearch(e.target.value)} />
-          <Select className={styles.select} value={status} aria-label={t("statusFilterLabel")}
-            onChange={e => { setData(null); setStatus(e.target.value); setPage(1); }}>
-            <option value="active">{t("statusActive")}</option>
-            <option value="withdrawn">{t("statusWithdrawn")}</option>
-            <option value="all">{t("statusAll")}</option>
-          </Select>
-          <Select className={styles.select} value={reviewStatus} aria-label={t("reviewFilterLabel")}
-            onChange={e => { setData(null); setReviewStatus(e.target.value); setPage(1); }}>
-            <option value="">{t("reviewAll")}</option>
-            <option value="pending">{t("reviewPending")}</option>
-            <option value="approved">{t("reviewApproved")}</option>
-            <option value="rejected">{t("reviewRejected")}</option>
-          </Select>
-        </div>
-        {search.trim() && <p className={pageStyles.muted} style={{ marginTop: "calc(-1 * var(--sp-3))", marginBottom: "var(--sp-4)" }}>
-          {t("searchScopeNote")}
-        </p>}
+      <div className={pageStyles.filters}>
+        <SearchInput className={pageStyles.search} placeholder={t("searchPlaceholder")} aria-label={t("searchLabel")}
+          value={search} onChange={e => setSearch(e.target.value)} />
+        {isSuperAdmin && <Select className={pageStyles.select} value={status} aria-label={t("statusFilterLabel")}
+          onChange={e => { setData(null); setStatus(e.target.value); setPage(1); }}>
+          <option value="active">{t("statusActive")}</option>
+          <option value="withdrawn">{t("statusWithdrawn")}</option>
+          <option value="all">{t("statusAll")}</option>
+        </Select>}
+        <Select className={pageStyles.select} value={reviewStatus} aria-label={t("reviewFilterLabel")}
+          onChange={e => { setData(null); setReviewStatus(e.target.value); setPage(1); }}>
+          <option value="">{t("reviewAll")}</option>
+          <option value="pending">{t("reviewPending")}</option>
+          <option value="approved">{t("reviewApproved")}</option>
+          <option value="rejected">{t("reviewRejected")}</option>
+        </Select>
+        {isAdmin && <Select className={pageStyles.select} value={kafedraFilter} aria-label={t("kafedraFilterLabel")}
+          onChange={e => { setData(null); setKafedraFilter(e.target.value); setPage(1); }}>
+          <option value="">{t("kafedraFilterAll")}</option>
+          <option value={UMUMIY_SCOPE}>{t("umumiyKafedraLabel")}</option>
+          {kafedraList?.map(k => <option key={k.id} value={k.id}>{localizedName(k.nomi, locale)}</option>)}
+        </Select>}
+        <Select className={pageStyles.select} value={fanFilter} aria-label={t("fanFilterLabel")}
+          onChange={e => { setData(null); setFanFilter(e.target.value); setPage(1); }}>
+          <option value="">{t("fanFilterAll")}</option>
+          <option value={UMUMIY_SCOPE}>{t("umumiyFanLabel")}</option>
+          {fanList?.map(f => <option key={f.id} value={f.id}>{localizedName(f.nomi, locale)}</option>)}
+        </Select>
+      </div>
 
-        {error && <Alert variant="error">{error} <LinkButton onClick={() => { setData(null); setVersion(v => v + 1); }}>{t("retry")}</LinkButton></Alert>}
+      {error && <Alert variant="error">{error} <LinkButton onClick={() => { setData(null); setVersion(v => v + 1); }}>{t("retry")}</LinkButton></Alert>}
 
-        {!data && !error && <div className={styles.table} role="status" aria-label={t("loadingLabel")}>
-          {[0, 1, 2].map(i => <Skeleton key={i} height="4.25rem" style={{ borderRadius: "var(--r-md)" }} />)}
-        </div>}
+      {!data && !error && <div className={styles.table} role="status" aria-label={t("loadingLabel")}>
+        {[0, 1, 2].map(i => <Skeleton key={i} height="4.25rem" style={{ borderRadius: "var(--r-md)" }} />)}
+      </div>}
 
-        {data && <>
-          {!visibleItems.length
-            ? <EmptyState icon={<IconDatabase />} title={t("emptyTitle")}
-                description={search.trim() ? t("emptyDescriptionSearch") : t("emptyDescriptionFilter")} />
-            : <div className={styles.groups}>
-                {groupByUploader(visibleItems).map(group => (
-                  <div key={group.key} className={styles.group}>
-                    <div className={styles.groupHeading}><IconUser />{group.label}</div>
-                    <div className={styles.table}>
-                      <div className={styles.headerRow}><span>{t("headerDoc")}</span><span>{t("headerType")}</span><span>{t("headerYear")}</span><span>{t("headerStatus")}</span><span /></div>
-                      {group.items.map(item => (
-                        <div key={item.id} role="button" tabIndex={0} className={styles.row} onClick={() => setDetail(item)}
-                          onKeyDown={e => {
-                            if (e.target !== e.currentTarget) return;
-                            if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setDetail(item); }
-                          }}>
-                          <div>
-                            <div className={styles.title}>{item.title}</div>
-                            <div className={styles.author}>{item.author_display}</div>
-                          </div>
-                          <span>{DOC_TYPE_LABEL[item.doc_type] ?? item.doc_type}</span>
-                          <span className={styles.year}>{item.year ?? "—"}</span>
-                          <span style={{ display: "flex", flexDirection: "column", gap: "var(--sp-1)", alignItems: "flex-start" }}>
-                            <Badge variant={item.status === "active" ? "accent" : "neutral"}>{STATUS_LABEL[item.status] ?? item.status}</Badge>
-                            {item.review_status !== "approved" && (
-                              <Badge variant={item.review_status === "rejected" ? "danger" : "cyan"}>
-                                {REVIEW_STATUS_LABEL[item.review_status] ?? item.review_status}
-                              </Badge>
-                            )}
-                          </span>
-                          <span className={styles.actions} onClick={e => e.stopPropagation()}>
-                            {item.status === "active" && item.review_status === "pending" ? (
-                              <>
-                                <IconButton label={t("approveLabel", { title: item.title })} icon={<IconCheck />}
-                                  disabled={moderating} onClick={() => approve(item)} />
-                                <IconButton label={t("rejectLabel", { title: item.title })} icon={<IconX />}
-                                  disabled={moderating} onClick={() => openReject(item)} />
-                              </>
-                            ) : item.status === "active" && (
-                              <IconButton label={t("withdrawRowLabel", { title: item.title })} icon={<IconTrash />} onClick={() => setConfirming(item)} />
-                            )}
-                          </span>
+      {data && <>
+        {!data.items.length
+          ? <EmptyState icon={<IconDatabase />} title={t("emptyTitle")}
+              description={search.trim() ? t("emptyDescriptionSearch") : t("emptyDescriptionFilter")} />
+          : <div className={styles.groups}>
+              {groupByUploader(data.items).map(group => (
+                <div key={group.key} className={styles.group}>
+                  <div className={styles.groupHeading}><IconUser />{group.label}</div>
+                  <div className={styles.table}>
+                    <div className={styles.headerRow}><span>{t("headerDoc")}</span><span>{t("headerType")}</span><span>{t("headerYear")}</span><span>{t("headerStatus")}</span><span /></div>
+                    {group.items.map(item => (
+                      <div key={item.id} role="button" tabIndex={0} className={styles.row} onClick={() => setDetail(item)}
+                        onKeyDown={e => {
+                          if (e.target !== e.currentTarget) return;
+                          if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setDetail(item); }
+                        }}>
+                        <div>
+                          <div className={styles.title}>{item.title}</div>
+                          <div className={styles.author}>{item.author_display}</div>
+                          {isAdmin && !kafedraFilter && (
+                            <Badge variant="neutral">{item.kafedra_nomi ? localizedName(item.kafedra_nomi, locale) : t("umumiyKafedraLabel")}</Badge>
+                          )}
+                          <Badge variant="neutral">{item.fan_nomi ? localizedName(item.fan_nomi, locale) : t("umumiyFanLabel")}</Badge>
                         </div>
-                      ))}
-                    </div>
+                        <span>{DOC_TYPE_LABEL[item.doc_type] ?? item.doc_type}</span>
+                        <span className={styles.year}>{item.year ?? "—"}</span>
+                        <span style={{ display: "flex", flexDirection: "column", gap: "var(--sp-1)", alignItems: "flex-start" }}>
+                          <Badge variant={item.status === "active" ? "accent" : "neutral"}>{STATUS_LABEL[item.status] ?? item.status}</Badge>
+                          {item.review_status !== "approved" && (
+                            <Badge variant={item.review_status === "rejected" ? "danger" : "cyan"}>
+                              {REVIEW_STATUS_LABEL[item.review_status] ?? item.review_status}
+                            </Badge>
+                          )}
+                        </span>
+                        <span className={styles.actions} onClick={e => e.stopPropagation()}>
+                          {item.status === "active" && item.review_status === "pending" ? (
+                            <>
+                              <IconButton label={t("approveLabel", { title: item.title })} icon={<IconCheck />}
+                                disabled={moderating} onClick={() => approve(item)} />
+                              <IconButton label={t("rejectLabel", { title: item.title })} icon={<IconX />}
+                                disabled={moderating} onClick={() => openReject(item)} />
+                            </>
+                          ) : item.status === "active" && (
+                            <IconButton label={t("withdrawRowLabel", { title: item.title })} icon={<IconTrash />} onClick={() => setConfirming(item)} />
+                          )}
+                        </span>
+                      </div>
+                    ))}
                   </div>
-                ))}
-              </div>}
-          {data.items.length > 0 && <Pagination page={page} hasNext={data.has_next} onChange={next => { setData(null); setPage(next); }} />}
-        </>}
+                </div>
+              ))}
+            </div>}
+        {data.items.length > 0 && <Pagination page={page} hasNext={data.has_next} onChange={next => { setData(null); setPage(next); }} />}
       </>}
     </Card>
 
     <AddDocumentDialog open={addOpen} onClose={() => setAddOpen(false)}
-      onAdded={() => { setAddOpen(false); setData(null); setVersion(v => v + 1); }} />
+      onAdded={() => { setData(null); setVersion(v => v + 1); }}
+      isAdmin={isAdmin} kafedraList={kafedraList} defaultKafedraId={kafedraFilter || UMUMIY_SCOPE}
+      fanList={fanList} defaultFanId={fanFilter || UMUMIY_SCOPE} />
 
     <Dialog open={!!detail} onClose={() => setDetail(null)} title={detail?.title ?? ""}>
       {detail && <>
@@ -352,8 +360,20 @@ export default function CorpusAdmin() {
   </Rise>;
 }
 
-function AddDocumentDialog({ open, onClose, onAdded }: { open: boolean; onClose: () => void; onAdded: () => void }) {
+type BatchItem = { id: string; file: File; title: string; status: "queued" | "uploading" | "done" | "error"; error?: string };
+
+function newBatchItem(file: File): BatchItem {
+  return { id: `${file.name}-${file.size}-${file.lastModified}-${Math.random().toString(36).slice(2)}`,
+    file, title: file.name.replace(/\.(txt|docx|pdf)$/i, ""), status: "queued" };
+}
+
+function AddDocumentDialog({ open, onClose, onAdded, isAdmin, kafedraList, defaultKafedraId, fanList, defaultFanId }: {
+  open: boolean; onClose: () => void; onAdded: () => void;
+  isAdmin: boolean; kafedraList: Kafedra[] | null; defaultKafedraId: string;
+  fanList: Fan[] | null; defaultFanId: string;
+}) {
   const t = useTranslations("corpus");
+  const locale = useLocale();
   const tCommon = useTranslations("common");
   const expired = useSessionExpired();
   const DOC_TYPE_LABEL: Record<string, string> = {
@@ -361,6 +381,13 @@ function AddDocumentDialog({ open, onClose, onAdded }: { open: boolean; onClose:
     maqola: t("docType.maqola"), boshqa: t("docType.boshqa"),
   };
   const VISIBILITY_LABEL: Record<string, string> = { excerpt: t("visibility.excerpt"), metadata_only: t("visibility.metadataOnly") };
+  const STATUS_LABEL: Record<BatchItem["status"], string> = {
+    queued: t("addDoc.statusQueued"), uploading: t("addDoc.statusUploading"),
+    done: t("addDoc.statusDone"), error: t("addDoc.statusError"),
+  };
+  const STATUS_VARIANT: Record<BatchItem["status"], "neutral" | "cyan" | "accent" | "danger"> = {
+    queued: "neutral", uploading: "cyan", done: "accent", error: "danger",
+  };
 
   function fileError(file: File) {
     if (!/\.(txt|docx|pdf)$/i.test(file.name)) return t("fileErrorType");
@@ -369,8 +396,7 @@ function AddDocumentDialog({ open, onClose, onAdded }: { open: boolean; onClose:
     return null;
   }
 
-  const [file, setFile] = useState<File | null>(null);
-  const [title, setTitle] = useState("");
+  const [items, setItems] = useState<BatchItem[]>([]);
   const [author, setAuthor] = useState("");
   const [docType, setDocType] = useState("bmi");
   const [year, setYear] = useState("");
@@ -378,21 +404,34 @@ function AddDocumentDialog({ open, onClose, onAdded }: { open: boolean; onClose:
   const [sourceNote, setSourceNote] = useState("");
   const [permissionBasis, setPermissionBasis] = useState("");
   const [visibility, setVisibility] = useState("excerpt");
+  const [kafedraId, setKafedraId] = useState(defaultKafedraId);
+  const [fanId, setFanId] = useState(defaultFanId);
+  const [wasOpen, setWasOpen] = useState(open);
   const [busy, setBusy] = useState(false);
+  const [driveBusy, setDriveBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const inFlight = useRef(false);
+  const driveConfigured = !!process.env.NEXT_PUBLIC_GOOGLE_OAUTH_CLIENT_ID && !!process.env.NEXT_PUBLIC_GOOGLE_PICKER_API_KEY;
 
   function reset() {
-    setFile(null); setTitle(""); setAuthor(""); setDocType("bmi"); setYear("");
-    setLanguage("uz"); setSourceNote(""); setPermissionBasis(""); setVisibility("excerpt"); setError(null);
+    setItems([]); setAuthor(""); setDocType("bmi"); setYear("");
+    setLanguage("uz"); setSourceNote(""); setPermissionBasis(""); setVisibility("excerpt");
+    setKafedraId(defaultKafedraId); setFanId(defaultFanId); setError(null);
     setConfirmDiscard(false);
   }
-  const hasProgress = !!file || !!title.trim() || !!author.trim() || !!year
+  // A stale kafedraId/fanId from a previous open can't survive a changed
+  // outer filter -- each time the dialog opens, it's reseeded from whatever
+  // is currently browsed/filtered on the page behind it. Inline during
+  // render (see the debouncedSearch reset above) rather than a useEffect,
+  // since this adjusts state in response to a prop change, not an external
+  // system.
+  if (open !== wasOpen) { setWasOpen(open); if (open) { setKafedraId(defaultKafedraId); setFanId(defaultFanId); } }
+  const hasProgress = items.length > 0 || !!author.trim() || !!year
     || !!sourceNote.trim() || !!permissionBasis.trim();
   // Backdrop click / Escape / the Cancel button all route through here, so a
   // slip that would otherwise close the dialog mid-upload asks first instead
-  // of silently discarding the picked file and filled fields.
+  // of silently discarding the picked files and filled fields.
   function close() {
     if (busy || confirmDiscard) return;
     if (hasProgress) { setConfirmDiscard(true); return; }
@@ -401,35 +440,76 @@ function AddDocumentDialog({ open, onClose, onAdded }: { open: boolean; onClose:
   function discard() { reset(); onClose(); }
 
   function pick(files: File[]) {
-    const picked = files[0]; if (!picked) return;
-    const problem = fileError(picked); if (problem) { setError(problem); return; }
-    setError(null); setFile(picked);
-    if (!title) setTitle(picked.name.replace(/\.(txt|docx|pdf)$/i, ""));
+    const problems: string[] = [];
+    const accepted: BatchItem[] = [];
+    for (const file of files) {
+      const problem = fileError(file);
+      if (problem) problems.push(`${file.name}: ${problem}`); else accepted.push(newBatchItem(file));
+    }
+    setError(problems.length ? problems.join(" ") : null);
+    if (accepted.length) setItems(prev => [...prev, ...accepted]);
   }
 
+  async function pickFromDrive() {
+    if (driveBusy || busy) return;
+    setDriveBusy(true); setError(null);
+    try {
+      const files = await pickFilesFromDrive(
+        process.env.NEXT_PUBLIC_GOOGLE_OAUTH_CLIENT_ID!, process.env.NEXT_PUBLIC_GOOGLE_PICKER_API_KEY!,
+      );
+      if (files.length) pick(files);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : t("addDoc.driveError"));
+    } finally {
+      setDriveBusy(false);
+    }
+  }
+
+  function removeItem(id: string) { setItems(prev => prev.filter(i => i.id !== id)); }
+  function renameItem(id: string, title: string) { setItems(prev => prev.map(i => i.id === id ? { ...i, title } : i)); }
+
+  const canSubmit = items.length > 0 && items.every(i => i.title.trim()) && permissionBasis.trim();
+
+  // Files are ingested one at a time regardless (backend/corpus_api.py's
+  // gate -- the sandboxed extraction worker is single use), so a batch is
+  // just the existing single-file endpoint called in sequence; a failure on
+  // one file (e.g. a duplicate) never stops the rest from being tried.
   async function submit(event: FormEvent) {
     event.preventDefault();
-    if (!file || !title.trim() || !permissionBasis.trim() || inFlight.current) return;
+    if (!canSubmit || inFlight.current) return;
     inFlight.current = true; setBusy(true); setError(null);
-    const data = new FormData();
-    data.append("file", file); data.append("title", title); data.append("author_display", author);
-    data.append("doc_type", docType); data.append("language_hint", language);
-    data.append("source_note", sourceNote); data.append("permission_basis", permissionBasis);
-    data.append("visibility", visibility);
-    if (year) data.append("year", year);
-    try {
-      await api("/corpus/documents", { method: "POST", body: data, signal: AbortSignal.timeout(60_000) });
-      reset(); onAdded();
-    } catch (e) {
-      if (e instanceof ApiError && e.status === 401) expired();
-      else setError(e instanceof Error && e.name !== "TimeoutError" ? e.message : t("errorTimeout"));
-    } finally { inFlight.current = false; setBusy(false); }
+    const batch = items;
+    let okCount = 0;
+    for (const item of batch) {
+      setItems(prev => prev.map(i => i.id === item.id ? { ...i, status: "uploading" } : i));
+      const data = new FormData();
+      data.append("file", item.file); data.append("title", item.title.trim()); data.append("author_display", author);
+      data.append("doc_type", docType); data.append("language_hint", language);
+      data.append("source_note", sourceNote); data.append("permission_basis", permissionBasis);
+      data.append("visibility", visibility);
+      if (year) data.append("year", year);
+      if (isAdmin) data.append("kafedra_id", kafedraId);
+      data.append("fan_id", fanId);
+      try {
+        await api("/corpus/documents", { method: "POST", body: data, signal: AbortSignal.timeout(60_000) });
+        setItems(prev => prev.map(i => i.id === item.id ? { ...i, status: "done" } : i));
+        okCount++;
+      } catch (e) {
+        if (e instanceof ApiError && e.status === 401) { inFlight.current = false; setBusy(false); expired(); return; }
+        const message = e instanceof Error && e.name !== "TimeoutError" ? e.message : t("errorTimeout");
+        setItems(prev => prev.map(i => i.id === item.id ? { ...i, status: "error", error: message } : i));
+      }
+    }
+    inFlight.current = false; setBusy(false);
+    if (okCount > 0) onAdded();
+    if (okCount === batch.length) { reset(); onClose(); }
+    else { setItems(prev => prev.filter(i => i.status === "error")); setError(t("addDoc.batchPartialError", { ok: okCount, total: batch.length })); }
   }
 
   return <Dialog open={open} onClose={close} title={t("addDoc.title")} wide>
     {confirmDiscard ? (
       <div className={styles.formGrid}>
-        <Alert variant="warning" onLight>{t("addDoc.discardWarning")}</Alert>
+        <Alert variant="warning">{t("addDoc.discardWarning")}</Alert>
         <div style={{ display: "flex", justifyContent: "flex-end", gap: "var(--sp-3)" }}>
           <Button type="button" variant="secondary" onClick={() => setConfirmDiscard(false)}>{t("continueButton")}</Button>
           <Button type="button" variant="destructive" onClick={discard}>{t("addDoc.discardButton")}</Button>
@@ -438,71 +518,90 @@ function AddDocumentDialog({ open, onClose, onAdded }: { open: boolean; onClose:
     ) : <form onSubmit={submit} className={styles.formGrid}>
       <div className={styles.addDocGrid}>
         <div className={styles.addDocUpload}>
-          {/* Not a real tab-switcher: the second option is permanently disabled
-             (a future-feature placeholder), so this is a status display with
-             one enabled choice, not a widget needing the tablist/roving-tabindex
-             pattern -- a plain group with aria-current conveys that accurately. */}
-          <div className={styles.sourceTabs} role="group" aria-label={t("addDoc.sourceGroupLabel")}>
-            <div className={`${styles.sourceTab} ${styles.sourceTabActive}`} aria-current="true">
+          {/* Not a tab-switcher: both are independent ways to add files to
+             the same batch below, not a mutually-exclusive selected source. */}
+          <div className={styles.sourceTabs}>
+            <div className={`${styles.sourceTab} ${styles.sourceTabActive}`}>
               <span className={styles.sourceTabLabel}><IconUpload />{t("addDoc.sourceComputer")}</span>
             </div>
-            <button type="button" className={`${styles.sourceTab} ${styles.sourceTabDisabled}`}
-              disabled title={t("addDoc.sourceDriveComingSoonTitle")}>
-              <span className={styles.sourceTabLabel}><IconCloud />{t("addDoc.sourceDrive")}</span>
-              <Badge variant="neutral">{t("addDoc.comingSoon")}</Badge>
-            </button>
+            {driveConfigured && <button type="button" className={styles.sourceTab}
+              disabled={busy || driveBusy} onClick={pickFromDrive}>
+              <span className={styles.sourceTabLabel}>
+                {driveBusy ? <IconLoader className={uiStyles.spin} /> : <IconCloud />}{t("addDoc.sourceDrive")}
+              </span>
+            </button>}
           </div>
-          {!file
-            ? <Dropzone label={t("addDoc.dropLabel")} hint={t("addDoc.dropHint")}
-                accept=".txt,.docx,.pdf" onFiles={pick} onLight />
-            : <FileItem name={file.name} size={file.size} onRemove={() => setFile(null)} removeLabel={t("addDoc.removeFileLabel")} onLight />}
+          <Dropzone label={t("addDoc.dropLabel")} hint={t("addDoc.dropHint")}
+            accept=".txt,.docx,.pdf" multiple onFiles={pick} />
+          {items.length > 0 && <div className={styles.batchList}>
+            {items.map(item => (
+              <div key={item.id} className={`${styles.batchRow} ${item.status === "error" ? styles.error : ""}`}>
+                <div className={styles.batchRowHead}>
+                  <span className={styles.batchFileIcon} aria-hidden="true">{iconFor(item.file.name)}</span>
+                  <Input aria-label={t("addDoc.titleLabel")} required maxLength={300} value={item.title} disabled={busy}
+                    onChange={e => renameItem(item.id, e.target.value)} />
+                  <span className={styles.batchRowStatus}><Badge variant={STATUS_VARIANT[item.status]}>{STATUS_LABEL[item.status]}</Badge></span>
+                  <IconButton label={t("addDoc.removeFileLabel")} icon={<IconTrash />} disabled={busy} onClick={() => removeItem(item.id)} />
+                </div>
+                {item.status === "error" && item.error && <p className={styles.batchRowError}>{item.error}</p>}
+              </div>
+            ))}
+          </div>}
         </div>
 
         <div className={styles.addDocFields}>
-          <Field label={t("addDoc.titleLabel")} htmlFor="corpus-title" onLight>
-            <Input id="corpus-title" required maxLength={300} value={title} disabled={busy} onLight
-              onChange={e => setTitle(e.target.value)} />
-          </Field>
-          <Field label={t("addDoc.authorLabel")} htmlFor="corpus-author" onLight>
-            <Input id="corpus-author" maxLength={300} value={author} disabled={busy} onLight
+          <Field label={t("addDoc.authorLabel")} htmlFor="corpus-author">
+            <Input id="corpus-author" maxLength={300} value={author} disabled={busy}
               onChange={e => setAuthor(e.target.value)} />
           </Field>
-          <Field label={t("addDoc.typeLabel")} htmlFor="corpus-type" onLight>
-            <Select id="corpus-type" value={docType} disabled={busy} onLight onChange={e => setDocType(e.target.value)}>
+          <Field label={t("addDoc.typeLabel")} htmlFor="corpus-type">
+            <Select id="corpus-type" value={docType} disabled={busy} onChange={e => setDocType(e.target.value)}>
               {Object.entries(DOC_TYPE_LABEL).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
             </Select>
           </Field>
-          <Field label={t("addDoc.yearLabel")} htmlFor="corpus-year" onLight>
-            <Input id="corpus-year" type="number" min={1900} max={2300} value={year} disabled={busy} onLight
+          <Field label={t("addDoc.yearLabel")} htmlFor="corpus-year">
+            <Input id="corpus-year" type="number" min={1900} max={2300} value={year} disabled={busy}
               onChange={e => setYear(e.target.value)} />
           </Field>
-          <Field label={t("addDoc.languageLabel")} htmlFor="corpus-lang" onLight>
-            <Input id="corpus-lang" maxLength={32} value={language} disabled={busy} onLight
+          <Field label={t("addDoc.languageLabel")} htmlFor="corpus-lang">
+            <Input id="corpus-lang" maxLength={32} value={language} disabled={busy}
               onChange={e => setLanguage(e.target.value)} />
           </Field>
-          <Field label={t("addDoc.sourceNoteLabel")} htmlFor="corpus-note" onLight>
-            <Input id="corpus-note" maxLength={2000} value={sourceNote} disabled={busy} onLight
+          <Field label={t("addDoc.sourceNoteLabel")} htmlFor="corpus-note">
+            <Input id="corpus-note" maxLength={2000} value={sourceNote} disabled={busy}
               onChange={e => setSourceNote(e.target.value)} />
           </Field>
           <Field label={t("addDoc.permissionLabel")} htmlFor="corpus-permission"
-            hint={t("addDoc.permissionHint")} onLight>
-            <Input id="corpus-permission" required maxLength={2000} value={permissionBasis} disabled={busy} onLight
+            hint={t("addDoc.permissionHint")}>
+            <Input id="corpus-permission" required maxLength={2000} value={permissionBasis} disabled={busy}
               onChange={e => setPermissionBasis(e.target.value)} />
           </Field>
           <Field label={t("addDoc.visibilityLabel")} htmlFor="corpus-visibility"
-            hint={t("addDoc.visibilityHint")} onLight>
-            <Select id="corpus-visibility" value={visibility} disabled={busy} onLight onChange={e => setVisibility(e.target.value)}>
+            hint={t("addDoc.visibilityHint")}>
+            <Select id="corpus-visibility" value={visibility} disabled={busy} onChange={e => setVisibility(e.target.value)}>
               {Object.entries(VISIBILITY_LABEL).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+            </Select>
+          </Field>
+          {isAdmin && <Field label={t("addDoc.kafedraLabel")} htmlFor="corpus-kafedra">
+            <Select id="corpus-kafedra" value={kafedraId} disabled={busy} onChange={e => setKafedraId(e.target.value)}>
+              <option value={UMUMIY_SCOPE}>{t("umumiyKafedraLabel")}</option>
+              {kafedraList?.map(k => <option key={k.id} value={k.id}>{localizedName(k.nomi, locale)}</option>)}
+            </Select>
+          </Field>}
+          <Field label={t("addDoc.fanLabel")} htmlFor="corpus-fan">
+            <Select id="corpus-fan" value={fanId} disabled={busy} onChange={e => setFanId(e.target.value)}>
+              <option value={UMUMIY_SCOPE}>{t("umumiyFanLabel")}</option>
+              {fanList?.map(f => <option key={f.id} value={f.id}>{localizedName(f.nomi, locale)}</option>)}
             </Select>
           </Field>
         </div>
       </div>
 
-      <Pop show={!!error}>{error && <Alert variant="error" onLight>{error}</Alert>}</Pop>
+      <Pop show={!!error}>{error && <Alert variant="error">{error}</Alert>}</Pop>
 
       <div className={styles.addDocActions}>
         <Button type="button" variant="secondary" onClick={close} disabled={busy}>{tCommon("cancel")}</Button>
-        <Button type="submit" loading={busy} disabled={!file || !title.trim() || !permissionBasis.trim()}>{t("addDoc.submitButton")}</Button>
+        <Button type="submit" loading={busy} disabled={!canSubmit}>{t("addDoc.submitButton", { count: items.length })}</Button>
       </div>
     </form>}
   </Dialog>;

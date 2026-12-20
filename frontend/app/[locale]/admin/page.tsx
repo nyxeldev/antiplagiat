@@ -2,12 +2,14 @@
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { api, ApiError } from "../../../lib/client-api";
+import { localizedName, type LocalizedName } from "../../../lib/localized-name";
 import { useSessionExpired, useUser } from "../../account-shell";
 import { ADMIN_ROLES } from "../../shell/AppShell";
-import { IconCheck, IconKey, IconPlus, IconShield, IconUser, IconX } from "../../icons";
+import { IconCheck, IconEdit, IconKey, IconPlus, IconShield, IconUser, IconX } from "../../icons";
 import { Pop, Rise } from "../../motion";
-import { Alert, Badge, Button, Card, EmptyState, Field, IconButton, Input, LinkButton, PasswordInput, Select } from "../../ui/primitives";
+import { Alert, Badge, Button, Card, EmptyState, Field, IconButton, Input, LinkButton, PasswordInput, Pagination, SearchInput, Select } from "../../ui/primitives";
 import { Dialog } from "../../ui/Dialog";
+import { useDebouncedValue } from "../../use-debounced-value";
 import styles from "./admin.module.css";
 import pageStyles from "../../page.module.css";
 
@@ -16,9 +18,10 @@ const UNASSIGNED = "";
 
 type AdminUser = {
   id: string; username: string; full_name: string | null; role: string; can_submit_to_corpus: boolean; enabled: boolean;
-  kafedra_id: string | null; kafedra_nomi: string | null;
+  kafedra_id: string | null; kafedra_nomi: LocalizedName | null;
 };
-type Kafedra = { id: string; nomi: string; qisqa_kodi: string; created_at: string };
+type Kafedra = { id: string; nomi: LocalizedName; qisqa_kodi: string; created_at: string };
+type Fan = Kafedra;
 
 export default function AdminPanel() {
   const t = useTranslations("admin");
@@ -32,29 +35,48 @@ export default function AdminPanel() {
   const allowed = !!user && ADMIN_ROLES.has(user.role);
 
   const [q, setQ] = useState("");
-  const [users, setUsers] = useState<AdminUser[] | null>(null);
+  const debouncedQ = useDebouncedValue(q, 300);
+  const [role, setRole] = useState("");
+  const [kafedraFilter, setKafedraFilter] = useState("");
+  const [enabledFilter, setEnabledFilter] = useState("");
+  const filterKey = `${debouncedQ}\u0000${role}\u0000${kafedraFilter}\u0000${enabledFilter}`;
+  const [prevFilterKey, setPrevFilterKey] = useState(filterKey);
+  const [page, setPage] = useState(1);
+  const [users, setUsers] = useState<{ items: AdminUser[]; has_next: boolean } | null>(null);
   const [kafedraList, setKafedraList] = useState<Kafedra[] | null>(null);
+  const [fanList, setFanList] = useState<Fan[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [version, setVersion] = useState(0);
   const [busyIds, setBusyIds] = useState<Set<string>>(new Set());
   const [addAccountOpen, setAddAccountOpen] = useState(false);
   const [addKafedraOpen, setAddKafedraOpen] = useState(false);
+  const [editingKafedra, setEditingKafedra] = useState<Kafedra | null>(null);
+  const [addFanOpen, setAddFanOpen] = useState(false);
+  const [editingFan, setEditingFan] = useState<Fan | null>(null);
   const [resettingPassword, setResettingPassword] = useState<AdminUser | null>(null);
 
   useEffect(() => {
     if (!allowed) return;
     const controller = new AbortController();
-    const timer = setTimeout(() => {
-      api(`/admin/users?q=${encodeURIComponent(q.trim())}`, { signal: controller.signal })
-        .then(result => { setUsers(result.items); setError(null); })
-        .catch(e => {
-          if (controller.signal.aborted) return;
-          if (e instanceof ApiError && e.status === 401) expired(); else setError(e instanceof Error ? e.message : t("errorUsersLoad"));
-        });
-    }, q ? 300 : 0);
-    return () => { clearTimeout(timer); controller.abort(); };
+    const roleParam = role ? `&role=${role}` : "";
+    const kafedraParam = kafedraFilter ? `&kafedra_id=${encodeURIComponent(kafedraFilter)}` : "";
+    const enabledParam = enabledFilter ? `&enabled=${enabledFilter}` : "";
+    api(`/admin/users?q=${encodeURIComponent(debouncedQ.trim())}&page=${page}${roleParam}${kafedraParam}${enabledParam}`, { signal: controller.signal })
+      .then(result => { setUsers(result); setError(null); })
+      .catch(e => {
+        if (controller.signal.aborted) return;
+        if (e instanceof ApiError && e.status === 401) expired(); else setError(e instanceof Error ? e.message : t("errorUsersLoad"));
+      });
+    return () => controller.abort();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [allowed, q, version, expired]);
+  }, [allowed, debouncedQ, role, kafedraFilter, enabledFilter, page, version, expired]);
+
+  // See history/page.tsx's identical check for the rationale (debouncing
+  // decouples "a filter changed" from "we're about to refetch", so this can't
+  // live in each filter's onChange, but doing it in a useEffect would cause
+  // an extra cascading render) -- combined into one key since any of the four
+  // filters resets the same page.
+  if (filterKey !== prevFilterKey) { setPrevFilterKey(filterKey); setUsers(null); setPage(1); }
 
   useEffect(() => {
     if (!allowed) return;
@@ -64,6 +86,19 @@ export default function AdminPanel() {
       .catch(e => {
         if (controller.signal.aborted) return;
         if (e instanceof ApiError && e.status === 401) expired(); else setError(e instanceof Error ? e.message : t("errorKafedraLoad"));
+      });
+    return () => controller.abort();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [allowed, version, expired]);
+
+  useEffect(() => {
+    if (!allowed) return;
+    const controller = new AbortController();
+    api("/admin/fan", { signal: controller.signal })
+      .then(result => { setFanList(result.items); })
+      .catch(e => {
+        if (controller.signal.aborted) return;
+        if (e instanceof ApiError && e.status === 401) expired(); else setError(e instanceof Error ? e.message : t("errorFanLoad"));
       });
     return () => controller.abort();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -117,17 +152,34 @@ export default function AdminPanel() {
       </div>
       <p className={pageStyles.muted}>{t("usersDescription")}</p>
 
-      <Input placeholder={t("searchPlaceholder")} aria-label={t("searchLabel")} value={q} onChange={e => setQ(e.target.value)}
-        style={{ marginBottom: "var(--sp-4)" }} />
+      <div className={pageStyles.filters}>
+        <SearchInput className={pageStyles.search} placeholder={t("searchPlaceholder")} aria-label={t("searchLabel")}
+          value={q} onChange={e => setQ(e.target.value)} />
+        <Select className={pageStyles.select} value={role} aria-label={t("roleFilterLabel")} onChange={e => setRole(e.target.value)}>
+          <option value="">{t("roleFilterAll")}</option>
+          {ASSIGNABLE_ROLES.map(r => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}
+        </Select>
+        <Select className={pageStyles.select} value={kafedraFilter} aria-label={t("kafedraFilterLabel")}
+          onChange={e => setKafedraFilter(e.target.value)}>
+          <option value="">{t("kafedraFilterAll")}</option>
+          {kafedraList?.map(k => <option key={k.id} value={k.id}>{localizedName(k.nomi, locale)}</option>)}
+        </Select>
+        <Select className={pageStyles.select} value={enabledFilter} aria-label={t("statusFilterLabel")}
+          onChange={e => setEnabledFilter(e.target.value)}>
+          <option value="">{t("statusFilterAll")}</option>
+          <option value="true">{t("statusActive")}</option>
+          <option value="false">{t("statusDisabled")}</option>
+        </Select>
+      </div>
 
       {error && <Alert variant="error">{error} <LinkButton onClick={() => setVersion(v => v + 1)}>{t("retry")}</LinkButton></Alert>}
 
       {users === null && !error ? <p className={pageStyles.muted}>{t("loading")}</p> : users && (
-        !users.length
+        !users.items.length
           ? <EmptyState icon={<IconUser />} title={t("usersEmptyTitle")} description={t("usersEmptyDescription")} />
           : <div className={styles.table}>
               <div className={styles.headerRow}><span>{t("headerLogin")}</span><span>{t("headerRole")}</span><span>{t("headerKafedra")}</span><span /><span /></div>
-              {users.map(row => {
+              {users.items.map(row => {
                 const busy = busyIds.has(row.id);
                 const isSelf = row.id === user.id;
                 return <div key={row.id} className={styles.row}>
@@ -138,14 +190,15 @@ export default function AdminPanel() {
                   {row.role === "super_admin" ? <Badge variant="accent">{ROLE_LABEL.super_admin}</Badge> : (
                     <Select className={styles.select} aria-label={t("roleSelectLabel", { username: row.username })} value={row.role} disabled={busy}
                       onChange={e => changeRole(row, e.target.value)}>
-                      {ASSIGNABLE_ROLES.map(role => <option key={role} value={role}>{ROLE_LABEL[role]}</option>)}
+                      {ASSIGNABLE_ROLES.map(roleOption => <option key={roleOption} value={roleOption}>{ROLE_LABEL[roleOption]}</option>)}
                     </Select>
                   )}
                   <Select className={styles.select} aria-label={t("kafedraSelectLabel", { username: row.username })}
+                    title={row.kafedra_id ? localizedName(kafedraList?.find(k => k.id === row.kafedra_id)?.nomi, locale) : undefined}
                     value={(row.kafedra_id && kafedraList?.find(k => k.id === row.kafedra_id)?.qisqa_kodi) || UNASSIGNED}
                     disabled={busy || !kafedraList} onChange={e => changeKafedra(row, e.target.value)}>
                     <option value={UNASSIGNED}>{t("kafedraUnassigned")}</option>
-                    {kafedraList?.map(k => <option key={k.id} value={k.qisqa_kodi}>{k.nomi}</option>)}
+                    {kafedraList?.map(k => <option key={k.id} value={k.qisqa_kodi}>{localizedName(k.nomi, locale)}</option>)}
                   </Select>
                   <span className={styles.actions}>
                     <Badge variant={row.enabled ? "accent" : "neutral"}>{row.enabled ? t("statusActive") : t("statusDisabled")}</Badge>
@@ -168,6 +221,7 @@ export default function AdminPanel() {
               })}
             </div>
       )}
+      {users && users.items.length > 0 && <Pagination page={page} hasNext={users.has_next} onChange={setPage} />}
     </Card>
 
     <Card className={styles.section}>
@@ -181,9 +235,37 @@ export default function AdminPanel() {
           : <div className={styles.kafedraTable}>
               {kafedraList.map(k => (
                 <div key={k.id} className={styles.kafedraRow}>
-                  <span className={styles.username}>{k.nomi}</span>
+                  <span className={styles.username}>{localizedName(k.nomi, locale)}</span>
                   <Badge>{k.qisqa_kodi}</Badge>
                   <span className={styles.meta}>{new Date(k.created_at).toLocaleDateString(locale)}</span>
+                  <span className={styles.actions}>
+                    <IconButton label={t("kafedraEditLabel", { nomi: localizedName(k.nomi, locale) })} icon={<IconEdit />}
+                      onClick={() => setEditingKafedra(k)} />
+                  </span>
+                </div>
+              ))}
+            </div>
+      )}
+    </Card>
+
+    <Card className={styles.section}>
+      <div className={pageStyles.sectionHeading}>
+        <h2>{t("fanHeading")}</h2>
+        <Button icon={<IconPlus />} onClick={() => setAddFanOpen(true)}>{t("newFanButton")}</Button>
+      </div>
+      {fanList === null && !error ? <p className={pageStyles.muted}>{t("loading")}</p> : fanList && (
+        !fanList.length
+          ? <EmptyState icon={<IconShield />} title={t("fanEmptyTitle")} description={t("fanEmptyDescription")} />
+          : <div className={styles.kafedraTable}>
+              {fanList.map(f => (
+                <div key={f.id} className={styles.kafedraRow}>
+                  <span className={styles.username}>{localizedName(f.nomi, locale)}</span>
+                  <Badge>{f.qisqa_kodi}</Badge>
+                  <span className={styles.meta}>{new Date(f.created_at).toLocaleDateString(locale)}</span>
+                  <span className={styles.actions}>
+                    <IconButton label={t("fanEditLabel", { nomi: localizedName(f.nomi, locale) })} icon={<IconEdit />}
+                      onClick={() => setEditingFan(f)} />
+                  </span>
                 </div>
               ))}
             </div>
@@ -194,6 +276,12 @@ export default function AdminPanel() {
       onAdded={() => { setAddAccountOpen(false); setVersion(v => v + 1); }} />
     <AddKafedraDialog open={addKafedraOpen} onClose={() => setAddKafedraOpen(false)}
       onAdded={() => { setAddKafedraOpen(false); setVersion(v => v + 1); }} />
+    <EditKafedraDialog target={editingKafedra} onClose={() => setEditingKafedra(null)}
+      onSaved={() => { setEditingKafedra(null); setVersion(v => v + 1); }} />
+    <AddFanDialog open={addFanOpen} onClose={() => setAddFanOpen(false)}
+      onAdded={() => { setAddFanOpen(false); setVersion(v => v + 1); }} />
+    <EditFanDialog target={editingFan} onClose={() => setEditingFan(null)}
+      onSaved={() => { setEditingFan(null); setVersion(v => v + 1); }} />
     <ResetPasswordDialog target={resettingPassword} onClose={() => setResettingPassword(null)}
       onReset={() => { setResettingPassword(null); setVersion(v => v + 1); }} />
   </Rise>;
@@ -258,17 +346,63 @@ function AddAccountDialog({ open, onClose, onAdded }: { open: boolean; onClose: 
   </Dialog>;
 }
 
+function TranslatableNameFields({ idPrefix, uz, setUz, ru, setRu, en, setEn, ar, setAr, busy }: {
+  idPrefix: string; uz: string; setUz: (v: string) => void; ru: string; setRu: (v: string) => void;
+  en: string; setEn: (v: string) => void; ar: string; setAr: (v: string) => void; busy: boolean;
+}) {
+  const t = useTranslations("admin");
+  const expired = useSessionExpired();
+  const [translating, setTranslating] = useState(false);
+  const [translateError, setTranslateError] = useState<string | null>(null);
+
+  async function autoTranslate() {
+    if (!uz.trim() || translating || busy) return;
+    setTranslating(true); setTranslateError(null);
+    try {
+      const result = await api("/admin/translate", {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text: uz.trim() }),
+      });
+      setRu(result.ru); setEn(result.en); setAr(result.ar);
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 401) expired(); else setTranslateError(e instanceof Error ? e.message : t("translationError"));
+    } finally { setTranslating(false); }
+  }
+
+  return <>
+    <Field label={t("nomiUzLabel")} htmlFor={`${idPrefix}-uz`}>
+      <Input id={`${idPrefix}-uz`} required maxLength={300} value={uz} disabled={busy} onChange={e => setUz(e.target.value)} />
+    </Field>
+    <div style={{ display: "flex", justifyContent: "flex-end" }}>
+      <Button type="button" variant="secondary" loading={translating} disabled={!uz.trim() || busy}
+        onClick={autoTranslate}>{t("autoTranslateButton")}</Button>
+    </div>
+    <Pop show={!!translateError}>{translateError && <Alert variant="error">{translateError}</Alert>}</Pop>
+    <Field label={t("nomiRuLabel")} htmlFor={`${idPrefix}-ru`}>
+      <Input id={`${idPrefix}-ru`} maxLength={300} value={ru} disabled={busy} onChange={e => setRu(e.target.value)} />
+    </Field>
+    <Field label={t("nomiEnLabel")} htmlFor={`${idPrefix}-en`}>
+      <Input id={`${idPrefix}-en`} maxLength={300} value={en} disabled={busy} onChange={e => setEn(e.target.value)} />
+    </Field>
+    <Field label={t("nomiArLabel")} htmlFor={`${idPrefix}-ar`}>
+      <Input id={`${idPrefix}-ar`} maxLength={300} value={ar} disabled={busy} onChange={e => setAr(e.target.value)} />
+    </Field>
+  </>;
+}
+
 function AddKafedraDialog({ open, onClose, onAdded }: { open: boolean; onClose: () => void; onAdded: () => void }) {
   const t = useTranslations("admin");
   const tCommon = useTranslations("common");
   const expired = useSessionExpired();
   const [nomi, setNomi] = useState("");
+  const [nomiRu, setNomiRu] = useState("");
+  const [nomiEn, setNomiEn] = useState("");
+  const [nomiAr, setNomiAr] = useState("");
   const [qisqaKodi, setQisqaKodi] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const inFlight = useRef(false);
 
-  function reset() { setNomi(""); setQisqaKodi(""); setError(null); }
+  function reset() { setNomi(""); setNomiRu(""); setNomiEn(""); setNomiAr(""); setQisqaKodi(""); setError(null); }
   function close() { if (busy) return; reset(); onClose(); }
 
   async function submit(event: FormEvent) {
@@ -278,7 +412,10 @@ function AddKafedraDialog({ open, onClose, onAdded }: { open: boolean; onClose: 
     try {
       await api("/admin/kafedra", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ nomi: nomi.trim(), qisqa_kodi: qisqaKodi.trim() }),
+        body: JSON.stringify({
+          nomi: nomi.trim(), qisqa_kodi: qisqaKodi.trim(),
+          nomi_ru: nomiRu.trim() || null, nomi_en: nomiEn.trim() || null, nomi_ar: nomiAr.trim() || null,
+        }),
       });
       reset(); onAdded();
     } catch (e) {
@@ -288,10 +425,8 @@ function AddKafedraDialog({ open, onClose, onAdded }: { open: boolean; onClose: 
 
   return <Dialog open={open} onClose={close} title={t("dialogNewKafedraTitle")}>
     <form onSubmit={submit} className={styles.formGrid}>
-      <Field label={t("kafedraNameLabel")} htmlFor="admin-new-kafedra-nomi">
-        <Input id="admin-new-kafedra-nomi" required maxLength={300} value={nomi} disabled={busy}
-          onChange={e => setNomi(e.target.value)} />
-      </Field>
+      <TranslatableNameFields idPrefix="admin-new-kafedra" uz={nomi} setUz={setNomi} ru={nomiRu} setRu={setNomiRu}
+        en={nomiEn} setEn={setNomiEn} ar={nomiAr} setAr={setNomiAr} busy={busy} />
       <Field label={t("kafedraCodeLabel")} htmlFor="admin-new-kafedra-kodi" hint={t("kafedraCodeHint")}>
         <Input id="admin-new-kafedra-kodi" required maxLength={32} value={qisqaKodi} disabled={busy}
           onChange={e => setQisqaKodi(e.target.value)} />
@@ -302,6 +437,186 @@ function AddKafedraDialog({ open, onClose, onAdded }: { open: boolean; onClose: 
       <div style={{ display: "flex", justifyContent: "flex-end", gap: "var(--sp-3)" }}>
         <Button type="button" variant="secondary" onClick={close} disabled={busy}>{tCommon("cancel")}</Button>
         <Button type="submit" loading={busy} disabled={!nomi.trim() || !qisqaKodi.trim()}>{t("create")}</Button>
+      </div>
+    </form>
+  </Dialog>;
+}
+
+function EditKafedraDialog({ target, onClose, onSaved }: { target: Kafedra | null; onClose: () => void; onSaved: () => void }) {
+  const t = useTranslations("admin");
+  const tCommon = useTranslations("common");
+  const expired = useSessionExpired();
+  const [nomi, setNomi] = useState("");
+  const [nomiRu, setNomiRu] = useState("");
+  const [nomiEn, setNomiEn] = useState("");
+  const [nomiAr, setNomiAr] = useState("");
+  const [qisqaKodi, setQisqaKodi] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [wasTarget, setWasTarget] = useState(target);
+  const inFlight = useRef(false);
+
+  // Inline during render rather than a useEffect (same pattern as corpus/
+  // page.tsx's AddDocumentDialog kafedraId reseed): target's identity only
+  // changes on open (null -> object) or close (object -> null) while this
+  // dialog is mounted, so this never fires mid-edit.
+  if (target !== wasTarget) {
+    setWasTarget(target);
+    if (target) {
+      setNomi(target.nomi.uz); setNomiRu(target.nomi.ru || ""); setNomiEn(target.nomi.en || ""); setNomiAr(target.nomi.ar || "");
+      setQisqaKodi(target.qisqa_kodi); setError(null);
+    }
+  }
+
+  function close() { if (busy) return; onClose(); }
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    if (!target || !nomi.trim() || !qisqaKodi.trim() || inFlight.current) return;
+    inFlight.current = true; setBusy(true); setError(null);
+    try {
+      await api(`/admin/kafedra/${target.id}`, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          nomi: nomi.trim(), qisqa_kodi: qisqaKodi.trim(),
+          nomi_ru: nomiRu.trim() || null, nomi_en: nomiEn.trim() || null, nomi_ar: nomiAr.trim() || null,
+        }),
+      });
+      onSaved();
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 401) expired(); else setError(e instanceof Error ? e.message : t("errorKafedraUpdate"));
+    } finally { inFlight.current = false; setBusy(false); }
+  }
+
+  return <Dialog open={!!target} onClose={close} title={target ? t("dialogEditKafedraTitle", { nomi: target.nomi.uz }) : ""}>
+    <form onSubmit={submit} className={styles.formGrid}>
+      <TranslatableNameFields idPrefix="admin-edit-kafedra" uz={nomi} setUz={setNomi} ru={nomiRu} setRu={setNomiRu}
+        en={nomiEn} setEn={setNomiEn} ar={nomiAr} setAr={setNomiAr} busy={busy} />
+      <Field label={t("kafedraCodeLabel")} htmlFor="admin-edit-kafedra-kodi" hint={t("kafedraCodeHint")}>
+        <Input id="admin-edit-kafedra-kodi" required maxLength={32} value={qisqaKodi} disabled={busy}
+          onChange={e => setQisqaKodi(e.target.value)} />
+      </Field>
+
+      <Pop show={!!error}>{error && <Alert variant="error">{error}</Alert>}</Pop>
+
+      <div style={{ display: "flex", justifyContent: "flex-end", gap: "var(--sp-3)" }}>
+        <Button type="button" variant="secondary" onClick={close} disabled={busy}>{tCommon("cancel")}</Button>
+        <Button type="submit" loading={busy} disabled={!nomi.trim() || !qisqaKodi.trim()}>{t("editKafedraSubmit")}</Button>
+      </div>
+    </form>
+  </Dialog>;
+}
+
+function AddFanDialog({ open, onClose, onAdded }: { open: boolean; onClose: () => void; onAdded: () => void }) {
+  const t = useTranslations("admin");
+  const tCommon = useTranslations("common");
+  const expired = useSessionExpired();
+  const [nomi, setNomi] = useState("");
+  const [nomiRu, setNomiRu] = useState("");
+  const [nomiEn, setNomiEn] = useState("");
+  const [nomiAr, setNomiAr] = useState("");
+  const [qisqaKodi, setQisqaKodi] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const inFlight = useRef(false);
+
+  function reset() { setNomi(""); setNomiRu(""); setNomiEn(""); setNomiAr(""); setQisqaKodi(""); setError(null); }
+  function close() { if (busy) return; reset(); onClose(); }
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    if (!nomi.trim() || !qisqaKodi.trim() || inFlight.current) return;
+    inFlight.current = true; setBusy(true); setError(null);
+    try {
+      await api("/admin/fan", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          nomi: nomi.trim(), qisqa_kodi: qisqaKodi.trim(),
+          nomi_ru: nomiRu.trim() || null, nomi_en: nomiEn.trim() || null, nomi_ar: nomiAr.trim() || null,
+        }),
+      });
+      reset(); onAdded();
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 401) expired(); else setError(e instanceof Error ? e.message : t("errorFanCreate"));
+    } finally { inFlight.current = false; setBusy(false); }
+  }
+
+  return <Dialog open={open} onClose={close} title={t("dialogNewFanTitle")}>
+    <form onSubmit={submit} className={styles.formGrid}>
+      <TranslatableNameFields idPrefix="admin-new-fan" uz={nomi} setUz={setNomi} ru={nomiRu} setRu={setNomiRu}
+        en={nomiEn} setEn={setNomiEn} ar={nomiAr} setAr={setNomiAr} busy={busy} />
+      <Field label={t("fanCodeLabel")} htmlFor="admin-new-fan-kodi" hint={t("kafedraCodeHint")}>
+        <Input id="admin-new-fan-kodi" required maxLength={32} value={qisqaKodi} disabled={busy}
+          onChange={e => setQisqaKodi(e.target.value)} />
+      </Field>
+
+      <Pop show={!!error}>{error && <Alert variant="error">{error}</Alert>}</Pop>
+
+      <div style={{ display: "flex", justifyContent: "flex-end", gap: "var(--sp-3)" }}>
+        <Button type="button" variant="secondary" onClick={close} disabled={busy}>{tCommon("cancel")}</Button>
+        <Button type="submit" loading={busy} disabled={!nomi.trim() || !qisqaKodi.trim()}>{t("create")}</Button>
+      </div>
+    </form>
+  </Dialog>;
+}
+
+function EditFanDialog({ target, onClose, onSaved }: { target: Fan | null; onClose: () => void; onSaved: () => void }) {
+  const t = useTranslations("admin");
+  const tCommon = useTranslations("common");
+  const expired = useSessionExpired();
+  const [nomi, setNomi] = useState("");
+  const [nomiRu, setNomiRu] = useState("");
+  const [nomiEn, setNomiEn] = useState("");
+  const [nomiAr, setNomiAr] = useState("");
+  const [qisqaKodi, setQisqaKodi] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [wasTarget, setWasTarget] = useState(target);
+  const inFlight = useRef(false);
+
+  // See EditKafedraDialog's identical comment above.
+  if (target !== wasTarget) {
+    setWasTarget(target);
+    if (target) {
+      setNomi(target.nomi.uz); setNomiRu(target.nomi.ru || ""); setNomiEn(target.nomi.en || ""); setNomiAr(target.nomi.ar || "");
+      setQisqaKodi(target.qisqa_kodi); setError(null);
+    }
+  }
+
+  function close() { if (busy) return; onClose(); }
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    if (!target || !nomi.trim() || !qisqaKodi.trim() || inFlight.current) return;
+    inFlight.current = true; setBusy(true); setError(null);
+    try {
+      await api(`/admin/fan/${target.id}`, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          nomi: nomi.trim(), qisqa_kodi: qisqaKodi.trim(),
+          nomi_ru: nomiRu.trim() || null, nomi_en: nomiEn.trim() || null, nomi_ar: nomiAr.trim() || null,
+        }),
+      });
+      onSaved();
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 401) expired(); else setError(e instanceof Error ? e.message : t("errorFanUpdate"));
+    } finally { inFlight.current = false; setBusy(false); }
+  }
+
+  return <Dialog open={!!target} onClose={close} title={target ? t("dialogEditFanTitle", { nomi: target.nomi.uz }) : ""}>
+    <form onSubmit={submit} className={styles.formGrid}>
+      <TranslatableNameFields idPrefix="admin-edit-fan" uz={nomi} setUz={setNomi} ru={nomiRu} setRu={setNomiRu}
+        en={nomiEn} setEn={setNomiEn} ar={nomiAr} setAr={setNomiAr} busy={busy} />
+      <Field label={t("fanCodeLabel")} htmlFor="admin-edit-fan-kodi" hint={t("kafedraCodeHint")}>
+        <Input id="admin-edit-fan-kodi" required maxLength={32} value={qisqaKodi} disabled={busy}
+          onChange={e => setQisqaKodi(e.target.value)} />
+      </Field>
+
+      <Pop show={!!error}>{error && <Alert variant="error">{error}</Alert>}</Pop>
+
+      <div style={{ display: "flex", justifyContent: "flex-end", gap: "var(--sp-3)" }}>
+        <Button type="button" variant="secondary" onClick={close} disabled={busy}>{tCommon("cancel")}</Button>
+        <Button type="submit" loading={busy} disabled={!nomi.trim() || !qisqaKodi.trim()}>{t("editFanSubmit")}</Button>
       </div>
     </form>
   </Dialog>;

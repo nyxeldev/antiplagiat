@@ -1,18 +1,3 @@
-.filters { display: flex; gap: var(--sp-3); align-items: center; flex-wrap: wrap; margin-bottom: var(--sp-5); }
-.filters .select { max-width: 12rem; }
-.filters .search { flex: 1 1 16rem; max-width: 24rem; }
-
-.kafedraPicker { display: flex; flex-direction: column; gap: var(--sp-2); }
-.kafedraPickerRow {
-  display: flex; align-items: center; justify-content: space-between; gap: var(--sp-4);
-  padding: var(--sp-4); border-radius: var(--r-md); border: 1px solid var(--border-1);
-  background: none; text-align: start; width: 100%; font: inherit; color: inherit; cursor: pointer;
-}
-.kafedraPickerRow:hover { border-color: var(--border-2); }
-.kafedraPickerRow svg { width: 1.1rem; height: 1.1rem; flex: none; color: var(--text-3); }
-
-.breadcrumb { display: flex; align-items: center; gap: var(--sp-3); margin-bottom: var(--sp-5); }
-
 .groups { display: flex; flex-direction: column; gap: var(--sp-5); }
 .group { display: flex; flex-direction: column; gap: var(--sp-2); }
 .groupHeading {
@@ -66,14 +51,27 @@
   .addDocActions > * { width: 100%; }
 }
 
+.batchList { display: flex; flex-direction: column; gap: var(--sp-2); max-height: 22rem; overflow-y: auto; }
+.batchRow {
+  display: flex; flex-direction: column; gap: var(--sp-2); padding: var(--sp-3) var(--sp-4);
+  border-radius: var(--r-md); border: 1px solid var(--border-2); background: var(--surface-3);
+}
+.batchRow.error { border-color: var(--danger); }
+.batchRowHead { display: flex; align-items: center; gap: var(--sp-3); }
+.batchFileIcon { display: grid; place-items: center; width: 2.25rem; height: 2.25rem; border-radius: var(--r-sm); background: var(--surface-1); color: var(--accent); flex: none; }
+.batchFileIcon svg { width: 1.2rem; height: 1.2rem; }
+.batchRowStatus { flex: none; }
+.batchRowError { font-size: var(--fs-xs); color: var(--danger); }
+
 .sourceTabs { display: flex; gap: var(--sp-2); }
 .sourceTab {
   flex: 1; display: flex; flex-direction: column; align-items: center; gap: var(--sp-1); text-align: center;
-  padding: var(--sp-3); border-radius: var(--r-md); border: 1px solid var(--line-light-strong);
-  background: var(--paper-1); color: var(--ink-on-light-muted); font: inherit; cursor: default;
+  padding: var(--sp-3); border-radius: var(--r-md); border: 1px solid var(--border-2);
+  background: var(--surface-3); color: var(--text-2); font: inherit; cursor: default;
 }
-.sourceTabActive { border-color: var(--accent); background: var(--accent-soft-on-light); color: var(--ink-on-light); }
-.sourceTabDisabled { cursor: not-allowed; opacity: 0.65; }
+.sourceTabActive { border-color: var(--accent); background: var(--accent-soft); color: var(--text-1); }
+button.sourceTab { cursor: pointer; }
+button.sourceTab:disabled { cursor: not-allowed; opacity: 0.65; }
 .sourceTabLabel { display: flex; align-items: center; gap: var(--sp-2); font-weight: 650; font-size: var(--fs-sm); }
 .sourceTabLabel svg { width: 1.1rem; height: 1.1rem; flex: none; }
 

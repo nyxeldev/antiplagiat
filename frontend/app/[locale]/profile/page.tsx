@@ -2,6 +2,7 @@
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { api, ApiError } from "../../../lib/client-api";
+import { localizedName } from "../../../lib/localized-name";
 import { useRefreshUser, useSessionExpired, useUser } from "../../account-shell";
 import { useAvatarUrl } from "../../use-avatar-url";
 import { IconKey, IconLogout, IconMonitor, IconTrash, IconUpload, IconUser } from "../../icons";
@@ -220,7 +221,7 @@ export default function ProfilePage() {
       <Avatar size="4.5rem" src={previewUrl ?? avatarUrl} fallback={<IconUser />} />
       <div>
         <p className={pageStyles.muted}>{t("loginLabel")} <strong>{user.username}</strong> · {t("roleLabel")} <strong>{ROLE_LABEL[user.role] ?? user.role}</strong></p>
-        {user.kafedra_nomi && <p className={pageStyles.muted}>{t("kafedraLabel")} <strong>{user.kafedra_nomi}</strong></p>}
+        {user.kafedra_nomi && <p className={pageStyles.muted}>{t("kafedraLabel")} <strong>{localizedName(user.kafedra_nomi, locale)}</strong></p>}
         {user.created_at && <p className={pageStyles.muted}>{t("registeredLabel")} {new Date(user.created_at).toLocaleDateString(locale)}</p>}
       </div>
     </div>

@@ -19,7 +19,7 @@ const CHOICES: ThemeChoice[] = ["light", "dark", "system"];
  * out from the click, via the View Transitions API wired up in
  * app/[locale]/layout.tsx + globals.css.
  */
-export function ThemeToggle({ className, menuPlacement = "below", compact = false }: { className?: string; menuPlacement?: "below" | "above"; compact?: boolean }) {
+export function ThemeToggle({ className, menuPlacement = "below", compact = false, fullWidth = false, menuAnchorStart = false }: { className?: string; menuPlacement?: "below" | "above"; compact?: boolean; fullWidth?: boolean; menuAnchorStart?: boolean }) {
   const t = useTranslations("theme");
   const { choice, setChoice } = useTheme();
   const [open, setOpen] = useState(false);
@@ -50,8 +50,8 @@ export function ThemeToggle({ className, menuPlacement = "below", compact = fals
   const TriggerIcon = CHOICE_ICON[choice];
 
   return (
-    <div ref={rootRef} className={`${styles.root} ${className ?? ""}`}>
-      <button type="button" ref={triggerRef} className={`${styles.trigger} ${compact ? styles.triggerCompact : ""}`}
+    <div ref={rootRef} className={`${styles.root} ${className ?? ""}`} data-compact={compact} data-anchor-start={menuAnchorStart || undefined}>
+      <button type="button" ref={triggerRef} className={`${styles.trigger} ${compact ? styles.triggerCompact : ""} ${fullWidth ? styles.triggerFull : ""}`}
         aria-haspopup="menu" aria-expanded={open} aria-label={`${t("label")}: ${t(choice)}`}
         onClick={() => setOpen((value) => !value)}>
         <TriggerIcon className={styles.triggerIcon} />

@@ -60,14 +60,14 @@ function CorpusExcerpt({ source, span }: { source: Source; span: Span }) {
   const meta = source.corpus!;
   const details = [meta.author_display, meta.doc_type, meta.year ? String(meta.year) : null].filter(Boolean).join(" · ");
   return <article className={reportStyles.excerpt}>
-    <div className={reportStyles.excerptHead}><h4>{meta.title} <Badge variant="accent" onLight icon={<IconDatabase />}>{t("internalCorpusBadge")}</Badge></h4></div>
+    <div className={reportStyles.excerptHead}><h4>{meta.title} <Badge variant="accent" icon={<IconDatabase />}>{t("internalCorpusBadge")}</Badge></h4></div>
     <div className={reportStyles.excerptBody}>
       <p className={pageStyles.muted}>{details || t("noMetadata")}{meta.source_note ? ` · ${meta.source_note}` : ""}</p>
       <p className={pageStyles.muted}>{place(span.location, t)}</p>
       {source.restricted
-        ? <Alert variant="warning" onLight>{source.restriction_reason || t("restrictedFallback")}</Alert>
+        ? <Alert variant="warning">{source.restriction_reason || t("restrictedFallback")}</Alert>
         : span.budget_exhausted
-        ? <Alert variant="warning" onLight>{span.budget_exhausted_reason || t("budgetExhaustedFallback")}</Alert>
+        ? <Alert variant="warning">{span.budget_exhausted_reason || t("budgetExhaustedFallback")}</Alert>
         : <>
           <p className={reportStyles.text}>
             {span.excerpt?.before ? "…" : ""}{span.excerpt?.before ?? ""}
@@ -180,21 +180,21 @@ export default function ReportView({ report }: { report: Report }) {
     : <Excerpt document={activeSource} span={activeMatchData.source} />);
   const documentPanel = activeMatchData && <Excerpt document={report.document} span={activeMatchData.document} />;
 
-  return <section className={reportStyles.sheet} aria-labelledby="result-title" data-surface="light">
+  return <section className={reportStyles.sheet} aria-labelledby="result-title">
     <div className={reportStyles.sheetHead}>
       <div className={pageStyles.sectionHeading} style={{ marginBottom: 0 }}>
-        <h2 id="result-title" style={{ color: "var(--ink-on-light)" }}>{tNav("reportTitle")}</h2>
-        <Badge variant="neutral" onLight>{t("sourcesBadge", { count: report.sources.length })}</Badge>
+        <h2 id="result-title" style={{ color: "var(--text-1)" }}>{tNav("reportTitle")}</h2>
+        <Badge variant="neutral">{t("sourcesBadge", { count: report.sources.length })}</Badge>
       </div>
       <p className={reportStyles.meta}>{t("savedAt", { date: new Date(report.created_at).toLocaleString(locale) })}</p>
 
       <div className={reportStyles.headlineNumbers}>
         <div className={reportStyles.headlineStat}>
-          <span className={reportStyles.headlineValue} style={{ color: "var(--accent-ink-on-soft)" }}>{percent(report.coverage_percent, locale)}</span>
+          <span className={reportStyles.headlineValue} style={{ color: "var(--accent)" }}>{percent(report.coverage_percent, locale)}</span>
           <span className={reportStyles.headlineLabel}>{t("coveredLabel")}</span>
         </div>
         <div className={reportStyles.headlineStat}>
-          <span className={reportStyles.headlineValue} style={{ color: "var(--ink-on-light-muted)" }}>{percent(remaining, locale)}</span>
+          <span className={reportStyles.headlineValue} style={{ color: "var(--text-2)" }}>{percent(remaining, locale)}</span>
           <span className={reportStyles.headlineLabel}>{t("remainingLabel")}</span>
         </div>
       </div>
@@ -204,7 +204,7 @@ export default function ReportView({ report }: { report: Report }) {
       </p>
 
       <div style={{ marginTop: "var(--sp-5)" }}>
-        <Alert variant="info" onLight>
+        <Alert variant="info">
           {t("systemNote")}
         </Alert>
       </div>
@@ -229,7 +229,7 @@ export default function ReportView({ report }: { report: Report }) {
                       }}>
                       <span className={reportStyles.sourceName}>
                         <span className={reportStyles.sourceDot} style={{ background: sourceColor(index).solid }} aria-hidden="true" />
-                        {breakableName(source.name)}{source.corpus && <Badge variant="accent" onLight icon={<IconDatabase />}>{t("corpusBadge")}</Badge>}
+                        {breakableName(source.name)}{source.corpus && <Badge variant="accent" icon={<IconDatabase />}>{t("corpusBadge")}</Badge>}
                       </span>
                       <span>{authorYear}</span>
                       <span className={reportStyles.sourcePct}>{percent(source.coverage_percent, locale)}</span>
@@ -241,18 +241,18 @@ export default function ReportView({ report }: { report: Report }) {
             </div>
             {selectedSource !== null && <button type="button" className={reportStyles.resetFilter} onClick={() => selectSource(selectedSource)}>{t("showAllSourcesButton")}</button>}
           </>
-        : <Alert variant="info" onLight>{t("noMatchesFound")}</Alert>}
+        : <Alert variant="info">{t("noMatchesFound")}</Alert>}
 
       <div className={reportStyles.docSection}>
         <div className={reportStyles.docNav}>
           <h3 className={reportStyles.sectionTitle} style={{ margin: 0 }}>
-            {t("checkedDocumentHeading")} <Badge variant="neutral" onLight>{t("matchesFoundBadge", { count: visibleSpans.length })}</Badge>
+            {t("checkedDocumentHeading")} <Badge variant="neutral">{t("matchesFoundBadge", { count: visibleSpans.length })}</Badge>
           </h3>
           <div className={reportStyles.docNavButtons}>
-            <IconButton label={t("prevMatchLabel")} onLight icon={<IconChevronRight className={reportStyles.chevronPrev} />}
+            <IconButton label={t("prevMatchLabel")} icon={<IconChevronRight className={reportStyles.chevronPrev} />}
               disabled={!visibleSpans.length} onClick={() => goTo(activeSpan - 1)} />
             <span className={reportStyles.docNavCount}>{activeSpan >= 0 ? `${activeSpan + 1} / ${visibleSpans.length}` : `— / ${visibleSpans.length}`}</span>
-            <IconButton label={t("nextMatchLabel")} onLight icon={<IconChevronRight className={reportStyles.chevronNext} />}
+            <IconButton label={t("nextMatchLabel")} icon={<IconChevronRight className={reportStyles.chevronNext} />}
               disabled={!visibleSpans.length} onClick={() => goTo(activeSpan + 1)} />
           </div>
         </div>
@@ -265,16 +265,16 @@ export default function ReportView({ report }: { report: Report }) {
         {activeMatchData && activeMatch && <div className={reportStyles.pairedPanel}>
           <div className={reportStyles.pairedPanelHead}>
             <h4>{t("matchDetailHeading", { index: activeSpan + 1 })}</h4>
-            <IconButton label={t("closeLabel")} onLight icon={<IconX />} onClick={closePanel} />
+            <IconButton label={t("closeLabel")} icon={<IconX />} onClick={closePanel} />
           </div>
           <Crossfade id={`${activeMatch.sourceIndex}-${activeMatch.matchIndex}`}>
-            <p className={pageStyles.muted} style={{ color: "var(--ink-on-light-muted)" }}>
+            <p className={pageStyles.muted} style={{ color: "var(--text-2)" }}>
               {activeMatchData.method === "exact" ? t("methodExactNote") : t("methodShingleNote")}
             </p>
             {isDesktop
               ? <div className={reportStyles.excerptGrid} style={{ marginTop: "var(--sp-3)" }}>{documentPanel}{sourcePanel}</div>
               : <div style={{ marginTop: "var(--sp-3)" }}>
-                  <Tabs onLight active={mobilePane} onChange={id => setMobilePane(id as "document" | "source")} ariaLabel={t("viewingLabel")}
+                  <Tabs active={mobilePane} onChange={id => setMobilePane(id as "document" | "source")} ariaLabel={t("viewingLabel")}
                     items={[{ id: "document", label: t("documentTab") }, { id: "source", label: t("sourceTab") }]} />
                   <div style={{ marginTop: "var(--sp-3)" }}>{mobilePane === "document" ? documentPanel : sourcePanel}</div>
                 </div>}

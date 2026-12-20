@@ -5,7 +5,7 @@ import { IconButton } from "./primitives";
 import styles from "./ui.module.css";
 const MIB = 1024 * 1024;
 
-function iconFor(name: string) {
+export function iconFor(name: string) {
   if (/\.docx$/i.test(name)) return <IconFileDocx />;
   if (/\.pdf$/i.test(name)) return <IconFilePdf />;
   return <IconFile />;

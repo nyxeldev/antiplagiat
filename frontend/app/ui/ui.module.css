@@ -67,7 +67,11 @@
 .onLight .inputToggle { color: var(--ink-on-light-faint); }
 .onLight .inputToggle:hover { color: var(--ink-on-light); }
 
-.select { appearance: none; background-image: none; padding-inline-end: 2.25rem; cursor: pointer; }
+.searchIcon { position: absolute; inset-inline-start: 0.85rem; width: 1.1rem; height: 1.1rem; color: var(--text-3); pointer-events: none; }
+.onLight .searchIcon { color: var(--ink-on-light-faint); }
+.inputWithIcon { padding-inline-start: 2.5rem; }
+
+.select { appearance: none; background-image: none; padding-inline-end: 2.25rem; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .selectWrap { position: relative; }
 .selectChevron { position: absolute; inset-inline-end: 0.8rem; top: 50%; transform: translateY(-50%); width: 1rem; height: 1rem; color: var(--text-3); pointer-events: none; }
 .onLight .selectChevron { color: var(--ink-on-light-faint); }
