@@ -78,6 +78,12 @@ RESTRICTED_REASON = "Muallif matn ko‘rsatilishini cheklagan."
 # rather than a second purge path.
 REVIEW_STATUSES = ("pending", "approved", "rejected")
 PAGE_SIZE = 20
+# roles-phase1 2-bosqich kengaytmasi: admin/super_admin panelida kafedra
+# bo'yicha ko'rinishni so'rashda "umumiy" (kafedrasiz) bo'limni tanlash uchun
+# sentinel -- haqiqiy kafedra identifikatori hech qachon bu qiymatga teng
+# bo'la olmaydi (UUID), shu sababli chalkashlik yo'q. manager_scope() ga
+# qarang.
+UMUMIY_SCOPE = "umumiy"
 
 
 class CorpusError(ServiceError):
@@ -161,7 +167,7 @@ def metadata_errors(metadata):
 
 def add_document(metadata, extracted, uploaded_by, raw_bytes, config=None,
                  chunk_tokens=CHUNK_TOKENS, overlap_tokens=CHUNK_OVERLAP_TOKENS, document_id=None,
-                 review_status="approved", kafedra_id=None):
+                 review_status="approved", kafedra_id=None, fan_id=None):
     """Store one already extracted document together with its retrieval chunks.
 
     document_id defaults to a fresh random uuid4, as before. The retrieval
@@ -182,6 +188,10 @@ def add_document(metadata, extracted, uploaded_by, raw_bytes, config=None,
     "frozen" into the document, not re-derived later if the uploader's own
     kafedra_id later changes. None means the document is "umumiy" (shared),
     visible to every kafedra_mudiri regardless of their own kafedra.
+
+    fan_id (subject tag) has no such trust rule -- unlike kafedra_id, it is
+    not a permission boundary, so the calling endpoint passes whatever the
+    uploader themselves picked (see resolve_upload_fan_id()).
     """
     problems = metadata_errors(metadata)
     if problems:
@@ -197,7 +207,7 @@ def add_document(metadata, extracted, uploaded_by, raw_bytes, config=None,
            uploaded_by, str(metadata.get("original_filename", "") or extracted.get("name", "")),
            digest_text(raw_bytes), extracted["text"], NORMALIZATION_VERSION,
            len(extracted["text"]), len(tokens), Jsonb(extracted["segments"]),
-           metadata.get("visibility") or "excerpt", review_status, kafedra_id)
+           metadata.get("visibility") or "excerpt", review_status, kafedra_id, fan_id)
     with database(config) as conn:
         # Handled inside the transaction: database() turns any psycopg.Error into a
         # generic 503, so a duplicate must be classified before it escapes.
@@ -206,8 +216,8 @@ def add_document(metadata, extracted, uploaded_by, raw_bytes, config=None,
                 "INSERT INTO antiplagiat.corpus_documents(id,title,author_display,doc_type,year,"
                 "language_hint,source_note,permission_basis,uploaded_by_user_id,original_filename,"
                 "content_sha256,extracted_text,extraction_policy,char_count,token_count,segments,"
-                "visibility,review_status,kafedra_id)"
-                " VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)", row)
+                "visibility,review_status,kafedra_id,fan_id)"
+                " VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)", row)
             conn.cursor().executemany(
                 "INSERT INTO antiplagiat.corpus_chunks(id,corpus_document_id,chunk_index,char_start,"
                 "char_end,token_start,token_end,chunk_text,chunk_text_uz_latin_v3)"
@@ -223,30 +233,111 @@ def add_document(metadata, extracted, uploaded_by, raw_bytes, config=None,
             "char_count": len(extracted["text"]), "review_status": review_status}
 
 
-def manager_scope(user):
+def manager_scope(user, kafedra_id=None):
     """kafedra_mudiri is restricted to its own kafedra plus kafedrasiz
     ("umumiy", kafedra_id IS NULL) documents; admin/super_admin stay
-    unrestricted, same as before roles-phase1 Sect.19. Splat the result into
-    list_documents()/get_document()/withdraw()/approve()/reject()'s
-    scope_active/scope_kafedra_id keywords.
+    unrestricted BY DEFAULT, same as before roles-phase1 Sect.19. Splat the
+    result into list_documents()/get_document()/withdraw()/approve()/
+    reject()'s scope_active/scope_kafedra_id keywords.
+
+    kafedra_id (roles-phase1 2-bosqich kengaytmasi, admin panelidagi kafedra
+    bo'yicha ko'rish): admin/super_admin uchun ixtiyoriy, aniq skop so'rovi --
+    ular kafedra_mudiri ko'radigan AYNAN BIR XIL skoplangan ko'rinishni,
+    o'zlari tanlagan bitta kafedra (yoki UMUMIY_SCOPE orqali kafedrasiz
+    "umumiy" bo'lim) bo'yicha oladi. kafedra_mudiri uchun bu parametr har
+    doim e'tiborsiz qoldiriladi -- mijoz tomonidan yuborilgan qiymatga
+    ishonib o'z kafedrasidan chetga chiqishga yo'l qo'yilmaydi.
     """
     if user.get("role") == "kafedra_mudiri":
         return {"scope_active": True, "scope_kafedra_id": user.get("kafedra_id")}
-    return {}
+    if kafedra_id is None:
+        return {}
+    if kafedra_id == UMUMIY_SCOPE:
+        return {"scope_active": True, "scope_kafedra_id": None}
+    try:
+        return {"scope_active": True, "scope_kafedra_id": str(uuid.UUID(str(kafedra_id)))}
+    except (ValueError, TypeError, AttributeError):
+        raise CorpusError("corpus_filter", "Kafedra identifikatori noto‘g‘ri.", 400) from None
+
+
+def resolve_upload_kafedra_id(user, raw_kafedra_id=None):
+    """Which kafedra_id a newly uploaded document should be frozen with.
+
+    kafedra_mudiri/ustoz: the uploader's OWN kafedra_id always wins --
+    raw_kafedra_id (a client-controlled upload field) is never trusted, same
+    guarantee manager_scope() already makes for the listing's query param.
+
+    admin/super_admin: have no kafedra_id of their own (always NULL), so an
+    explicit, optional raw_kafedra_id picks where the document lands -- a
+    real kafedra UUID, or UMUMIY_SCOPE/empty for kafedrasiz -- validated the
+    same way manager_scope() validates its own kafedra_id parameter.
+    """
+    if user.get("role") not in ("admin", "super_admin"):
+        return user.get("kafedra_id")
+    raw = (raw_kafedra_id or "").strip()
+    if not raw or raw == UMUMIY_SCOPE:
+        return None
+    try:
+        return str(uuid.UUID(raw))
+    except (ValueError, TypeError, AttributeError):
+        raise CorpusError("corpus_metadata", "Kafedra identifikatori noto‘g‘ri.", 400) from None
+
+
+def resolve_upload_fan_id(raw_fan_id=None):
+    """Which fan_id (subject tag) a newly uploaded document carries. Unlike
+    resolve_upload_kafedra_id(), there is no role branch at all -- fan isn't
+    a permission boundary, so every uploader (admin, kafedra_mudiri, ustoz)
+    may freely set any fan_id, including none/UMUMIY_SCOPE for "no subject
+    assigned"."""
+    raw = (raw_fan_id or "").strip()
+    if not raw or raw == UMUMIY_SCOPE:
+        return None
+    try:
+        return str(uuid.UUID(raw))
+    except (ValueError, TypeError, AttributeError):
+        raise CorpusError("corpus_metadata", "Fan identifikatori noto‘g‘ri.", 400) from None
 
 
 def list_documents(page=1, status="active", config=None, *, review_status=None, uploaded_by=None,
-                   scope_active=False, scope_kafedra_id=None):
+                   scope_active=False, scope_kafedra_id=None, q=None, fan_id=None):
     """review_status and uploaded_by are additional, optional filters (None =
     unfiltered, backward compatible with every existing positional call).
     The moderation queue passes review_status="pending"; a teacher's own
     submissions view passes uploaded_by=<their id> so they never see another
     teacher's submissions.
 
+    q (optional): case-insensitive substring match against title or
+    author_display -- was previously done client-side over only the current
+    page's already-fetched items (frontend/app/[locale]/corpus/page.tsx), so a
+    match outside the visible page was silently missed. Searching server-side
+    across the whole filtered set fixes that.
+
     scope_active/scope_kafedra_id (roles-phase1 Sect.19): when scope_active is
     True, only documents whose kafedra_id matches scope_kafedra_id OR is NULL
     ("umumiy") are returned -- see manager_scope(). scope_active defaults to
     False (unfiltered), so every existing caller/test is unaffected.
+
+    Each item also carries uploaded_by_username/uploaded_by_full_name (LEFT
+    JOIN -- never absent, since accounts are only ever disabled, never hard
+    deleted, but LEFT rather than INNER all the same so a listing can never
+    be silently shortened by a join). roles-phase1 2-bosqich kengaytmasi:
+    kafedra_mudiri/admin's `/corpus` ko'rinishi endi manbalarni shu ustoz
+    nomi bo'yicha guruhlaydi (frontend), shu uchun qo'shildi -- avval faqat
+    `uploaded_by_user_id` (xom uuid) bor edi.
+
+    Each item also carries kafedra_nomi/fan_nomi (LEFT JOIN against
+    antiplagiat.kafedra/antiplagiat.fan, same pattern as manage.py's
+    search_users()) -- needed once admin/super_admin can view every kafedra
+    combined (unscoped), so a row stays identifiable by department; None
+    for a kafedrasiz ("umumiy") document or one with no fan tagged. Both
+    are {"uz","ru","en","ar"} objects -- this backend stays locale-agnostic
+    (see backend/admin_api.py's _nomi_object()), the frontend picks which
+    variant to show.
+
+    fan_id (optional, no scoping/trust semantics -- see
+    resolve_upload_fan_id()): None leaves fan unfiltered; UMUMIY_SCOPE
+    matches only documents with no fan tagged; any other value is an exact
+    fan_id match.
     """
     # Validated here so a direct call behaves the same as one routed by FastAPI.
     if status not in ("active", "withdrawn", "all"):
@@ -258,31 +349,74 @@ def list_documents(page=1, status="active", config=None, *, review_status=None, 
     except (TypeError, ValueError):
         page = 1
     offset = (page - 1) * PAGE_SIZE
+    needle = f"%{q}%" if q else None
+    if fan_id is None:
+        fan_filter_active, fan_filter_is_null, fan_filter_id = False, False, None
+    elif fan_id == UMUMIY_SCOPE:
+        fan_filter_active, fan_filter_is_null, fan_filter_id = True, True, None
+    else:
+        try:
+            fan_filter_id = str(uuid.UUID(str(fan_id)))
+        except (ValueError, TypeError, AttributeError):
+            raise CorpusError("corpus_filter", "Fan identifikatori noto‘g‘ri.", 400) from None
+        fan_filter_active, fan_filter_is_null = True, False
     with database(config) as conn:
         rows = conn.execute(
-            "SELECT id,title,author_display,doc_type,year,language_hint,source_note,permission_basis,"
-            "original_filename,content_sha256,char_count,token_count,status,review_status,"
-            "rejection_reason,uploaded_by_user_id,kafedra_id,created_at,withdrawn_at"
-            " FROM antiplagiat.corpus_documents WHERE (%s='all' OR status=%s)"
-            " AND (%s::text IS NULL OR review_status=%s) AND (%s::uuid IS NULL OR uploaded_by_user_id=%s)"
-            " AND (NOT %s OR kafedra_id=%s OR kafedra_id IS NULL)"
-            " ORDER BY created_at DESC,id DESC LIMIT %s OFFSET %s",
+            "SELECT d.id,d.title,d.author_display,d.doc_type,d.year,d.language_hint,d.source_note,"
+            "d.permission_basis,d.original_filename,d.content_sha256,d.char_count,d.token_count,d.status,"
+            "d.review_status,d.rejection_reason,d.uploaded_by_user_id,d.kafedra_id,d.fan_id,d.created_at,d.withdrawn_at,"
+            "u.username AS uploaded_by_username,u.full_name AS uploaded_by_full_name,"
+            "k.nomi AS kafedra_nomi_uz,k.nomi_ru AS kafedra_nomi_ru,k.nomi_en AS kafedra_nomi_en,k.nomi_ar AS kafedra_nomi_ar,"
+            "f.nomi AS fan_nomi_uz,f.nomi_ru AS fan_nomi_ru,f.nomi_en AS fan_nomi_en,f.nomi_ar AS fan_nomi_ar"
+            " FROM antiplagiat.corpus_documents d LEFT JOIN antiplagiat.users u ON u.id=d.uploaded_by_user_id"
+            " LEFT JOIN antiplagiat.kafedra k ON k.id=d.kafedra_id"
+            " LEFT JOIN antiplagiat.fan f ON f.id=d.fan_id"
+            " WHERE (%s='all' OR d.status=%s)"
+            " AND (%s::text IS NULL OR d.review_status=%s) AND (%s::uuid IS NULL OR d.uploaded_by_user_id=%s)"
+            " AND (NOT %s OR d.kafedra_id=%s OR d.kafedra_id IS NULL)"
+            " AND (%s::text IS NULL OR d.title ILIKE %s OR d.author_display ILIKE %s)"
+            " AND (NOT %s OR (%s AND d.fan_id IS NULL) OR (NOT %s AND d.fan_id=%s))"
+            " ORDER BY d.created_at DESC,d.id DESC LIMIT %s OFFSET %s",
             (status, status, review_status, review_status, uploaded_by, uploaded_by,
-             scope_active, scope_kafedra_id, PAGE_SIZE + 1, offset)).fetchall()
-    return {"page": page, "has_next": len(rows) > PAGE_SIZE,
-            "items": [{**r, "id": str(r["id"]), "uploaded_by_user_id": str(r["uploaded_by_user_id"]),
-                       "kafedra_id": str(r["kafedra_id"]) if r["kafedra_id"] else None,
-                       "created_at": r["created_at"].isoformat(),
-                       "withdrawn_at": r["withdrawn_at"].isoformat() if r["withdrawn_at"] else None}
-                      for r in rows[:PAGE_SIZE]]}
+             scope_active, scope_kafedra_id, needle, needle, needle,
+             fan_filter_active, fan_filter_is_null, fan_filter_is_null, fan_filter_id,
+             PAGE_SIZE + 1, offset)).fetchall()
+    items = []
+    for r in rows[:PAGE_SIZE]:
+        item = {k: v for k, v in r.items() if k not in
+                ("kafedra_nomi_uz", "kafedra_nomi_ru", "kafedra_nomi_en", "kafedra_nomi_ar",
+                 "fan_nomi_uz", "fan_nomi_ru", "fan_nomi_en", "fan_nomi_ar")}
+        item["id"] = str(r["id"])
+        item["uploaded_by_user_id"] = str(r["uploaded_by_user_id"])
+        item["kafedra_id"] = str(r["kafedra_id"]) if r["kafedra_id"] else None
+        item["fan_id"] = str(r["fan_id"]) if r["fan_id"] else None
+        item["created_at"] = r["created_at"].isoformat()
+        item["withdrawn_at"] = r["withdrawn_at"].isoformat() if r["withdrawn_at"] else None
+        item["kafedra_nomi"] = ({"uz": r["kafedra_nomi_uz"], "ru": r["kafedra_nomi_ru"],
+                                 "en": r["kafedra_nomi_en"], "ar": r["kafedra_nomi_ar"]}
+                                if r["kafedra_nomi_uz"] else None)
+        item["fan_nomi"] = ({"uz": r["fan_nomi_uz"], "ru": r["fan_nomi_ru"],
+                             "en": r["fan_nomi_en"], "ar": r["fan_nomi_ar"]}
+                            if r["fan_nomi_uz"] else None)
+        items.append(item)
+    return {"page": page, "has_next": len(rows) > PAGE_SIZE, "items": items}
 
 
-def withdraw(document_id, config=None, *, scope_active=False, scope_kafedra_id=None):
+def withdraw(document_id, config=None, *, scope_active=False, scope_kafedra_id=None,
+             scope_owner=None, scope_pending_only=False):
     """Take a document out of retrieval and purge its stored text.
 
     scope_active/scope_kafedra_id (roles-phase1 Sect.19): see manager_scope().
     A kafedra_mudiri outside the document's kafedra gets the same 404 as a
     genuinely missing id -- scoping never reveals that a document exists.
+
+    scope_owner/scope_pending_only (roles-phase1 Sect.22): a teacher
+    cancelling their OWN still-pending submission (corpus_api.py's
+    /corpus/submissions/{id}/cancel) passes scope_owner=<their id> and
+    scope_pending_only=True -- restricts this call to rows they themselves
+    uploaded AND that no manager has reviewed yet, so it can never be used
+    to pull down someone else's document or one already admitted into the
+    shared corpus.
     """
     try:
         document_id = str(uuid.UUID(str(document_id)))
@@ -292,8 +426,11 @@ def withdraw(document_id, config=None, *, scope_active=False, scope_kafedra_id=N
         row = conn.execute(
             "UPDATE antiplagiat.corpus_documents SET status='withdrawn',withdrawn_at=now(),"
             "updated_at=now(),extracted_text=NULL WHERE id=%s AND status='active'"
-            " AND (NOT %s OR kafedra_id=%s OR kafedra_id IS NULL) RETURNING id,title",
-            (document_id, scope_active, scope_kafedra_id)).fetchone()
+            " AND (NOT %s OR kafedra_id=%s OR kafedra_id IS NULL)"
+            " AND (%s::uuid IS NULL OR uploaded_by_user_id=%s)"
+            " AND (NOT %s OR review_status='pending') RETURNING id,title",
+            (document_id, scope_active, scope_kafedra_id, scope_owner, scope_owner,
+             scope_pending_only)).fetchone()
         if not row:
             raise CorpusError("corpus_not_found", "Korpus hujjati topilmadi yoki allaqachon chiqarilgan.", 404)
         conn.execute("UPDATE antiplagiat.corpus_chunks SET chunk_text='',chunk_text_uz_latin_v3=''"

@@ -1,0 +1,109 @@
+.root {
+  position: relative;
+  display: inline-block;
+}
+
+.trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.4rem 0.6rem;
+  border-radius: var(--r-pill);
+  border: 1px solid var(--border-1);
+  background: var(--surface-2);
+  color: var(--text-1);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  cursor: pointer;
+  transition: background var(--dur-base) var(--ease), border-color var(--dur-base) var(--ease);
+}
+.trigger:hover { background: var(--surface-3); }
+.trigger[aria-expanded="true"] { border-color: var(--accent); }
+
+.triggerCompact {
+  width: 2.5rem;
+  height: 2.5rem;
+  padding: 0;
+  justify-content: center;
+}
+
+/* Stacked one-per-row in the sidebar (see shell.module.css's .settingsRow)
+   instead of the inline pill's default hug-content width, so the label has
+   room to sit next to the chevron instead of the two crowding each other. */
+.triggerFull {
+  width: 100%;
+  justify-content: space-between;
+}
+
+.triggerIcon {
+  width: 1rem;
+  height: 1rem;
+  flex: none;
+  color: var(--accent);
+}
+
+.chevron {
+  width: 0.85rem;
+  height: 0.85rem;
+  flex: none;
+  color: var(--text-3);
+  transition: transform var(--dur-base) var(--ease);
+}
+.chevron[data-open] { transform: rotate(180deg); }
+
+.menu {
+  position: absolute;
+  inset-inline-end: 0;
+  top: calc(100% + 0.4rem);
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  min-width: 10rem;
+  padding: 0.35rem;
+  border-radius: var(--r-lg);
+  border: 1px solid var(--border-1);
+  background: var(--surface-2);
+  box-shadow: var(--shadow-lg);
+}
+.menu[data-placement="above"] {
+  top: auto;
+  bottom: calc(100% + 0.4rem);
+}
+/* A compact (icon-only) trigger that sits at the screen's start edge (the
+   collapsed desktop sidebar rail) would push a 10rem-wide end-anchored menu
+   off that rail's outer edge -- anchor to the trigger's start edge instead,
+   so it opens toward the main content area where there's room. A compact
+   trigger near the screen's END edge (the mobile topbar) needs the opposite:
+   keep the default end-anchor there, or the menu runs off the viewport.
+   Opt in explicitly per placement instead of inferring it from `compact`. */
+.root[data-anchor-start="true"] .menu {
+  inset-inline-start: 0;
+  inset-inline-end: auto;
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  width: 100%;
+  padding: 0.45rem 0.6rem;
+  border: none;
+  background: none;
+  border-radius: var(--r-md);
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  text-align: start;
+  cursor: pointer;
+  transition: background var(--dur-base) var(--ease), color var(--dur-base) var(--ease);
+}
+.item:hover { background: var(--surface-3); color: var(--text-1); }
+.item[data-active="true"] { color: var(--accent); background: var(--accent-soft); }
+
+.itemIcon { width: 1.05rem; height: 1.05rem; flex: none; }
+.itemCheck { width: 0.9rem; height: 0.9rem; flex: none; margin-inline-start: auto; color: var(--accent); }
+
+@media (prefers-reduced-motion: reduce) {
+  .chevron { transition: none; }
+}

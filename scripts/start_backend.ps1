@@ -1,7 +1,7 @@
 param([int]$Port = 8000, [string]$Origin = 'http://127.0.0.1:3000')
 $ErrorActionPreference = 'Stop'
 Set-Location (Split-Path -Parent $PSScriptRoot)
-$names = @('ANTIPLAGIAT_DB_HOST','ANTIPLAGIAT_DB_PORT','ANTIPLAGIAT_DB_NAME','ANTIPLAGIAT_DB_USER','ANTIPLAGIAT_DB_PASSWORD','ANTIPLAGIAT_PUBLIC_ORIGIN')
+$names = @('ANTIPLAGIAT_DB_HOST','ANTIPLAGIAT_DB_PORT','ANTIPLAGIAT_DB_NAME','ANTIPLAGIAT_DB_USER','ANTIPLAGIAT_DB_PASSWORD','ANTIPLAGIAT_PUBLIC_ORIGIN','ANTIPLAGIAT_DEEPL_API_KEY')
 $previous = @{}
 foreach ($name in $names) { $previous[$name] = [Environment]::GetEnvironmentVariable($name, 'Process') }
 try {
@@ -16,6 +16,13 @@ try {
     try { $env:ANTIPLAGIAT_DB_PASSWORD = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($pointer) }
     finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($pointer); $secret.Dispose() }
     $env:ANTIPLAGIAT_PUBLIC_ORIGIN = $Origin
+    # Optional -- only backs the admin panel's "Avtomatik tarjima" button
+    # (backend/translation.py); leave blank to skip, the rest of the app is
+    # unaffected either way.
+    $deeplSecret = Read-Host 'DeepL API kaliti (ixtiyoriy, bo‘sh qoldirsa tarjima o‘chiq qoladi)' -AsSecureString
+    $deeplPointer = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($deeplSecret)
+    try { $env:ANTIPLAGIAT_DEEPL_API_KEY = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($deeplPointer) }
+    finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($deeplPointer); $deeplSecret.Dispose() }
     & .\.venv\Scripts\python.exe -m uvicorn backend.main:app --host 127.0.0.1 --port $Port --no-access-log
 }
 finally {

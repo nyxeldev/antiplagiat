@@ -17,8 +17,8 @@ from python_multipart.multipart import parse_options_header
 from starlette.concurrency import run_in_threadpool
 from starlette.requests import ClientDisconnect
 
-from backend import auth, corpus, rate_limit
-from backend.comparison.policy import ComparisonError, MAX_FILE_BYTES, UPLOAD_SECONDS
+from backend import auth, corpus, ocr, rate_limit, subjects
+from backend.comparison.policy import ComparisonError, MAX_FILE_BYTES, OCR_CONCURRENCY, UPLOAD_SECONDS
 from backend.comparison.runner import run_worker
 from backend.persistence import ServiceError
 
@@ -27,7 +27,8 @@ HEADERS = {"Cache-Control": "no-store"}
 gate = threading.Lock()  # One corpus ingest at a time; the worker is single use.
 MAX_CORPUS_BODY_BYTES = MAX_FILE_BYTES + 64 * 1024
 TEXT_FIELDS = ("title", "author_display", "doc_type", "year", "language_hint",
-               "source_note", "permission_basis", "visibility")
+               "source_note", "permission_basis", "visibility", "kafedra_id", "fan_id",
+               "ocr_requested")
 
 
 class CorpusUpload:
@@ -85,8 +86,8 @@ class CorpusUpload:
             name = "".join(c for c in name if not unicodedata.category(c).startswith("C"))
             if not name or len(name) > 200:
                 raise ComparisonError("filename", "Fayl nomi bo‘sh yoki juda uzun.", 400)
-            if Path(name).suffix.lower() not in (".txt", ".pdf", ".docx"):
-                raise ComparisonError("unsupported", "Faqat TXT, DOCX va PDF qabul qilinadi.", 415, name)
+            if Path(name).suffix.lower() not in (".txt", ".pdf", ".docx", ".pptx"):
+                raise ComparisonError("unsupported", "Faqat TXT, DOCX, PPTX va PDF qabul qilinadi.", 415, name)
             self.name = name
             self.stream = (self.folder / "corpus-upload").open("xb")
             self.role = "file"
@@ -99,7 +100,7 @@ class CorpusUpload:
         if self.role == "file":
             self.file_size += end - start
             if self.file_size > MAX_FILE_BYTES:
-                raise ComparisonError("file_limit", "Bitta fayl 10 MiB dan oshmasligi kerak.", 413)
+                raise ComparisonError("file_limit", "Bitta fayl 100 MiB dan oshmasligi kerak.", 413)
             self.stream.write(data[start:end])
         elif self.role:
             self.text.extend(data[start:end])
@@ -126,8 +127,9 @@ class CorpusUpload:
         if not self.finished or self.stream is not None or not self.name:
             raise ComparisonError("incomplete_upload", "Fayl yuklash to‘liq tugamadi.", 400)
         year = self.fields.get("year", "").strip()
-        metadata = {k: self.fields.get(k, "") for k in TEXT_FIELDS if k != "year"}
+        metadata = {k: self.fields.get(k, "") for k in TEXT_FIELDS if k not in ("year", "ocr_requested")}
         metadata["original_filename"] = self.name
+        self.ocr_requested = self.fields.get("ocr_requested", "").strip().lower() in ("1", "true", "on")
         if year:
             if not year.isdecimal() or len(year) > 4:
                 raise ComparisonError("corpus_metadata", "Yil butun son bo‘lishi kerak.", 400)
@@ -142,20 +144,42 @@ class CorpusUpload:
             self.stream = None
 
 
-def ingest(folder, name, metadata, uploaded_by, review_status="approved", kafedra_id=None):
-    """Parse in the sandboxed worker, then store the extracted text."""
-    extracted = run_worker(folder, {"mode": "extract", "items": [{"path": "corpus-upload", "name": name}]})
+def ingest(folder, name, metadata, uploaded_by, review_status="approved", kafedra_id=None, fan_id=None,
+           ocr_requested=False):
+    """Parse in the sandboxed worker, then store the extracted text.
+
+    When ocr_requested and the PDF has scanned pages, the worker returns
+    pending_ocr_pages instead of failing -- the actual Vision API call
+    happens here, in the main process, since the worker is deliberately
+    stripped of all credentials (see backend/comparison/runner.py).
+    """
+    extracted = run_worker(folder, {
+        "mode": "extract", "items": [{"path": "corpus-upload", "name": name}], "ocr_requested": ocr_requested})
     document = extracted["documents"][0]
+    if "pending_ocr_pages" in document:
+        import asyncio
+        from backend.comparison.extract import assemble_pdf_pages
+        resolved = asyncio.run(ocr.ocr_pages(document["pending_ocr_pages"], OCR_CONCURRENCY))
+        page_texts = list(document["page_texts"])
+        for page, text in resolved.items():
+            page_texts[page] = text
+        document = assemble_pdf_pages(page_texts, name)
     raw = (folder / "corpus-upload").read_bytes()
     return corpus.add_document(metadata, document, uploaded_by, raw, review_status=review_status,
-                               kafedra_id=kafedra_id)
+                               kafedra_id=kafedra_id, fan_id=fan_id)
 
 
-async def _accept_upload(request, uploaded_by, review_status, status_label, kafedra_id=None):
+async def _accept_upload(request, uploaded_by, review_status, status_label, resolve_kafedra_id, resolve_fan_id):
     """Shared by the admin/corpus_manager direct-add path and the teacher
     submission path below -- identical streaming, parsing and error
     handling; only who is storing it and what review_status/status label
     the result gets differ.
+
+    resolve_kafedra_id(metadata) -> kafedra_id / resolve_fan_id(metadata) ->
+    fan_id: called only after the multipart body is fully parsed, since a
+    client-supplied kafedra_id/fan_id (if any) only exists once metadata
+    does. See corpus.resolve_upload_kafedra_id/resolve_upload_fan_id for how
+    each caller below decides whether to honor it.
     """
     if not gate.acquire(blocking=False):
         return JSONResponse(ComparisonError("busy", "Boshqa korpus yuklash davom etmoqda.", 429).payload(), 429, headers=HEADERS)
@@ -177,7 +201,12 @@ async def _accept_upload(request, uploaded_by, review_status, status_label, kafe
                 raise ComparisonError("upload_format", "Yuklash formati buzilgan.", 400) from None
             finally:
                 upload.close()
-            stored = await run_in_threadpool(ingest, folder, upload.name, metadata, uploaded_by, review_status, kafedra_id)
+            kafedra_id = resolve_kafedra_id(metadata)
+            metadata.pop("kafedra_id", None)
+            fan_id = resolve_fan_id(metadata)
+            metadata.pop("fan_id", None)
+            stored = await run_in_threadpool(ingest, folder, upload.name, metadata, uploaded_by, review_status, kafedra_id, fan_id,
+                                             upload.ocr_requested)
         return JSONResponse({"status": status_label, **stored}, headers=HEADERS)
     except (ServiceError, ComparisonError) as error:
         if isinstance(error, ServiceError):
@@ -195,7 +224,9 @@ async def _accept_upload(request, uploaded_by, review_status, status_label, kafe
 async def add(request: Request):
     manager = await run_in_threadpool(auth.require_corpus_manager, request)
     await run_in_threadpool(rate_limit.enforce, manager["id"], "corpus")
-    return await _accept_upload(request, manager["id"], "approved", "added", manager.get("kafedra_id"))
+    return await _accept_upload(request, manager["id"], "approved", "added",
+                                lambda metadata: corpus.resolve_upload_kafedra_id(manager, metadata.get("kafedra_id")),
+                                lambda metadata: corpus.resolve_upload_fan_id(metadata.get("fan_id")))
 
 
 @router.post("/corpus/submissions")
@@ -206,7 +237,8 @@ async def submit(request: Request):
     """
     teacher = await run_in_threadpool(auth.require_teacher, request)
     await run_in_threadpool(rate_limit.enforce, teacher["id"], "corpus")
-    return await _accept_upload(request, teacher["id"], "pending", "pending", teacher.get("kafedra_id"))
+    return await _accept_upload(request, teacher["id"], "pending", "pending", lambda metadata: teacher.get("kafedra_id"),
+                                lambda metadata: corpus.resolve_upload_fan_id(metadata.get("fan_id")))
 
 
 @router.get("/corpus/submissions")
@@ -219,19 +251,59 @@ def my_submissions(request: Request, page: int = 1):
     return JSONResponse(corpus.list_documents(page, "all", uploaded_by=teacher["id"]), headers=HEADERS)
 
 
+@router.post("/corpus/submissions/{document_id}/cancel")
+def cancel_submission(request: Request, document_id: str):
+    """A teacher cancelling their own still-pending submission -- roles-phase1
+    Sect.22. Once a manager has approved/rejected it, this 404s the same as a
+    missing id (use withdraw()/reject() through the moderation queue instead).
+    """
+    teacher = auth.require_teacher(request)
+    rate_limit.enforce(teacher["id"], "corpus")
+    return JSONResponse(corpus.withdraw(document_id, scope_owner=teacher["id"], scope_pending_only=True),
+                        headers=HEADERS)
+
+
+@router.get("/corpus/fan")
+def list_fan(request: Request):
+    """Fan (subject) tanlash ro'yxati -- kafedra'dan farqli, bu doiraviy
+    ruxsat emas (xavfsizlik chegarasi emas), shuning uchun require_admin
+    o'rniga eng keng, xavfsiz tekshiruv -- require_user -- bilan ochiq:
+    har qanday autentifikatsiyalangan foydalanuvchi (ustoz ham) hujjatini
+    belgilash uchun shu ro'yxatni ko'ra oladi.
+    """
+    user = auth.require_user(request)
+    rate_limit.enforce(user["id"], "corpus")
+    rows = subjects.listing(None)
+    return JSONResponse({"items": [{"id": str(row["id"]), "qisqa_kodi": row["qisqa_kodi"],
+                                    "nomi": {"uz": row["nomi"], "ru": row["nomi_ru"],
+                                             "en": row["nomi_en"], "ar": row["nomi_ar"]}}
+                                   for row in rows]}, headers=HEADERS)
+
+
 @router.get("/corpus/documents")
-def listing(request: Request, page: int = 1, status: str = "active", review_status: str | None = None):
+def listing(request: Request, page: int = 1, status: str = "active", review_status: str | None = None,
+           kafedra_id: str | None = None, fan_id: str | None = None, q: str | None = None):
     manager = auth.require_corpus_manager(request)
     rate_limit.enforce(manager["id"], "corpus")
-    return JSONResponse(corpus.list_documents(page, status, review_status=review_status,
-                                              **corpus.manager_scope(manager)), headers=HEADERS)
+    # Withdrawn documents are only ever browsable by super_admin -- admin and
+    # kafedra_mudiri can still withdraw() an active document (see below), they
+    # just can't list/review what's already been withdrawn afterwards.
+    if status != "active" and manager.get("role") != "super_admin":
+        status = "active"
+    return JSONResponse(corpus.list_documents(page, status, review_status=review_status, q=q, fan_id=fan_id,
+                                              **corpus.manager_scope(manager, kafedra_id)), headers=HEADERS)
 
 
 @router.get("/corpus/documents/{document_id}")
 def detail(request: Request, document_id: str):
     manager = auth.require_corpus_manager(request)
     rate_limit.enforce(manager["id"], "corpus")
-    return JSONResponse(corpus.get_document(document_id, **corpus.manager_scope(manager)), headers=HEADERS)
+    document = corpus.get_document(document_id, **corpus.manager_scope(manager))
+    # Same restriction as listing() above, applied to a direct-by-id lookup --
+    # a 404, not 403, so a withdrawn id never reveals that it once existed.
+    if document["status"] == "withdrawn" and manager.get("role") != "super_admin":
+        raise corpus.CorpusError("corpus_not_found", "Korpus hujjati topilmadi.", 404)
+    return JSONResponse(document, headers=HEADERS)
 
 
 @router.post("/corpus/documents/{document_id}/withdraw")

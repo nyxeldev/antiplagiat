@@ -1,5 +1,7 @@
 "use client";
+import { useLocale, useTranslations } from "next-intl";
 import { useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { breakableName } from "../lib/breakable-name";
 import { Crossfade, Disclosure, Pop, Stagger, StaggerItem } from "./motion";
 import { useMediaQuery } from "./use-media-query";
 import { Alert, Badge, IconButton } from "./ui/primitives";
@@ -34,8 +36,15 @@ export type Report = {
   };
   excerpt_policy?: { context_chars: number; match_chars: number; report_context_budget_chars: number; note: string };
 };
-export const percent = (value: number) => `${value.toLocaleString("uz-UZ", { maximumFractionDigits: 2 })}%`;
-function place(location: Location) { return `${location.kind === "page" ? "Sahifa" : "Paragraf"} ${location.from}${location.from === location.to ? "" : `–${location.to}`}`; }
+// Numbers stay in Latin digits on every locale (numberingSystem: "latn") --
+// deliberate, so a numeric-precision report doesn't switch to Arabic-Indic
+// digits under the "ar" locale while every other digit in the app stays Latin.
+export const percent = (value: number, locale: string) =>
+  `${value.toLocaleString(locale, { maximumFractionDigits: 2, numberingSystem: "latn" })}%`;
+function place(location: Location, t: ReturnType<typeof useTranslations>) {
+  const kind = location.kind === "page" ? t("kindPage") : t("kindParagraph");
+  return `${kind} ${location.from}${location.from === location.to ? "" : `–${location.to}`}`;
+}
 
 /** N distinct hues so a reader can tell sources apart in the document view and
  * the sources table -- assigned by position only, never by how much a source
@@ -46,18 +55,19 @@ function sourceColor(index: number) { return SOURCE_PALETTE[index % SOURCE_PALET
 type FlatSpan = { sourceIndex: number; matchIndex: number; span: Span };
 
 function CorpusExcerpt({ source, span }: { source: Source; span: Span }) {
+  const t = useTranslations("report");
   // The corpus text itself is never sent; only this bounded excerpt is.
   const meta = source.corpus!;
   const details = [meta.author_display, meta.doc_type, meta.year ? String(meta.year) : null].filter(Boolean).join(" · ");
   return <article className={reportStyles.excerpt}>
-    <div className={reportStyles.excerptHead}><h4>{meta.title} <Badge variant="accent" onLight icon={<IconDatabase />}>Ichki korpus</Badge></h4></div>
+    <div className={reportStyles.excerptHead}><h4>{meta.title} <Badge variant="accent" icon={<IconDatabase />}>{t("internalCorpusBadge")}</Badge></h4></div>
     <div className={reportStyles.excerptBody}>
-      <p className={pageStyles.muted}>{details || "Metama’lumot ko‘rsatilmagan"}{meta.source_note ? ` · ${meta.source_note}` : ""}</p>
-      <p className={pageStyles.muted}>{place(span.location)}</p>
+      <p className={pageStyles.muted}>{details || t("noMetadata")}{meta.source_note ? ` · ${meta.source_note}` : ""}</p>
+      <p className={pageStyles.muted}>{place(span.location, t)}</p>
       {source.restricted
-        ? <Alert variant="warning" onLight>{source.restriction_reason || "Muallif matn ko‘rsatilishini cheklagan."}</Alert>
+        ? <Alert variant="warning">{source.restriction_reason || t("restrictedFallback")}</Alert>
         : span.budget_exhausted
-        ? <Alert variant="warning" onLight>{span.budget_exhausted_reason || "Bu hujjat uchun ko‘rsatish byudjeti tugadi."}</Alert>
+        ? <Alert variant="warning">{span.budget_exhausted_reason || t("budgetExhaustedFallback")}</Alert>
         : <>
           <p className={reportStyles.text}>
             {span.excerpt?.before ? "…" : ""}{span.excerpt?.before ?? ""}
@@ -65,21 +75,22 @@ function CorpusExcerpt({ source, span }: { source: Source; span: Span }) {
             {span.excerpt?.after ?? ""}{span.excerpt?.after ? "…" : ""}
           </p>
           <p className={pageStyles.muted}>
-            {span.match_truncated ? "Mos parcha ko‘rsatish uchun qisqartirildi. " : ""}
-            To‘liq korpus matni ko‘rsatilmaydi; faqat mos parcha va cheklangan kontekst beriladi.
+            {span.match_truncated ? t("truncatedNote") : ""}
+            {t("corpusTextNotShown")}
           </p>
         </>}
     </div>
   </article>;
 }
 function Excerpt({ document, span }: { document: Document; span: Span }) {
+  const t = useTranslations("report");
   const points = Array.from(document.text ?? "");
   return <article className={reportStyles.excerpt}>
     <div className={reportStyles.excerptHead}><h4>{document.name}</h4></div>
     <div className={reportStyles.excerptBody}>
-      <p className={pageStyles.muted}>{place(span.location)}</p>
+      <p className={pageStyles.muted}>{place(span.location, t)}</p>
       <p className={reportStyles.text}>{span.start > 120 && "…"}{points.slice(Math.max(0, span.start - 120), span.start).join("")}<mark>{points.slice(span.start, span.end).join("")}</mark>{points.slice(span.end, span.end + 120).join("")}{span.end + 120 < points.length && "…"}</p>
-      <Disclosure summary="To‘liq ajratilgan matn" summaryClassName={reportStyles.disclosureSummary}>
+      <Disclosure summary={t("fullExtractedText")} summaryClassName={reportStyles.disclosureSummary}>
         <p className={reportStyles.text} style={{ marginTop: "var(--sp-3)" }}>{points.slice(0, span.start).join("")}<mark>{points.slice(span.start, span.end).join("")}</mark>{points.slice(span.end).join("")}</p>
       </Disclosure>
     </div>
@@ -90,6 +101,7 @@ function Excerpt({ document, span }: { document: Document; span: Span }) {
  * source's color. Offsets come straight from the report -- nothing here
  * recomputes a match or a position. */
 function DocumentReading({ text, spans, activeIndex, onPick }: { text: string; spans: FlatSpan[]; activeIndex: number; onPick: (index: number) => void }) {
+  const t = useTranslations("report");
   const points = useMemo(() => Array.from(text), [text]);
   const nodes = useMemo(() => {
     const out: ReactNode[] = [];
@@ -101,7 +113,7 @@ function DocumentReading({ text, spans, activeIndex, onPick }: { text: string; s
       out.push(
         <mark key={idx} data-span-index={idx} tabIndex={0} role="button" style={style}
           className={idx === activeIndex ? `${reportStyles.docMark} ${reportStyles.docMarkActive}` : reportStyles.docMark}
-          aria-label={`${idx + 1}-mos joy`} onClick={() => onPick(idx)}
+          aria-label={t("matchAriaLabel", { index: idx + 1 })} onClick={() => onPick(idx)}
           onKeyDown={event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); onPick(idx); } }}>
           {points.slice(item.span.start, item.span.end).join("")}
         </mark>,
@@ -116,6 +128,9 @@ function DocumentReading({ text, spans, activeIndex, onPick }: { text: string; s
 }
 
 export default function ReportView({ report }: { report: Report }) {
+  const t = useTranslations("report");
+  const tNav = useTranslations("nav");
+  const locale = useLocale();
   const [selectedSource, setSelectedSource] = useState<number | null>(null);
   const [activeMatch, setActiveMatch] = useState<{ sourceIndex: number; matchIndex: number } | null>(null);
   const [activeSpan, setActiveSpan] = useState(-1);
@@ -165,43 +180,42 @@ export default function ReportView({ report }: { report: Report }) {
     : <Excerpt document={activeSource} span={activeMatchData.source} />);
   const documentPanel = activeMatchData && <Excerpt document={report.document} span={activeMatchData.document} />;
 
-  return <section className={reportStyles.sheet} aria-labelledby="result-title" data-surface="light">
+  return <section className={reportStyles.sheet} aria-labelledby="result-title">
     <div className={reportStyles.sheetHead}>
       <div className={pageStyles.sectionHeading} style={{ marginBottom: 0 }}>
-        <h2 id="result-title" style={{ color: "var(--ink-on-light)" }}>Solishtirish hisoboti</h2>
-        <Badge variant="neutral" onLight>{report.sources.length} ta manba</Badge>
+        <h2 id="result-title" style={{ color: "var(--text-1)" }}>{tNav("reportTitle")}</h2>
+        <Badge variant="neutral">{t("sourcesBadge", { count: report.sources.length })}</Badge>
       </div>
-      <p className={reportStyles.meta}>Saqlangan: {new Date(report.created_at).toLocaleString("uz-UZ")}</p>
+      <p className={reportStyles.meta}>{t("savedAt", { date: new Date(report.created_at).toLocaleString(locale) })}</p>
 
       <div className={reportStyles.headlineNumbers}>
         <div className={reportStyles.headlineStat}>
-          <span className={reportStyles.headlineValue} style={{ color: "var(--accent-ink-on-soft)" }}>{percent(report.coverage_percent)}</span>
-          <span className={reportStyles.headlineLabel}>Ko‘chirilgan</span>
+          <span className={reportStyles.headlineValue} style={{ color: "var(--accent)" }}>{percent(report.coverage_percent, locale)}</span>
+          <span className={reportStyles.headlineLabel}>{t("coveredLabel")}</span>
         </div>
         <div className={reportStyles.headlineStat}>
-          <span className={reportStyles.headlineValue} style={{ color: "var(--ink-on-light-muted)" }}>{percent(remaining)}</span>
-          <span className={reportStyles.headlineLabel}>Qolgan qism</span>
+          <span className={reportStyles.headlineValue} style={{ color: "var(--text-2)" }}>{percent(remaining, locale)}</span>
+          <span className={reportStyles.headlineLabel}>{t("remainingLabel")}</span>
         </div>
       </div>
-      <p className={reportStyles.headlineNote}>Faqat tekshirilgan {report.sources.length} ta manba bo‘yicha. Boshqa manbalar tekshirilmagan.</p>
+      <p className={reportStyles.headlineNote}>{t("headlineNote", { count: report.sources.length })}</p>
       <p className={reportStyles.headlineSentence}>
-        Hujjatning {percent(report.coverage_percent)} i tekshirilgan manbalarda topildi. {totalMatches} ta joyda, {matchedSources.length} ta hujjatdan.
+        {t("headlineSentence", { percent: percent(report.coverage_percent, locale), matches: totalMatches, sources: matchedSources.length })}
       </p>
 
       <div style={{ marginTop: "var(--sp-5)" }}>
-        <Alert variant="info" onLight>
-          Tizim so‘zlarning ustma-ust tushishini o‘lchaydi. To‘g‘ri rasmiylashtirilgan iqtibos ham hisobga kiradi.
-          Boshqa so‘zlar bilan qayta yozilgan matn topilmaydi. Yakuniy qarorni mutaxassis qabul qiladi.
+        <Alert variant="info">
+          {t("systemNote")}
         </Alert>
       </div>
     </div>
 
     <div className={reportStyles.sheetBody}>
-      <h3 className={reportStyles.sectionTitle}>Ko‘chirilgan hujjatlar</h3>
+      <h3 className={reportStyles.sectionTitle}>{t("matchedDocumentsHeading")}</h3>
       {matchedSources.length
         ? <>
             <div className={reportStyles.sourcesTable}>
-              <div className={reportStyles.sourcesHeaderRow}><span>Hujjat</span><span>Muallif / yil</span><span>Foiz</span><span>Mos joy</span></div>
+              <div className={reportStyles.sourcesHeaderRow}><span>{t("headerDoc")}</span><span>{t("headerAuthorYear")}</span><span>{t("headerPercent")}</span><span>{t("headerMatches")}</span></div>
               <Stagger>
                 {matchedSources.map(({ source, index }) => {
                   const meta = source.corpus;
@@ -215,30 +229,30 @@ export default function ReportView({ report }: { report: Report }) {
                       }}>
                       <span className={reportStyles.sourceName}>
                         <span className={reportStyles.sourceDot} style={{ background: sourceColor(index).solid }} aria-hidden="true" />
-                        {source.name}{source.corpus && <Badge variant="accent" onLight icon={<IconDatabase />}>Korpus</Badge>}
+                        {breakableName(source.name)}{source.corpus && <Badge variant="accent" icon={<IconDatabase />}>{t("corpusBadge")}</Badge>}
                       </span>
                       <span>{authorYear}</span>
-                      <span className={reportStyles.sourcePct}>{percent(source.coverage_percent)}</span>
+                      <span className={reportStyles.sourcePct}>{percent(source.coverage_percent, locale)}</span>
                       <span>{source.matches.length}</span>
                     </div>
                   </StaggerItem>;
                 })}
               </Stagger>
             </div>
-            {selectedSource !== null && <button type="button" className={reportStyles.resetFilter} onClick={() => selectSource(selectedSource)}>Barcha manbalarni ko‘rsatish</button>}
+            {selectedSource !== null && <button type="button" className={reportStyles.resetFilter} onClick={() => selectSource(selectedSource)}>{t("showAllSourcesButton")}</button>}
           </>
-        : <Alert variant="info" onLight>Tekshirilgan manbalarning birortasida kamida 5 tokenli mos parcha topilmadi.</Alert>}
+        : <Alert variant="info">{t("noMatchesFound")}</Alert>}
 
       <div className={reportStyles.docSection}>
         <div className={reportStyles.docNav}>
           <h3 className={reportStyles.sectionTitle} style={{ margin: 0 }}>
-            Tekshirilgan hujjat <Badge variant="neutral" onLight>{visibleSpans.length} ta joy topildi</Badge>
+            {t("checkedDocumentHeading")} <Badge variant="neutral">{t("matchesFoundBadge", { count: visibleSpans.length })}</Badge>
           </h3>
           <div className={reportStyles.docNavButtons}>
-            <IconButton label="Oldingi moslik" onLight icon={<IconChevronRight style={{ transform: "rotate(180deg)" }} />}
+            <IconButton label={t("prevMatchLabel")} icon={<IconChevronRight className={reportStyles.chevronPrev} />}
               disabled={!visibleSpans.length} onClick={() => goTo(activeSpan - 1)} />
             <span className={reportStyles.docNavCount}>{activeSpan >= 0 ? `${activeSpan + 1} / ${visibleSpans.length}` : `— / ${visibleSpans.length}`}</span>
-            <IconButton label="Keyingi moslik" onLight icon={<IconChevronRight />}
+            <IconButton label={t("nextMatchLabel")} icon={<IconChevronRight className={reportStyles.chevronNext} />}
               disabled={!visibleSpans.length} onClick={() => goTo(activeSpan + 1)} />
           </div>
         </div>
@@ -250,43 +264,45 @@ export default function ReportView({ report }: { report: Report }) {
       <Pop show={!!activeMatchData}>
         {activeMatchData && activeMatch && <div className={reportStyles.pairedPanel}>
           <div className={reportStyles.pairedPanelHead}>
-            <h4>{activeSpan + 1}-moslik tafsiloti</h4>
-            <IconButton label="Yopish" onLight icon={<IconX />} onClick={closePanel} />
+            <h4>{t("matchDetailHeading", { index: activeSpan + 1 })}</h4>
+            <IconButton label={t("closeLabel")} icon={<IconX />} onClick={closePanel} />
           </div>
           <Crossfade id={`${activeMatch.sourceIndex}-${activeMatch.matchIndex}`}>
-            <p className={pageStyles.muted} style={{ color: "var(--ink-on-light-muted)" }}>
-              {activeMatchData.method === "exact" ? "Original parcha belgima-belgi teng." : "Ketma-ket normalizatsiyalangan tokenlar teng; yozilish, apostrof, bo‘shliq yoki ko‘rinmas belgilar farq qilishi mumkin."}
+            <p className={pageStyles.muted} style={{ color: "var(--text-2)" }}>
+              {activeMatchData.method === "exact" ? t("methodExactNote") : t("methodShingleNote")}
             </p>
             {isDesktop
               ? <div className={reportStyles.excerptGrid} style={{ marginTop: "var(--sp-3)" }}>{documentPanel}{sourcePanel}</div>
               : <div style={{ marginTop: "var(--sp-3)" }}>
-                  <Tabs onLight active={mobilePane} onChange={id => setMobilePane(id as "document" | "source")}
-                    items={[{ id: "document", label: "Hujjat" }, { id: "source", label: "Manba" }]} />
+                  <Tabs active={mobilePane} onChange={id => setMobilePane(id as "document" | "source")} ariaLabel={t("viewingLabel")}
+                    items={[{ id: "document", label: t("documentTab") }, { id: "source", label: t("sourceTab") }]} />
                   <div style={{ marginTop: "var(--sp-3)" }}>{mobilePane === "document" ? documentPanel : sourcePanel}</div>
                 </div>}
           </Crossfade>
         </div>}
       </Pop>
 
-      <Disclosure className={reportStyles.limitations} summaryClassName={reportStyles.disclosureSummary} summary="Texnik ma’lumot">
+      <Disclosure className={reportStyles.limitations} summaryClassName={reportStyles.disclosureSummary} summary={t("technicalInfoSummary")}>
         {report.corpus?.included && <p>
-          Ichki korpusdan {report.corpus.candidates_compared} ta nomzod solishtirildi ({report.corpus.candidate_limit} limiti).
-          Limit tufayli korpusdagi barcha hujjatlar solishtirilmagan — bu to‘liq qamrov emas.
-          Nomzodlar PostgreSQL full-text qidiruvi ({report.corpus.retrieval_policy}, <code>{report.corpus.fts_configuration}</code>) bilan tanlandi; bu o‘xshashlik ko‘rsatkichi emas.
-          {report.corpus.normalization === "v3" && " O‘zbekcha qo‘shimchalarni hisobga oluvchi tajriba rejimi yoqilgan."}
+          {t.rich("corpusIncludedNote", {
+            compared: report.corpus.candidates_compared, limit: report.corpus.candidate_limit,
+            policy: report.corpus.retrieval_policy, config: report.corpus.fts_configuration,
+            code: chunks => <code>{chunks}</code>,
+          })}
+          {report.corpus.normalization === "v3" && t("morphExperimentNote")}
         </p>}
-        <p>5 tokenli shingle, kamida 5 tokenli ketma-ket moslik. Unicode NFKC, registr, apostrof variantlari va lotin harflari orasidagi U+200B/U+00AD/U+200C/U+FEFF ketma-ketligi normallashtiriladi. Siyosat: {report.parameters.normalization_version}. Algoritm: {report.parameters.algorithm_version}.</p>
+        <p>{t("algorithmNote", { policy: report.parameters.normalization_version, algo: report.parameters.algorithm_version })}</p>
         <ul>{report.limitations.map(item => <li key={item}>{item}</li>)}</ul>
         {totalMatches > 0 && <>
-          <p style={{ marginTop: "var(--sp-4)" }}>Har bir moslikning aniq joylashuvi (belgilar oralig‘i, hujjat bo‘yicha):</p>
+          <p style={{ marginTop: "var(--sp-4)" }}>{t("offsetIntro")}</p>
           <div className={reportStyles.offsetTable}>
-            <div className={reportStyles.offsetHeaderRow}><span>Manba</span><span>Joylashuv</span><span>Belgilar</span><span>Usul</span></div>
+            <div className={reportStyles.offsetHeaderRow}><span>{t("offsetHeaderSource")}</span><span>{t("offsetHeaderLocation")}</span><span>{t("offsetHeaderChars")}</span><span>{t("offsetHeaderMethod")}</span></div>
             {report.sources.flatMap((source, si) => source.matches.map((m, mi) => (
               <div className={reportStyles.offsetRow} key={`${si}-${mi}`}>
                 <span>{source.name}</span>
-                <span>{place(m.document.location)}</span>
+                <span>{place(m.document.location, t)}</span>
                 <span>[{m.document.start}, {m.document.end})</span>
-                <span>{m.method === "exact" ? "Aynan mos" : "Shingle"}</span>
+                <span>{m.method === "exact" ? t("methodExact") : t("methodShingle")}</span>
               </div>
             )))}
           </div>

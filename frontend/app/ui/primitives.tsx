@@ -1,8 +1,9 @@
 "use client";
 import { motion } from "framer-motion";
+import { useTranslations } from "next-intl";
 import { forwardRef, useId, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from "react";
 import { tap } from "../motion";
-import { IconAlertCircle, IconCheckCircle, IconChevronDown, IconEye, IconEyeOff, IconInfo, IconLoader } from "../icons";
+import { IconAlertCircle, IconCheckCircle, IconChevronDown, IconEye, IconEyeOff, IconInfo, IconLoader, IconSearch } from "../icons";
 import styles from "./ui.module.css";
 
 function cx(...parts: Array<string | false | undefined>) { return parts.filter(Boolean).join(" "); }
@@ -46,6 +47,12 @@ export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(functio
   );
 });
 
+export const LinkButton = forwardRef<HTMLButtonElement, NonMotionButtonAttrs>(function LinkButton(
+  { className, ...rest }, ref,
+) {
+  return <button ref={ref} className={cx(styles.linkBtn, className)} {...rest} />;
+});
+
 /* ---------------------------- Field / Input --------------------------------- */
 export interface FieldProps { label: string; hint?: string; error?: string; onLight?: boolean; children: ReactNode; htmlFor?: string; }
 export function Field({ label, hint, error, onLight, children, htmlFor }: FieldProps) {
@@ -53,7 +60,7 @@ export function Field({ label, hint, error, onLight, children, htmlFor }: FieldP
     <div className={cx(styles.field, onLight && styles.onLight)}>
       <label htmlFor={htmlFor}>{label}</label>
       {children}
-      {hint && !error && <span style={{ fontSize: "var(--fs-xs)", color: "var(--ink-on-dark-faint)" }}>{hint}</span>}
+      {hint && !error && <span style={{ fontSize: "var(--fs-xs)", color: onLight ? "var(--ink-on-light-faint)" : "var(--text-3)" }}>{hint}</span>}
       {error && <Alert variant="error" compact onLight={onLight}>{error}</Alert>}
     </div>
   );
@@ -65,6 +72,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input({ o
 });
 
 export const PasswordInput = forwardRef<HTMLInputElement, InputProps>(function PasswordInput({ onLight, invalid, className, ...rest }, ref) {
+  const t = useTranslations("common");
   const [visible, setVisible] = useState(false);
   const uid = useId();
   return (
@@ -73,9 +81,18 @@ export const PasswordInput = forwardRef<HTMLInputElement, InputProps>(function P
         className={cx(styles.input, onLight && styles.onLight, className)} aria-invalid={invalid || undefined}
         style={{ paddingRight: "2.5rem" }} {...rest} />
       <button type="button" className={styles.inputToggle} onClick={() => setVisible(v => !v)}
-        aria-label={visible ? "Parolni yashirish" : "Parolni ko‘rsatish"} aria-pressed={visible} tabIndex={-1}>
+        aria-label={visible ? t("hidePassword") : t("showPassword")} aria-pressed={visible} tabIndex={-1}>
         {visible ? <IconEyeOff /> : <IconEye />}
       </button>
+    </div>
+  );
+});
+
+export const SearchInput = forwardRef<HTMLInputElement, InputProps>(function SearchInput({ onLight, className, ...rest }, ref) {
+  return (
+    <div className={cx(styles.inputWrap, onLight && styles.onLight)}>
+      <IconSearch className={styles.searchIcon} />
+      <input ref={ref} className={cx(styles.input, styles.inputWithIcon, onLight && styles.onLight, className)} {...rest} />
     </div>
   );
 });
@@ -134,13 +151,32 @@ export function Skeleton({ width, height = "1rem", onLight, style }: { width?: s
   return <div className={cx(styles.skeleton, onLight && styles.onLight)} style={{ width, height, ...style }} aria-hidden="true" />;
 }
 
+/* ---------------------------- Avatar --------------------------------- */
+export function Avatar({ src, alt = "", size = "2.25rem", fallback, onLight, className }: {
+  src?: string | null; alt?: string; size?: string; fallback: ReactNode; onLight?: boolean; className?: string;
+}) {
+  const [broken, setBroken] = useState(false);
+  return (
+    <span className={cx(styles.avatar, onLight && styles.onLight, className)} style={{ width: size, height: size }}>
+      {src && !broken ? (
+        // next/image needs a static loader/dimensions config; this is a
+        // small, dynamic, session-cookie-gated bitmap behind our own API
+        // proxy, not a next/image-optimizable asset.
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={src} alt={alt} onError={() => setBroken(true)} />
+      ) : fallback}
+    </span>
+  );
+}
+
 /* ---------------------------- Pagination --------------------------------- */
 export function Pagination({ page, hasNext, onChange, disabled, onLight }: { page: number; hasNext: boolean; onChange: (page: number) => void; disabled?: boolean; onLight?: boolean }) {
+  const t = useTranslations("common");
   return (
-    <nav className={cx(styles.pagination, onLight && styles.onLight)} aria-label="Sahifalash">
-      <Button variant="secondary" onLight={onLight} disabled={page <= 1 || disabled} onClick={() => onChange(page - 1)}>Oldingi</Button>
-      <span>{page}-sahifa</span>
-      <Button variant="secondary" onLight={onLight} disabled={!hasNext || disabled} onClick={() => onChange(page + 1)}>Keyingi</Button>
+    <nav className={cx(styles.pagination, onLight && styles.onLight)} aria-label={t("paginationLabel")}>
+      <Button variant="secondary" onLight={onLight} disabled={page <= 1 || disabled} onClick={() => onChange(page - 1)}>{t("previous")}</Button>
+      <span>{t("page", { page })}</span>
+      <Button variant="secondary" onLight={onLight} disabled={!hasNext || disabled} onClick={() => onChange(page + 1)}>{t("next")}</Button>
     </nav>
   );
 }

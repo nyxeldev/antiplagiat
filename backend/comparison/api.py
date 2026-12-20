@@ -9,11 +9,12 @@ from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
 from starlette.concurrency import run_in_threadpool
 from starlette.requests import ClientDisconnect
-from backend import auth, corpus, rate_limit, reports
+from backend import auth, corpus, ocr, rate_limit, reports
 from backend.persistence import ServiceError
 
+from .extract import assemble_pdf_pages
 from .matching import tokenize
-from .policy import ComparisonError, MAX_BODY_BYTES, UPLOAD_SECONDS
+from .policy import ComparisonError, MAX_BODY_BYTES, OCR_CONCURRENCY, UPLOAD_SECONDS
 from .runner import run_worker
 from .uploads import Uploads
 
@@ -21,7 +22,36 @@ router = APIRouter()
 gate = threading.Lock()  # One comparison/upload per backend process; no unbounded queue.
 
 
-def with_corpus(folder, items, normalization="v2", user_id=None):
+def resolve_ocr(documents):
+    """Splice OCR text into any document the worker returned with
+    pending_ocr_pages instead of failing -- the Vision API call needs
+    credentials the sandboxed worker never has (see runner.py), so it
+    happens here, in the main process, right after extraction."""
+    import asyncio
+    resolved = []
+    for document in documents:
+        if "pending_ocr_pages" in document:
+            results = asyncio.run(ocr.ocr_pages(document["pending_ocr_pages"], OCR_CONCURRENCY))
+            page_texts = list(document["page_texts"])
+            for page, text in results.items():
+                page_texts[page] = text
+            document = assemble_pdf_pages(page_texts, document["name"])
+        resolved.append(document)
+    return resolved
+
+
+def compare_with_ocr(folder, items):
+    """Plain two-upload /compare with OCR requested: same extract-then-OCR
+    two-phase shape as with_corpus() below, just without corpus candidates
+    -- normally this path runs as a single all-in-one worker call, but OCR
+    needs a main-process step wedged in between extraction and compare()."""
+    extracted = resolve_ocr(run_worker(folder, {"mode": "extract", "items": items, "ocr_requested": True})["documents"])
+    (folder / "prepared.json").write_text(
+        json.dumps({"document": extracted[0], "sources": extracted[1:]}, ensure_ascii=False), encoding="utf-8")
+    return run_worker(folder, {"mode": "prepared"})
+
+
+def with_corpus(folder, items, normalization="v2", user_id=None, ocr_requested=False):
     """Extract once, retrieve candidates, then compare uploads and corpus together.
 
     The parser stays in the sandboxed worker and the database stays in this
@@ -52,7 +82,9 @@ def with_corpus(folder, items, normalization="v2", user_id=None):
     for what the stripper does and its measured, known limitations.
     """
     rate_limit.enforce(user_id, "compare")
-    extracted = run_worker(folder, {"mode": "extract", "items": items})["documents"]
+    extracted = run_worker(folder, {"mode": "extract", "items": items, "ocr_requested": ocr_requested})["documents"]
+    if ocr_requested:
+        extracted = resolve_ocr(extracted)
     document, sources = extracted[0], extracted[1:]
     tokens = tokenize(document["text"])
     retrieval_normalization = "v3" if normalization in ("v3", "v3-matching") else "v2"
@@ -92,7 +124,8 @@ def with_corpus(folder, items, normalization="v2", user_id=None):
 
 
 @router.post("/compare")
-async def compare_uploads(request: Request, include_corpus: bool = False, normalization: str = "v2"):
+async def compare_uploads(request: Request, include_corpus: bool = False, normalization: str = "v2",
+                          ocr_requested: bool = False):
     headers = {"Cache-Control": "no-store"}
     owner = (await run_in_threadpool(auth.require_user, request))["id"]
     key = reports.request_key(request.headers.get("idempotency-key"))
@@ -121,16 +154,17 @@ async def compare_uploads(request: Request, include_corpus: bool = False, normal
             if len(items) < 2 and not include_corpus:
                 raise ComparisonError("no_sources", "Kamida bitta manba fayl yuklang yoki ichki korpusni yoqing.", 400)
             digest = await run_in_threadpool(reports.fingerprint, folder, items)
-            if include_corpus:
-                # A corpus run is a different request even with identical files;
-                # normalization is folded in too, so a v2 and a v3 run against the
-                # same files never collide under the same idempotency key.
-                digest = hashlib.sha256(f"{digest}|corpus|{normalization}".encode()).hexdigest()
+            if include_corpus or ocr_requested:
+                # A corpus run, or an OCR-assisted run, is a different request
+                # even with identical files; normalization is folded in too,
+                # so none of these collide under the same idempotency key.
+                digest = hashlib.sha256(f"{digest}|corpus={include_corpus}|{normalization}|ocr={ocr_requested}".encode()).hexdigest()
             previous = await run_in_threadpool(reports.retry, owner, key, digest)
             if previous:
                 return JSONResponse(previous, headers=headers)
             # Shield cleanup from client/task cancellation until the owned worker stops.
-            work = (lambda f, i: with_corpus(f, i, normalization, owner)) if include_corpus else run_worker
+            work = ((lambda f, i: with_corpus(f, i, normalization, owner, ocr_requested)) if include_corpus
+                    else compare_with_ocr if ocr_requested else run_worker)
             task = asyncio.create_task(run_in_threadpool(work, folder, items))
             try:
                 result = await asyncio.shield(task)
@@ -156,7 +190,7 @@ async def compare_uploads(request: Request, include_corpus: bool = False, normal
     except ComparisonError as error:
         return JSONResponse(error.payload(), error.status, headers=headers)
     except (TimeoutError, ClientDisconnect):
-        return JSONResponse(ComparisonError("upload_interrupted", "Yuklash uzildi yoki 60 soniya chegarasidan oshdi.", 408).payload(), 408, headers=headers)
+        return JSONResponse(ComparisonError("upload_interrupted", "Yuklash uzildi yoki 180 soniya chegarasidan oshdi.", 408).payload(), 408, headers=headers)
     except Exception:
         return JSONResponse(ComparisonError("server_error", "Tekshiruv bajarilmadi. Qayta urinib ko‘ring.", 500).payload(), 500, headers=headers)
     finally:

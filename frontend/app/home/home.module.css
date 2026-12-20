@@ -1,0 +1,140 @@
+.screen {
+  position: relative;
+  min-height: 100svh;
+  display: grid;
+  grid-template-columns: 1.3fr 1fr;
+  grid-template-rows: auto 1fr;
+  background: var(--surface-0);
+  overflow-x: clip;
+}
+
+.girih {
+  grid-column: 1 / -1;
+  grid-row: 1 / -1;
+  z-index: 0;
+  color: var(--text-1);
+}
+
+.topbar {
+  grid-column: 1 / -1;
+  position: relative;
+  /* One above .marketing/.formSide (both z-index: 1): plain siblings with
+     equal z-index paint in DOM order, and both of those come after this in
+     the markup, so without this the language/theme dropdowns would paint
+     underneath the login card instead of over it. */
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-4);
+  padding: var(--sp-5) clamp(1.5rem, 5vw, 3.5rem);
+  flex-wrap: wrap;
+}
+.topbarControls { display: flex; align-items: center; gap: var(--sp-4); }
+
+.marketing {
+  position: relative;
+  z-index: 1;
+  padding: var(--sp-4) clamp(1.5rem, 5vw, 3.5rem) var(--sp-16);
+  max-width: 48rem;
+}
+
+.eyebrow {
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--gold);
+  margin-bottom: var(--sp-3);
+}
+.title {
+  font-size: var(--fs-2xl);
+  line-height: 1.12;
+  max-width: 20ch;
+  font-style: italic;
+}
+.subtitle {
+  margin-top: var(--sp-4);
+  max-width: 48ch;
+  color: var(--text-2);
+  line-height: 1.65;
+  font-size: var(--fs-md);
+}
+
+.illustration { width: min(26rem, 100%); margin: var(--sp-10) 0 0; color: var(--text-3); }
+.illustrationNote {
+  margin-top: var(--sp-2);
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+  max-width: 34ch;
+}
+
+.features {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--sp-4);
+  margin-top: var(--sp-12);
+}
+.featureCard {
+  padding: var(--sp-5);
+  border-radius: var(--r-lg);
+  background: var(--surface-1);
+  border: 1px solid var(--border-1);
+  box-shadow: var(--shadow-sm);
+}
+.featureIcon { width: 1.5rem; height: 1.5rem; color: var(--accent); margin-bottom: var(--sp-3); }
+.featureCard h3 { font-size: var(--fs-base); font-family: var(--font-body); font-weight: 700; }
+.featureCard p { margin-top: var(--sp-2); font-size: var(--fs-sm); color: var(--text-2); line-height: 1.55; }
+
+.footer {
+  margin-top: var(--sp-12);
+  padding-top: var(--sp-6);
+  border-top: 1px solid var(--border-1);
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+.footerInstitution { font-weight: 600; color: var(--text-2); }
+.footer a { color: var(--text-3); text-decoration: underline; text-decoration-color: var(--border-2); }
+.footer a:hover { color: var(--accent); }
+.footerRights { margin-top: var(--sp-2); }
+
+.formSide {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  /* Extra clearance above the card (vs. .marketing's sp-4) so the topbar's
+     open dropdowns have breathing room above it, not just the z-index that
+     keeps them from being covered by it. */
+  padding: var(--sp-10) clamp(1.5rem, 5vw, 3rem) var(--sp-16);
+}
+.formCard {
+  position: sticky;
+  top: var(--sp-8);
+  width: 100%;
+  max-width: 24rem;
+  padding: var(--sp-8);
+  border-radius: var(--r-xl);
+  background: var(--surface-1);
+  border: 1px solid var(--border-1);
+  box-shadow: var(--shadow-lg);
+}
+.formCard h2 { font-size: var(--fs-xl); margin-bottom: 0.4rem; }
+.formCard > form > p { color: var(--text-2); font-size: var(--fs-sm); margin-bottom: var(--sp-6); }
+.formGrid { display: flex; flex-direction: column; gap: var(--sp-4); }
+.submit { width: 100%; margin-top: var(--sp-2); justify-content: center; }
+
+@media (max-width: 1023px) {
+  .screen { grid-template-columns: 1fr; }
+  .formSide { align-items: stretch; }
+  .formCard { position: static; }
+}
+
+@media (max-width: 640px) {
+  .features { grid-template-columns: 1fr; }
+  .title { font-size: var(--fs-xl); }
+}

@@ -1,0 +1,80 @@
+.groups { display: flex; flex-direction: column; gap: var(--sp-5); }
+.group { display: flex; flex-direction: column; gap: var(--sp-2); }
+.groupHeading {
+  display: flex; align-items: center; gap: var(--sp-2); padding: 0 var(--sp-1);
+  font-weight: 650; font-size: var(--fs-sm); color: var(--text-2);
+}
+.groupHeading svg { width: 1rem; height: 1rem; flex: none; }
+
+.table { display: flex; flex-direction: column; gap: var(--sp-2); }
+.headerRow { display: none; }
+.row {
+  display: grid; grid-template-columns: 1fr 8rem 5rem 7rem auto; align-items: center; gap: var(--sp-4);
+  padding: var(--sp-4); border-radius: var(--r-md); border: 1px solid var(--border-1); cursor: pointer; background: none; text-align: start; width: 100%; font: inherit; color: inherit;
+}
+.row:hover { border-color: var(--border-2); }
+.title { font-weight: 650; overflow-wrap: anywhere; }
+.author { color: var(--text-3); font-size: var(--fs-sm); margin-top: 0.15rem; }
+.year { color: var(--text-3); font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
+.actions { display: flex; gap: var(--sp-2); justify-self: end; }
+
+@media (min-width: 768px) {
+  .headerRow {
+    display: grid; grid-template-columns: 1fr 8rem 5rem 7rem auto; gap: var(--sp-4); padding: 0 var(--sp-4);
+    font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-3);
+  }
+}
+@media (max-width: 767px) {
+  .row {
+    grid-template-columns: 1fr auto; grid-template-areas: "title action" "meta meta";
+    row-gap: var(--sp-2);
+  }
+  .row > :nth-child(1) { grid-area: title; }
+  .row > :nth-child(2),
+  .row > :nth-child(3) { display: none; }
+  .row > :nth-child(4) { grid-area: meta; }
+  .actions { grid-area: action; }
+}
+
+.detailGrid { display: grid; grid-template-columns: auto 1fr; gap: var(--sp-2) var(--sp-4); margin: var(--sp-4) 0; font-size: var(--fs-sm); }
+.detailGrid dt { color: var(--text-3); }
+.detailGrid dd { overflow-wrap: anywhere; }
+
+.formGrid { display: flex; flex-direction: column; gap: var(--sp-4); margin-top: var(--sp-4); }
+
+.addDocGrid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: var(--sp-5); align-items: start; }
+.addDocUpload { display: flex; flex-direction: column; gap: var(--sp-3); }
+.addDocFields { display: flex; flex-direction: column; gap: var(--sp-3); }
+.addDocActions { display: flex; justify-content: flex-end; gap: var(--sp-3); margin-top: var(--sp-2); }
+@media (max-width: 640px) {
+  .addDocActions { flex-direction: column-reverse; }
+  .addDocActions > * { width: 100%; }
+}
+
+.batchList { display: flex; flex-direction: column; gap: var(--sp-2); max-height: 22rem; overflow-y: auto; }
+.batchRow {
+  display: flex; flex-direction: column; gap: var(--sp-2); padding: var(--sp-3) var(--sp-4);
+  border-radius: var(--r-md); border: 1px solid var(--border-2); background: var(--surface-3);
+}
+.batchRow.error { border-color: var(--danger); }
+.batchRowHead { display: flex; align-items: center; gap: var(--sp-3); }
+.batchFileIcon { display: grid; place-items: center; width: 2.25rem; height: 2.25rem; border-radius: var(--r-sm); background: var(--surface-1); color: var(--accent); flex: none; }
+.batchFileIcon svg { width: 1.2rem; height: 1.2rem; }
+.batchRowStatus { flex: none; }
+.batchRowError { font-size: var(--fs-xs); color: var(--danger); }
+
+.sourceTabs { display: flex; gap: var(--sp-2); }
+.sourceTab {
+  flex: 1; display: flex; flex-direction: column; align-items: center; gap: var(--sp-1); text-align: center;
+  padding: var(--sp-3); border-radius: var(--r-md); border: 1px solid var(--border-2);
+  background: var(--surface-3); color: var(--text-2); font: inherit; cursor: default;
+}
+.sourceTabActive { border-color: var(--accent); background: var(--accent-soft); color: var(--text-1); }
+button.sourceTab { cursor: pointer; }
+button.sourceTab:disabled { cursor: not-allowed; opacity: 0.65; }
+.sourceTabLabel { display: flex; align-items: center; gap: var(--sp-2); font-weight: 650; font-size: var(--fs-sm); }
+.sourceTabLabel svg { width: 1.1rem; height: 1.1rem; flex: none; }
+
+@media (max-width: 767px) {
+  .addDocGrid { grid-template-columns: 1fr; }
+}

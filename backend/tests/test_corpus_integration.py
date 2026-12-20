@@ -13,7 +13,7 @@ from unittest.mock import patch
 
 from starlette.requests import Request
 
-from backend import corpus, corpus_api, departments, manage, persistence, rate_limit, reports
+from backend import corpus, corpus_api, departments, manage, persistence, rate_limit, reports, subjects
 from backend.comparison import api
 from backend.tests.fixtures import docx, multipart, pdf
 from backend.tests.postgres_fixture import isolated_postgres, runtime_environment
@@ -83,11 +83,11 @@ class CorpusFixture:
         # Distinct content per test; the digest uniqueness rule is tested on purpose.
         return f"{text} sinovbelgisi{uuid.uuid4().hex[:10]}"
 
-    def add(self, text, title, raw=None, visibility=None, kafedra_id=None):
+    def add(self, text, title, raw=None, visibility=None, kafedra_id=None, fan_id=None):
         metadata = corpus_metadata(title, **({"visibility": visibility} if visibility else {}))
         return corpus.add_document(metadata, extracted(text, title),
                                    self.admin_id, raw if raw is not None else text.encode(),
-                                   review_status="approved", kafedra_id=kafedra_id)
+                                   review_status="approved", kafedra_id=kafedra_id, fan_id=fan_id)
 
 
 class CorpusDatabaseTests(CorpusFixture, unittest.TestCase):
@@ -1007,6 +1007,30 @@ class CorpusKafedraScopingTests(CorpusFixture, unittest.TestCase):
                                (document_id,)).fetchone()
         return str(row["kafedra_id"]) if row["kafedra_id"] else None
 
+    def upload_as(self, manager, extra_fields=None):
+        """POST /corpus/documents as the given manager dict, optionally with
+        a client-supplied kafedra_id (or any other) multipart field.
+        """
+        fields = {"title": "direct-" + uuid.uuid4().hex[:8], "author_display": "Sinov Muallif",
+                  "doc_type": "bmi", "year": "2024", "language_hint": "uz", "source_note": "sinov",
+                  "permission_basis": "Sinov uchun akademiya ruxsati", **(extra_fields or {})}
+        body, kind = multipart([("file", "direct.txt", self.unique(UZ + " to'g'ridan-to'g'ri yuklash").encode())] +
+                               [(field, field, value.encode()) for field, value in fields.items()])
+        sent = False
+
+        async def receive():
+            nonlocal sent
+            if sent:
+                return {"type": "http.disconnect"}
+            sent = True
+            return {"type": "http.request", "body": body, "more_body": False}
+
+        scope = {"type": "http", "method": "POST", "scheme": "http", "path": "/corpus/documents",
+                 "query_string": b"", "server": ("127.0.0.1", 8000), "client": ("127.0.0.1", 10),
+                 "headers": [(b"content-type", kind.encode()), (b"content-length", str(len(body)).encode())]}
+        with patch.object(corpus_api.auth, "require_corpus_manager", return_value=manager):
+            return asyncio.run(corpus_api.add(Request(scope, receive)))
+
     def test_kafedra_mudiri_sees_only_own_kafedra_plus_umumiy_in_listing(self):
         doc_a = self.add(self.unique(UZ + " A kafedra"), "scope-a-" + uuid.uuid4().hex[:8],
                          kafedra_id=self.kafedra_a)
@@ -1033,6 +1057,70 @@ class CorpusKafedraScopingTests(CorpusFixture, unittest.TestCase):
             ids_admin = {item["id"] for item in self.payload(
                 corpus_api.listing(Request(self.scope("GET", "/corpus/documents"))))["items"]}
         self.assertTrue({doc_a["id"], doc_b["id"], doc_shared["id"]} <= ids_admin)
+
+    def test_admin_can_scope_listing_to_one_chosen_kafedra_via_kafedra_id(self):
+        """roles-phase1 2-bosqich kengaytmasi (admin panel kafedra bo'yicha
+        ko'rish): admin/super_admin endi kafedra_mudiri ko'radigan AYNAN BIR
+        XIL skoplangan ko'rinishni, `kafedra_id` query parametri orqali
+        tanlagan bitta kafedrasi bo'yicha oladi.
+        """
+        doc_a = self.add(self.unique(UZ + " admin A tanlovi"), "scope-admin-a-" + uuid.uuid4().hex[:8],
+                         kafedra_id=self.kafedra_a)
+        doc_b = self.add(self.unique(UZ + " admin B tanlovi"), "scope-admin-b-" + uuid.uuid4().hex[:8],
+                         kafedra_id=self.kafedra_b)
+        doc_shared = self.add(self.unique(UZ + " admin umumiy tanlovi"), "scope-admin-shared-" + uuid.uuid4().hex[:8])
+
+        with patch.object(corpus_api.auth, "require_user",
+                          return_value={"id": str(self.admin_id), "role": "admin"}):
+            ids_a = {item["id"] for item in self.payload(
+                corpus_api.listing(Request(self.scope("GET", "/corpus/documents")),
+                                   kafedra_id=str(self.kafedra_a)))["items"]}
+        self.assertIn(doc_a["id"], ids_a)
+        self.assertIn(doc_shared["id"], ids_a)
+        self.assertNotIn(doc_b["id"], ids_a)
+
+    def test_admin_can_scope_listing_to_the_umumiy_bucket_only(self):
+        doc_a = self.add(self.unique(UZ + " admin umumiy band A"), "scope-admin-umumiy-a-" + uuid.uuid4().hex[:8],
+                         kafedra_id=self.kafedra_a)
+        doc_shared = self.add(self.unique(UZ + " admin umumiy band shared"),
+                              "scope-admin-umumiy-shared-" + uuid.uuid4().hex[:8])
+
+        with patch.object(corpus_api.auth, "require_user",
+                          return_value={"id": str(self.admin_id), "role": "admin"}):
+            ids = {item["id"] for item in self.payload(
+                corpus_api.listing(Request(self.scope("GET", "/corpus/documents")),
+                                   kafedra_id=corpus.UMUMIY_SCOPE))["items"]}
+        self.assertIn(doc_shared["id"], ids)
+        self.assertNotIn(doc_a["id"], ids)
+
+    def test_kafedra_mudiri_ignores_a_client_supplied_kafedra_id(self):
+        """A kafedra_mudiri's own scope always wins -- it can never widen its
+        view to another kafedra by sending a kafedra_id of its own, even
+        though that same query parameter is honored for admin/super_admin.
+        """
+        doc_b = self.add(self.unique(UZ + " mudiri boshqa kafedra urinishi"),
+                         "scope-mudiri-escape-" + uuid.uuid4().hex[:8], kafedra_id=self.kafedra_b)
+        with patch.object(corpus_api.auth, "require_user", return_value=self.manager_of(self.kafedra_a)):
+            ids = {item["id"] for item in self.payload(
+                corpus_api.listing(Request(self.scope("GET", "/corpus/documents")),
+                                   kafedra_id=str(self.kafedra_b)))["items"]}
+        self.assertNotIn(doc_b["id"], ids)
+
+    def test_admin_scoping_rejects_an_invalid_kafedra_id(self):
+        with patch.object(corpus_api.auth, "require_user",
+                          return_value={"id": str(self.admin_id), "role": "admin"}):
+            with self.assertRaises(corpus.CorpusError) as raised:
+                corpus_api.listing(Request(self.scope("GET", "/corpus/documents")), kafedra_id="not-a-uuid")
+        self.assertEqual(raised.exception.status, 400)
+
+    def test_listing_includes_the_uploaders_display_name(self):
+        doc = self.add(self.unique(UZ + " yuklovchi nomi"), "scope-uploader-" + uuid.uuid4().hex[:8])
+        with patch.object(corpus_api.auth, "require_user",
+                          return_value={"id": str(self.admin_id), "role": "admin"}):
+            items = self.payload(corpus_api.listing(Request(self.scope("GET", "/corpus/documents"))))["items"]
+        found = next(item for item in items if item["id"] == doc["id"])
+        self.assertEqual(found["uploaded_by_user_id"], str(self.admin_id))
+        self.assertTrue(found["uploaded_by_username"])
 
     def test_other_kafedras_document_is_a_404_not_a_403_and_stays_untouched(self):
         doc_b = self.add(self.unique(UZ + " faqat B kafedrasiga"), "scope-404-" + uuid.uuid4().hex[:8],
@@ -1092,6 +1180,51 @@ class CorpusKafedraScopingTests(CorpusFixture, unittest.TestCase):
         stored = self.payload(response)
         self.assertEqual(self.stored_kafedra_id(stored["id"]), str(self.kafedra_a))
 
+    def test_admin_can_choose_kafedra_id_when_uploading_directly(self):
+        """admin/super_admin have no kafedra_id of their own (always NULL),
+        so unlike kafedra_mudiri above, an explicit kafedra_id field decides
+        where the upload lands instead of being silently frozen to NULL.
+        """
+        admin = {"id": str(self.admin_id), "role": "admin", "kafedra_id": None}
+        response = self.upload_as(admin, {"kafedra_id": str(self.kafedra_a)})
+        stored = self.payload(response)
+        self.assertEqual(self.stored_kafedra_id(stored["id"]), str(self.kafedra_a))
+
+    def test_admin_upload_without_kafedra_id_defaults_to_umumiy(self):
+        admin = {"id": str(self.admin_id), "role": "admin", "kafedra_id": None}
+        stored_omitted = self.payload(self.upload_as(admin))
+        self.assertIsNone(self.stored_kafedra_id(stored_omitted["id"]))
+        stored_umumiy = self.payload(self.upload_as(admin, {"kafedra_id": corpus.UMUMIY_SCOPE}))
+        self.assertIsNone(self.stored_kafedra_id(stored_umumiy["id"]))
+
+    def test_admin_upload_rejects_invalid_kafedra_id(self):
+        admin = {"id": str(self.admin_id), "role": "admin", "kafedra_id": None}
+        with self.assertRaises(corpus.CorpusError) as raised:
+            self.upload_as(admin, {"kafedra_id": "not-a-uuid"})
+        self.assertEqual(raised.exception.status, 400)
+
+    def test_kafedra_mudiri_cannot_override_own_kafedra_via_upload_field(self):
+        """The POST-path analogue of test_kafedra_mudiri_ignores_a_client_
+        supplied_kafedra_id above (which only covers the GET listing): a
+        kafedra_mudiri's own kafedra_id always wins on upload too, even if
+        a spoofed kafedra_id field names a different kafedra.
+        """
+        response = self.upload_as(self.manager_of(self.kafedra_a), {"kafedra_id": str(self.kafedra_b)})
+        stored = self.payload(response)
+        self.assertEqual(self.stored_kafedra_id(stored["id"]), str(self.kafedra_a))
+
+    def test_listing_includes_kafedra_display_name(self):
+        doc_a = self.add(self.unique(UZ + " nomi bilan A"), "scope-nomi-a-" + uuid.uuid4().hex[:8],
+                         kafedra_id=self.kafedra_a)
+        doc_shared = self.add(self.unique(UZ + " nomi bilan umumiy"), "scope-nomi-shared-" + uuid.uuid4().hex[:8])
+        with patch.object(corpus_api.auth, "require_user",
+                          return_value={"id": str(self.admin_id), "role": "admin"}):
+            items = self.payload(corpus_api.listing(Request(self.scope("GET", "/corpus/documents"))))["items"]
+        found_a = next(item for item in items if item["id"] == doc_a["id"])
+        found_shared = next(item for item in items if item["id"] == doc_shared["id"])
+        self.assertTrue(found_a["kafedra_nomi"])
+        self.assertIsNone(found_shared["kafedra_nomi"])
+
     def test_teacher_submission_freezes_kafedra_and_approval_queue_is_scoped(self):
         newcomer = manage.create_user(self.admin, "kafedra.ustoz." + uuid.uuid4().hex[:8],
                                       secrets.token_urlsafe(24), role="ustoz")
@@ -1127,6 +1260,44 @@ class CorpusKafedraScopingTests(CorpusFixture, unittest.TestCase):
             approved = corpus_api.approve(Request(self.scope("POST", "/corpus/documents")), stored["id"])
         self.assertEqual(self.payload(approved)["review_status"], "approved")
 
+    def test_withdrawn_documents_are_hidden_from_admin_and_kafedra_mudiri_listing(self):
+        """Browsing what's already been withdrawn is a super_admin-only view
+        (the user's own explicit request) -- admin and kafedra_mudiri can
+        still withdraw() an active document, they just can't list it
+        afterwards. listing() silently clamps status back to "active"
+        rather than erroring, so a stale frontend request degrades quietly.
+        """
+        stored = self.add(self.unique(UZ + " superadmin ko'rish"), "scope-withdrawn-vis-" + uuid.uuid4().hex[:8])
+        corpus.withdraw(stored["id"])
+        for manager in ({"id": str(self.admin_id), "role": "admin"}, self.manager_of(None)):
+            with patch.object(corpus_api.auth, "require_user", return_value=manager):
+                for status in ("withdrawn", "all"):
+                    ids = {item["id"] for item in self.payload(
+                        corpus_api.listing(Request(self.scope("GET", "/corpus/documents")), status=status))["items"]}
+                    self.assertNotIn(stored["id"], ids)
+
+    def test_withdrawn_documents_are_visible_to_super_admin_listing(self):
+        stored = self.add(self.unique(UZ + " superadmin korinadi"), "scope-withdrawn-super-" + uuid.uuid4().hex[:8])
+        corpus.withdraw(stored["id"])
+        with patch.object(corpus_api.auth, "require_user",
+                          return_value={"id": str(self.admin_id), "role": "super_admin"}):
+            ids = {item["id"] for item in self.payload(
+                corpus_api.listing(Request(self.scope("GET", "/corpus/documents")), status="withdrawn"))["items"]}
+        self.assertIn(stored["id"], ids)
+
+    def test_withdrawn_document_detail_is_a_404_for_admin_but_visible_to_super_admin(self):
+        stored = self.add(self.unique(UZ + " superadmin detail"), "scope-withdrawn-detail-" + uuid.uuid4().hex[:8])
+        corpus.withdraw(stored["id"])
+        with patch.object(corpus_api.auth, "require_user",
+                          return_value={"id": str(self.admin_id), "role": "admin"}):
+            with self.assertRaises(corpus.CorpusError) as raised:
+                corpus_api.detail(Request(self.scope("GET", "/corpus/documents")), stored["id"])
+        self.assertEqual(raised.exception.status, 404)
+        with patch.object(corpus_api.auth, "require_user",
+                          return_value={"id": str(self.admin_id), "role": "super_admin"}):
+            response = corpus_api.detail(Request(self.scope("GET", "/corpus/documents")), stored["id"])
+        self.assertEqual(self.payload(response)["id"], stored["id"])
+
     def test_compare_candidate_retrieval_is_unaffected_by_kafedra_scoping(self):
         from backend.comparison.matching import tokenize
 
@@ -1134,6 +1305,103 @@ class CorpusKafedraScopingTests(CorpusFixture, unittest.TestCase):
         stored = self.add(text, "scope-compare-" + uuid.uuid4().hex[:8], kafedra_id=self.kafedra_b)
         found, _ = corpus.candidates(tokenize(text))
         self.assertIn(stored["id"], [c["id"] for c in found])
+
+
+class CorpusFanTests(CorpusFixture, unittest.TestCase):
+    """fan_id (subjects.py-backed "fan" tag on a corpus document): a pure
+    display/filter attribute with no trust boundary, unlike kafedra_id --
+    see corpus.resolve_upload_fan_id()'s docstring.
+    """
+
+    def setUp(self):
+        super().setUp()
+        self.fan_a = subjects.add(self.admin, "Fan A " + uuid.uuid4().hex[:8], "fa-" + uuid.uuid4().hex[:8])
+        self.fan_b = subjects.add(self.admin, "Fan B " + uuid.uuid4().hex[:8], "fb-" + uuid.uuid4().hex[:8])
+
+    def scope(self, method, path, query=b""):
+        return {"type": "http", "method": method, "scheme": "http", "path": path,
+                "query_string": query, "server": ("127.0.0.1", 8000), "client": ("127.0.0.1", 10),
+                "headers": [(b"x-antiplagiat-local", b"1")]}
+
+    def payload(self, response):
+        return json.loads(bytes(response.body))
+
+    def stored_fan_id(self, document_id):
+        with persistence.database(self.admin) as conn:
+            row = conn.execute("SELECT fan_id FROM antiplagiat.corpus_documents WHERE id=%s",
+                               (document_id,)).fetchone()
+        return str(row["fan_id"]) if row["fan_id"] else None
+
+    def test_resolve_upload_fan_id_accepts_a_real_uuid(self):
+        self.assertEqual(corpus.resolve_upload_fan_id(str(self.fan_a)), str(self.fan_a))
+
+    def test_resolve_upload_fan_id_treats_blank_and_umumiy_as_no_subject(self):
+        self.assertIsNone(corpus.resolve_upload_fan_id(None))
+        self.assertIsNone(corpus.resolve_upload_fan_id(""))
+        self.assertIsNone(corpus.resolve_upload_fan_id("   "))
+        self.assertIsNone(corpus.resolve_upload_fan_id(corpus.UMUMIY_SCOPE))
+
+    def test_resolve_upload_fan_id_rejects_a_malformed_value(self):
+        with self.assertRaises(corpus.CorpusError) as raised:
+            corpus.resolve_upload_fan_id("not-a-uuid")
+        self.assertEqual(raised.exception.status, 400)
+
+    def test_any_role_may_set_any_fan_id_no_trust_boundary(self):
+        """Unlike kafedra_id, fan_id has no role branch at all -- it is set
+        from whatever resolve_upload_fan_id() returns regardless of the
+        uploader's role (admin, kafedra_mudiri or ustoz/teacher).
+        """
+        stored = corpus.add_document(
+            corpus_metadata("fan-trust-" + uuid.uuid4().hex[:8]), extracted(self.unique(UZ), "f"),
+            self.admin_id, self.unique(UZ).encode(), review_status="approved", fan_id=self.fan_a)
+        self.assertEqual(self.stored_fan_id(stored["id"]), str(self.fan_a))
+
+    def test_listing_includes_fan_display_name_and_falls_back_to_none(self):
+        doc_with_fan = self.add(self.unique(UZ + " fan nomi bilan"), "fan-nomi-" + uuid.uuid4().hex[:8],
+                                fan_id=self.fan_a)
+        doc_without_fan = self.add(self.unique(UZ + " fansiz hujjat"), "fan-yoq-" + uuid.uuid4().hex[:8])
+
+        with patch.object(corpus_api.auth, "require_user",
+                          return_value={"id": str(self.admin_id), "role": "admin"}):
+            items = self.payload(corpus_api.listing(Request(self.scope("GET", "/corpus/documents"))))["items"]
+        found_with_fan = next(item for item in items if item["id"] == doc_with_fan["id"])
+        found_without_fan = next(item for item in items if item["id"] == doc_without_fan["id"])
+        self.assertIsInstance(found_with_fan["fan_nomi"], dict)
+        self.assertIn("uz", found_with_fan["fan_nomi"])
+        self.assertIsNone(found_without_fan["fan_nomi"])
+
+    def test_listing_can_be_scoped_to_one_fan(self):
+        doc_a = self.add(self.unique(UZ + " A fan"), "fan-scope-a-" + uuid.uuid4().hex[:8], fan_id=self.fan_a)
+        doc_b = self.add(self.unique(UZ + " B fan"), "fan-scope-b-" + uuid.uuid4().hex[:8], fan_id=self.fan_b)
+        doc_none = self.add(self.unique(UZ + " fansiz"), "fan-scope-none-" + uuid.uuid4().hex[:8])
+
+        with patch.object(corpus_api.auth, "require_user",
+                          return_value={"id": str(self.admin_id), "role": "admin"}):
+            ids_a = {item["id"] for item in self.payload(
+                corpus_api.listing(Request(self.scope("GET", "/corpus/documents")), fan_id=str(self.fan_a)))["items"]}
+        self.assertIn(doc_a["id"], ids_a)
+        self.assertNotIn(doc_b["id"], ids_a)
+        self.assertNotIn(doc_none["id"], ids_a)
+
+    def test_listing_can_be_scoped_to_the_umumiy_no_subject_bucket(self):
+        doc_a = self.add(self.unique(UZ + " A fan ikki"), "fan-scope-umumiy-a-" + uuid.uuid4().hex[:8],
+                         fan_id=self.fan_a)
+        doc_none = self.add(self.unique(UZ + " fansiz ikki"), "fan-scope-umumiy-none-" + uuid.uuid4().hex[:8])
+
+        with patch.object(corpus_api.auth, "require_user",
+                          return_value={"id": str(self.admin_id), "role": "admin"}):
+            ids = {item["id"] for item in self.payload(
+                corpus_api.listing(Request(self.scope("GET", "/corpus/documents")),
+                                  fan_id=corpus.UMUMIY_SCOPE))["items"]}
+        self.assertIn(doc_none["id"], ids)
+        self.assertNotIn(doc_a["id"], ids)
+
+    def test_listing_rejects_an_invalid_fan_id(self):
+        with patch.object(corpus_api.auth, "require_user",
+                          return_value={"id": str(self.admin_id), "role": "admin"}):
+            with self.assertRaises(corpus.CorpusError) as raised:
+                corpus_api.listing(Request(self.scope("GET", "/corpus/documents")), fan_id="not-a-uuid")
+        self.assertEqual(raised.exception.status, 400)
 
 
 class CorpusModerationTests(CorpusFixture, unittest.TestCase):
@@ -1373,6 +1641,42 @@ class CorpusModerationTests(CorpusFixture, unittest.TestCase):
             with self.assertRaises(persistence.ServiceError) as raised:
                 corpus_api.detail(Request(self.scope("GET", f"/corpus/documents/{stored['id']}")), stored["id"])
         self.assertEqual(raised.exception.status, 403)
+
+    def cancel_as(self, role, user_id, document_id):
+        with patch.object(corpus_api.auth, "require_user",
+                          return_value={"id": str(user_id), "role": role, "can_submit_to_corpus": True}):
+            return corpus_api.cancel_submission(
+                Request(self.scope("POST", f"/corpus/submissions/{document_id}/cancel")), document_id)
+
+    def test_teacher_can_cancel_own_pending_submission(self):
+        stored = self.payload(self.submit_as("ustoz", self.user_id,
+            self.unique("Bekor qilinadigan taklifning matni namunasi")))
+        cancelled = self.payload(self.cancel_as("ustoz", self.user_id, stored["id"]))
+        self.assertEqual(cancelled["status"], "withdrawn")
+        with persistence.database(self.admin) as conn:
+            row = conn.execute("SELECT status,extracted_text FROM antiplagiat.corpus_documents WHERE id=%s",
+                               (stored["id"],)).fetchone()
+        self.assertEqual(row["status"], "withdrawn")
+        self.assertIsNone(row["extracted_text"])
+
+    def test_teacher_cannot_cancel_another_teachers_pending_submission(self):
+        other_id = manage.create_user(self.admin, "corpus.cancel.other." + uuid.uuid4().hex[:8],
+                                      secrets.token_urlsafe(24))
+        stored = self.payload(self.submit_as("ustoz", self.user_id,
+            self.unique("Boshqa ustozga tegishli taklif matni namunasi")))
+        with self.assertRaises(corpus.CorpusError) as raised:
+            self.cancel_as("ustoz", other_id, stored["id"])
+        self.assertEqual(raised.exception.status, 404)
+
+    def test_teacher_cannot_cancel_an_already_reviewed_submission(self):
+        stored = self.payload(self.submit_as("ustoz", self.user_id,
+            self.unique("Allaqachon korib chiqilgan taklif matni namunasi")))
+        with patch.object(corpus_api.auth, "require_user",
+                          return_value={"id": str(self.admin_id), "role": "admin"}):
+            corpus_api.approve(Request(self.scope("POST", "/corpus/documents")), stored["id"])
+        with self.assertRaises(corpus.CorpusError) as raised:
+            self.cancel_as("ustoz", self.user_id, stored["id"])
+        self.assertEqual(raised.exception.status, 404)
 
 
 if __name__ == "__main__":

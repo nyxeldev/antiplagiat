@@ -36,7 +36,9 @@ export function StepBadge({ step, children, onLight }: { step: number; children:
     <div style={{ display: "flex", alignItems: "center", gap: "var(--sp-3)", marginBottom: "var(--sp-3)" }}>
       <span style={{
         display: "grid", placeItems: "center", width: "1.75rem", height: "1.75rem", borderRadius: "999px",
-        background: "var(--accent-soft-on-dark)", color: "var(--accent)", fontWeight: 700, fontSize: "var(--fs-sm)", flex: "none",
+        background: onLight ? "var(--accent-soft-on-light)" : "var(--accent-soft-on-dark)",
+        color: onLight ? "var(--accent-ink-on-soft)" : "var(--accent)",
+        fontWeight: 700, fontSize: "var(--fs-sm)", flex: "none",
       }}>{step}</span>
       <h3 style={{ fontSize: "var(--fs-base)", color: onLight ? "var(--ink-on-light)" : "var(--ink-on-dark)" }}>{children}</h3>
     </div>

@@ -60,8 +60,8 @@ class Uploads:
         name = "".join(c for c in name if not unicodedata.category(c).startswith("C"))
         if not name or len(name) > 200:
             raise ComparisonError("filename", "Fayl nomi bo‘sh yoki juda uzun.", 400)
-        if Path(name).suffix.lower() not in (".txt", ".pdf", ".docx"):
-            raise ComparisonError("unsupported", "Faqat TXT, DOCX va PDF qabul qilinadi.", 415, name)
+        if Path(name).suffix.lower() not in (".txt", ".pdf", ".docx", ".pptx"):
+            raise ComparisonError("unsupported", "Faqat TXT, DOCX, PPTX va PDF qabul qilinadi.", 415, name)
         item = {"role": role.decode(), "name": name, "path": f"upload-{len(self.items)}"}
         self.items.append(item)
         self.stream = (self.folder / item["path"]).open("xb")
@@ -71,9 +71,9 @@ class Uploads:
         self.total += size
         self.file_size += size
         if self.file_size > MAX_FILE_BYTES:
-            raise ComparisonError("file_limit", "Bitta fayl 10 MiB dan oshmasligi kerak.", 413)
+            raise ComparisonError("file_limit", "Bitta fayl 100 MiB dan oshmasligi kerak.", 413)
         if self.total > MAX_TOTAL_BYTES:
-            raise ComparisonError("total_limit", "Fayllarning jami hajmi 30 MiB dan oshmasligi kerak.", 413)
+            raise ComparisonError("total_limit", "Fayllarning jami hajmi 300 MiB dan oshmasligi kerak.", 413)
         if self.stream is None:
             raise ComparisonError("upload_format", "Fayl sarlavhasi yetishmaydi.", 400)
         self.stream.write(data[start:end])

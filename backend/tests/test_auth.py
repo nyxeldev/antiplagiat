@@ -121,6 +121,18 @@ class AuthTests(unittest.TestCase):
         with patch.object(auth.time, "monotonic", return_value=10 + auth.LOGIN_WINDOW + 1):
             limiter.check("127.0.0.1")
 
+    def test_login_peer_uses_trusted_header_only_under_public_deploy(self):
+        self.assertEqual(auth.login_peer(request()), "127.0.0.1")
+        with patch.object(auth, "public_deploy", return_value=True):
+            # Without public_deploy, this header must never be trusted (an
+            # attacker could set it); with public_deploy, only the frontend's
+            # own proxy sets it (see frontend/lib/proxy.ts), from its inbound
+            # X-Forwarded-For -- not something the end caller can spoof.
+            self.assertEqual(auth.login_peer(request(headers={"x-antiplagiat-client-ip": "203.0.113.5"})), "203.0.113.5")
+            # Falls back to request.client.host if the frontend ever omits it.
+            self.assertEqual(auth.login_peer(request()), "127.0.0.1")
+        self.assertEqual(auth.login_peer(request(headers={"x-antiplagiat-client-ip": "203.0.113.5"})), "127.0.0.1")
+
     def test_database_error_is_sanitized_and_rollback_closes(self):
         config = dict(host="127.0.0.1", port="5432", dbname="test", user="runtime", password="synthetic-secret")
         conn = MagicMock()
@@ -147,7 +159,7 @@ class AuthTests(unittest.TestCase):
                 self.assertEqual(conn.execute.call_args.args[1], ("owner-a", "report-b"))
                 self.assertIn("owner_id=%s", conn.execute.call_args.args[0])
             self.assertEqual(reports.history("owner-a", 2)["items"], [])
-            self.assertEqual(conn.execute.call_args.args[1], ("owner-a", 20))
+            self.assertEqual(conn.execute.call_args.args[1], ("owner-a", None, None, 20))
 
 
 class CookieTests(unittest.IsolatedAsyncioTestCase):

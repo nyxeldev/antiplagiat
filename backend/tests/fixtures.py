@@ -47,6 +47,24 @@ def pdf(text=TEXT, encrypted=False, scan=False):
     return out.getvalue()
 
 
+def pptx(slides=(TEXT,)):
+    """A real, valid PPTX package (built via python-pptx itself) rather than
+    hand-written XML -- python-pptx's Presentation() needs a full package
+    (presentation.xml, relationships, slide layout/master), not just slide
+    parts, so building one by raw zip-writing like docx() above isn't practical."""
+    from pptx import Presentation as PresentationWriter
+    from pptx.util import Inches
+    presentation = PresentationWriter()
+    layout = presentation.slide_layouts[6]  # blank layout
+    for text in slides:
+        slide = presentation.slides.add_slide(layout)
+        box = slide.shapes.add_textbox(Inches(1), Inches(1), Inches(4), Inches(1))
+        box.text_frame.text = text
+    data = io.BytesIO()
+    presentation.save(data)
+    return data.getvalue()
+
+
 def multipart(files, boundary="synthetic-boundary"):
     chunks = []
     for field, name, content in files:

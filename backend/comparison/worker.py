@@ -24,6 +24,10 @@ def main(directory):
             # A bare list keeps the original single-pass behaviour unchanged.
             mode = "compare" if isinstance(manifest, list) else manifest.get("mode", "compare")
             items = manifest if isinstance(manifest, list) else manifest.get("items", [])
+            # OCR's network call needs an API key, which this sandboxed worker
+            # never receives (see runner.py) -- only "extract" mode can carry
+            # ocr_requested; the caller resolves any pending_ocr_pages itself.
+            ocr_requested = not isinstance(manifest, list) and manifest.get("ocr_requested", False)
             if mode == "prepared":
                 # Corpus runs: the parent already holds extracted text and adds
                 # retrieved corpus sources, so nothing is parsed a second time.
@@ -31,10 +35,13 @@ def main(directory):
                 matching_normalization = manifest.get("matching_normalization", "uz-latin-v2")
                 result = compare(prepared["document"], prepared["sources"],
                                  matching_normalization=matching_normalization)
+            elif mode == "extract":
+                documents = [extract(folder / item["path"], item["name"], ocr_requested=ocr_requested)
+                             for item in items]
+                result = {"status": "extracted", "documents": documents}
             else:
                 documents = [extract(folder / item["path"], item["name"]) for item in items]
-                result = ({"status": "extracted", "documents": documents} if mode == "extract"
-                          else compare(documents[0], documents[1:]))
+                result = compare(documents[0], documents[1:])
         except ComparisonError as error:
             result = error.payload()
             result["http_status"] = error.status

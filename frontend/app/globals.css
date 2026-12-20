@@ -4,3 +4,25 @@ a {
   color: var(--accent);
   text-underline-offset: 0.2em;
 }
+
+/* ============================================================================
+   "Tongotar" theme-switch sweep -- a circular day/night wipe expanding from
+   the point the theme toggle was clicked (--sweep-x/--sweep-y, set in
+   app/theme/ThemeProvider.tsx). Falls back to an ordinary crossfade when the
+   View Transitions API or the click origin is unavailable, and is skipped
+   entirely under prefers-reduced-motion (see tokens.css).
+   ========================================================================== */
+::view-transition-group(root) {
+  animation-duration: var(--dur-sweep);
+}
+::view-transition-new(root) {
+  animation: antiplagiat-sweep-in var(--dur-sweep) var(--ease) both;
+}
+::view-transition-old(root) {
+  animation: none;
+  z-index: -1;
+}
+@keyframes antiplagiat-sweep-in {
+  from { clip-path: circle(0% at var(--sweep-x, 50%) var(--sweep-y, 50%)); }
+  to { clip-path: circle(142% at var(--sweep-x, 50%) var(--sweep-y, 50%)); }
+}

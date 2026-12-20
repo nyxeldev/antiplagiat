@@ -34,3 +34,9 @@ export const IconLoader = (p: IconProps) => <svg {...base} {...p}><path d="M12 3
 export const IconSparkle = (p: IconProps) => <svg {...base} {...p}><path d="M12 3l1.6 5.4L19 10l-5.4 1.6L12 17l-1.6-5.4L5 10l5.4-1.6L12 3Z" /></svg>;
 export const IconPlus = (p: IconProps) => <svg {...base} {...p}><path d="M12 5v14M5 12h14" /></svg>;
 export const IconCloud = (p: IconProps) => <svg {...base} {...p}><path d="M7 18h11a4 4 0 0 0 .5-7.97A6 6 0 0 0 7.1 11.1 4.5 4.5 0 0 0 7 18Z" /></svg>;
+export const IconShield = (p: IconProps) => <svg {...base} {...p}><path d="M12 3l8 3v6c0 5-3.5 7.8-8 9-4.5-1.2-8-4-8-9V6l8-3Z" /><path d="M9 12l2 2 4-4.5" /></svg>;
+export const IconKey = (p: IconProps) => <svg {...base} {...p}><circle cx="8" cy="15" r="4" /><path d="M11 12l9-9M16 5l3 3M14 7l2.5 2.5" /></svg>;
+export const IconMonitor = (p: IconProps) => <svg {...base} {...p}><rect x="3" y="4" width="18" height="12" rx="2" /><path d="M8 20h8M12 16v4" /></svg>;
+export const IconSun = (p: IconProps) => <svg {...base} {...p}><circle cx="12" cy="12" r="4.5" /><path d="M12 2.5v2.5M12 19v2.5M4.2 4.2l1.8 1.8M18 18l1.8 1.8M2.5 12h2.5M19 12h2.5M4.2 19.8l1.8-1.8M18 6l1.8-1.8" /></svg>;
+export const IconMoon = (p: IconProps) => <svg {...base} {...p}><path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5Z" /></svg>;
+export const IconEdit = (p: IconProps) => <svg {...base} {...p}><path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" /></svg>;
