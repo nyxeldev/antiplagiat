@@ -2,18 +2,18 @@
 
 Bu fayl `scripts/project_snapshot.py` tomonidan avtomatik yoziladi -- qo'lda tahrirlamang, o'zgarish keyingi ishga tushishda yo'qoladi.
 
-**Yangilangan:** 2026-12-20 18:15 +0500
+**Yangilangan:** 2026-12-21 09:50 +0500
 
 ## Kod hajmi
 
 | Qatlam | Hajm |
 | --- | --- |
-| Backend (Python) | 36 fayl · 7006 satr · 5682 kod satri |
-| Frontend (TypeScript) | 27 fayl · 2048 satr · 1884 kod satri |
+| Backend (Python) | 43 fayl · 9732 satr · 7921 kod satri |
+| Frontend (TypeScript) | 44 fayl · 4538 satr · 3989 kod satri |
 | Skriptlar (Python) | 7 fayl · 1721 satr · 1451 kod satri |
-| Hujjatlar (Markdown) | 11 fayl · 1422 satr |
-| Devlog (Markdown) | 8 fayl · 471 satr |
-| **Jami** | **89 fayl · 12668 satr** |
+| Hujjatlar (Markdown) | 11 fayl · 1560 satr |
+| Devlog (Markdown) | 9 fayl · 522 satr |
+| **Jami** | **114 fayl · 18073 satr** |
 
 ## Qatlam tafsilotlari
 
@@ -21,36 +21,36 @@ Bu fayl `scripts/project_snapshot.py` tomonidan avtomatik yoziladi -- qo'lda tah
 
 | Ko'rsatkich | Soni |
 | --- | --- |
-| HTTP endpoint | 18 |
-| test funksiya | 231 |
-| test klass | 46 |
+| HTTP endpoint | 43 |
+| test funksiya | 316 |
+| test klass | 55 |
 
 ### Frontend (TypeScript)
 
 | Ko'rsatkich | Soni |
 | --- | --- |
-| App Router sahifa | 5 |
-| React komponent | 38 |
-| hook chaqiruvi | 98 |
+| App Router sahifa | 7 |
+| React komponent | 54 |
+| hook chaqiruvi | 244 |
 
 ### Hujjatlar (Markdown)
 
 | Ko'rsatkich | Soni |
 | --- | --- |
-| sarlavha | 122 |
+| sarlavha | 132 |
 
 ### Devlog (Markdown)
 
 | Ko'rsatkich | Soni |
 | --- | --- |
-| sarlavha | 40 |
+| sarlavha | 44 |
 
 ## Bog'liqliklar
 
 | Manba | Paket soni |
 | --- | --- |
-| Backend (requirements.txt) | 24 |
-| Frontend dependencies | 4 |
+| Backend (requirements.txt) | 32 |
+| Frontend dependencies | 5 |
 | Frontend devDependencies | 6 |
 
 ## Git holati
@@ -58,7 +58,7 @@ Bu fayl `scripts/project_snapshot.py` tomonidan avtomatik yoziladi -- qo'lda tah
 | Ko'rsatkich | Qiymat |
 | --- | --- |
 | Tarmoq | feature/uz-morph-v3 |
-| Oxirgi commit | ad15058 - docs: devlog 2026-12-20 — xato kodlari frontendga yetib bormaydi |
-| Oxirgi commit sanasi | 2026-12-20 |
-| Commitlar (shu klonda ko'rinadigan) | 111 |
+| Oxirgi commit | 20b5adf - feat(ocr): switch OCR provider from Google Cloud Vision to OCR.space |
+| Oxirgi commit sanasi | 2026-12-21 |
+| Commitlar (shu klonda ko'rinadigan) | 135 |
 
