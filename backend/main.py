@@ -1,6 +1,7 @@
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from fastapi.exceptions import RequestValidationError
 
@@ -31,6 +32,25 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(lifespan=lifespan)
+if auth.public_deploy():
+    # Vercel enforces a hard 4.5 MB request body limit on its own serverless
+    # functions (docs/decisions.md and devlog/2026-12-21.md), so the large
+    # file uploads (/compare, /corpus/documents, /corpus/submissions) can no
+    # longer go through frontend/lib/proxy.ts for a public deploy -- the
+    # browser calls this backend's own origin directly for those three
+    # routes instead (frontend/lib/client-api.ts's uploadApi()). Every other
+    # route is untouched: it still only ever goes through proxy.ts, so this
+    # CORS grant only matters for requests Origin-matching our own frontend
+    # anyway -- auth.guard()'s existing Origin/x-antiplagiat-local/hostname
+    # checks (unchanged) are what actually gates every mutating request,
+    # regardless of whether the browser can read the response cross-origin.
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=[auth.public_origin()],
+        allow_credentials=True,
+        allow_methods=["POST"],
+        allow_headers=["Content-Type", "X-Antiplagiat-Local", "Idempotency-Key"],
+    )
 app.include_router(comparison_router)
 app.include_router(accounts_router)
 app.include_router(admin_router)

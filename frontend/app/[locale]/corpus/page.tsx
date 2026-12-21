@@ -1,7 +1,7 @@
 "use client";
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { api, ApiError } from "../../../lib/client-api";
+import { api, ApiError, uploadApi } from "../../../lib/client-api";
 import { pickFilesFromDrive } from "../../../lib/google-drive";
 import { localizedName, type LocalizedName } from "../../../lib/localized-name";
 import { useSessionExpired, useUser } from "../../account-shell";
@@ -491,7 +491,7 @@ function AddDocumentDialog({ open, onClose, onAdded, isAdmin, kafedraList, defau
       if (isAdmin) data.append("kafedra_id", kafedraId);
       data.append("fan_id", fanId);
       try {
-        await api("/corpus/documents", { method: "POST", body: data, signal: AbortSignal.timeout(60_000) });
+        await uploadApi("/corpus/documents", { method: "POST", body: data, signal: AbortSignal.timeout(60_000) });
         setItems(prev => prev.map(i => i.id === item.id ? { ...i, status: "done" } : i));
         okCount++;
       } catch (e) {

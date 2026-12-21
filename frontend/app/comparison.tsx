@@ -3,7 +3,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { useTranslations } from "next-intl";
 import { useRef, useState, type FormEvent } from "react";
 import { Link } from "../i18n/navigation";
-import { api, ApiError } from "../lib/client-api";
+import { ApiError, uploadApi } from "../lib/client-api";
 import { useSessionExpired } from "./account-shell";
 import { IconDatabase, IconSparkle } from "./icons";
 import { Disclosure, EASE_OUT, Pop, Rise, Stagger, StaggerItem } from "./motion";
@@ -51,7 +51,7 @@ export default function Comparison() {
       if (includeCorpus) { parts.push("include_corpus=true"); if (morphAware) parts.push("normalization=v3-matching"); }
       if (ocrRequested) parts.push("ocr_requested=true");
       const path = `/compare${parts.length ? `?${parts.join("&")}` : ""}`;
-      const result = await api(path, { method: "POST", body: data, headers: { "Idempotency-Key": key.current }, signal: AbortSignal.timeout(100_000) });
+      const result = await uploadApi(path, { method: "POST", body: data, headers: { "Idempotency-Key": key.current }, signal: AbortSignal.timeout(100_000) });
       if (!result.saved || !result.report_id) throw new Error(t("errorNotSaved"));
       setReport(result);
     } catch (reason) {

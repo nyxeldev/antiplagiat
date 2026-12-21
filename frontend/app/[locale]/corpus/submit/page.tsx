@@ -1,7 +1,7 @@
 "use client";
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { api, ApiError } from "../../../../lib/client-api";
+import { api, ApiError, uploadApi } from "../../../../lib/client-api";
 import { localizedName, type LocalizedName } from "../../../../lib/localized-name";
 import { useSessionExpired, useUser } from "../../../account-shell";
 import { IconTrash, IconUpload } from "../../../icons";
@@ -157,7 +157,7 @@ export default function SubmitCorpusDocument() {
       body.append("fan_id", fanId);
       if (ocrRequested) body.append("ocr_requested", "true");
       try {
-        await api("/corpus/submissions", { method: "POST", body, signal: AbortSignal.timeout(60_000) });
+        await uploadApi("/corpus/submissions", { method: "POST", body, signal: AbortSignal.timeout(60_000) });
         setItems(prev => prev.map(i => i.id === item.id ? { ...i, status: "done" } : i));
         okCount++;
       } catch (e) {
