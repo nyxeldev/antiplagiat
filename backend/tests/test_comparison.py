@@ -330,7 +330,7 @@ class OcrTests(unittest.TestCase):
     def test_missing_key_raises_unavailable(self):
         from backend import ocr
         from backend.persistence import ServiceError
-        with patch.dict("os.environ", {"ANTIPLAGIAT_GOOGLE_VISION_API_KEY": ""}):
+        with patch.dict("os.environ", {"ANTIPLAGIAT_OCRSPACE_API_KEY": ""}):
             with self.assertRaises(ServiceError) as raised:
                 ocr.ocr_page_image(b"fake-image-bytes")
             self.assertEqual(raised.exception.code, "ocr_unavailable")
@@ -339,11 +339,23 @@ class OcrTests(unittest.TestCase):
         from backend import ocr
         response = MagicMock()
         response.raise_for_status = lambda: None
-        response.json = lambda: {"responses": [{"fullTextAnnotation": {"text": "tanilgan matn"}}]}
+        response.json = lambda: {"ParsedResults": [{"ParsedText": "tanilgan matn"}], "IsErroredOnProcessing": False}
         with patch.object(ocr.httpx, "Client") as client_cls:
             client_cls.return_value.__enter__.return_value.post.return_value = response
             text = ocr.ocr_page_image(b"fake-image-bytes", api_key="test-key")
         self.assertEqual(text, "tanilgan matn")
+
+    def test_errored_response_raises_unavailable(self):
+        from backend import ocr
+        from backend.persistence import ServiceError
+        response = MagicMock()
+        response.raise_for_status = lambda: None
+        response.json = lambda: {"IsErroredOnProcessing": True, "ErrorMessage": "quota exceeded"}
+        with patch.object(ocr.httpx, "Client") as client_cls:
+            client_cls.return_value.__enter__.return_value.post.return_value = response
+            with self.assertRaises(ServiceError) as raised:
+                ocr.ocr_page_image(b"fake-image-bytes", api_key="test-key")
+            self.assertEqual(raised.exception.code, "ocr_unavailable")
 
     def test_network_error_raises_unavailable(self):
         from backend import ocr
