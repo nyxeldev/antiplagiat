@@ -1,10 +1,10 @@
 import type { NextRequest } from "next/server";
 import { proxy } from "../../../lib/proxy";
 
-// See api/compare/route.ts for why this is "edge", not "nodejs": corpus
-// document/submission uploads go through this same catch-all route and hit
-// the same Vercel Lambda 4.5 MB request-body cap otherwise.
-export const runtime = "edge";
+// See api/compare/route.ts: Vercel's hard 4.5 MB request body cap applies
+// here too (corpus document/submission uploads go through this route),
+// under "nodejs" or "edge" alike -- not fixable by switching runtime.
+export const runtime = "nodejs";
 async function handle(request: NextRequest, context: { params: Promise<{ path: string[] }> }) {
   const { path } = await context.params;
   const target = `/${path.join("/")}`;
