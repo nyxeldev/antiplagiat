@@ -23,4 +23,9 @@ export const routing = defineRouting({
   locales,
   defaultLocale,
   localePrefix: "always",
+  // Always default to "uz" on a first visit, instead of next-intl's default
+  // of picking the browser's Accept-Language. A user can still switch
+  // languages manually; that choice lives in the locale-prefixed URL itself
+  // (and syncs to the account once signed in, see account-shell.tsx).
+  localeDetection: false,
 });
