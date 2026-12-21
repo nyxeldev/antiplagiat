@@ -109,10 +109,15 @@ export async function proxy(request: NextRequest, path: string) {
       if (page && /^[0-9]+$/.test(page)) url.search = `page=${page}`;
     }
     // The only compare options forwarded; everything else stays server decided.
-    if (path === "/compare" && request.nextUrl.searchParams.get("include_corpus") === "true") {
-      const normalization = request.nextUrl.searchParams.get("normalization");
-      const allowed = normalization === "v3" || normalization === "v3-matching" ? normalization : null;
-      url.search = `include_corpus=true${allowed ? `&normalization=${allowed}` : ""}`;
+    if (path === "/compare") {
+      const parts: string[] = [];
+      if (request.nextUrl.searchParams.get("include_corpus") === "true") {
+        parts.push("include_corpus=true");
+        const normalization = request.nextUrl.searchParams.get("normalization");
+        if (normalization === "v3" || normalization === "v3-matching") parts.push(`normalization=${normalization}`);
+      }
+      if (request.nextUrl.searchParams.get("ocr_requested") === "true") parts.push("ocr_requested=true");
+      if (parts.length) url.search = parts.join("&");
     }
     const response = await fetch(url, options);
     // GET /auth/avatar/{id} is the one route that answers with raw image
