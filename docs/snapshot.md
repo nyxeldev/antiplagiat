@@ -2,7 +2,7 @@
 
 Bu fayl `scripts/project_snapshot.py` tomonidan avtomatik yoziladi -- qo'lda tahrirlamang, o'zgarish keyingi ishga tushishda yo'qoladi.
 
-**Yangilangan:** 2026-12-22 19:57 +0500
+**Yangilangan:** 2026-12-23 09:50 +0500
 
 ## Kod hajmi
 
@@ -12,8 +12,8 @@ Bu fayl `scripts/project_snapshot.py` tomonidan avtomatik yoziladi -- qo'lda tah
 | Frontend (TypeScript) | 44 fayl · 4576 satr · 4004 kod satri |
 | Skriptlar (Python) | 7 fayl · 1721 satr · 1451 kod satri |
 | Hujjatlar (Markdown) | 11 fayl · 1560 satr |
-| Devlog (Markdown) | 10 fayl · 634 satr |
-| **Jami** | **115 fayl · 18243 satr** |
+| Devlog (Markdown) | 11 fayl · 691 satr |
+| **Jami** | **116 fayl · 18300 satr** |
 
 ## Qatlam tafsilotlari
 
@@ -43,7 +43,7 @@ Bu fayl `scripts/project_snapshot.py` tomonidan avtomatik yoziladi -- qo'lda tah
 
 | Ko'rsatkich | Soni |
 | --- | --- |
-| sarlavha | 49 |
+| sarlavha | 53 |
 
 ## Bog'liqliklar
 
@@ -58,7 +58,7 @@ Bu fayl `scripts/project_snapshot.py` tomonidan avtomatik yoziladi -- qo'lda tah
 | Ko'rsatkich | Qiymat |
 | --- | --- |
 | Tarmoq | feature/uz-morph-v3 |
-| Oxirgi commit | fe7c9e6 - docs: devlog 2026-12-22 — admin panelda super_admin to'sig'ining chetlab o'tilishi |
+| Oxirgi commit | 6bf6e51 - docs: kunlik loyiha snapshot (2026-12-22) |
 | Oxirgi commit sanasi | 2026-12-22 |
 | Commitlar (shu klonda ko'rinadigan) | 142 |
 
