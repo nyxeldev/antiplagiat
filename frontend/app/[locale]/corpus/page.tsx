@@ -1,13 +1,13 @@
 "use client";
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { api, ApiError, uploadApi } from "../../../lib/client-api";
+import { api, ApiError, uploadApiWithProgress } from "../../../lib/client-api";
 import { pickFilesFromDrive } from "../../../lib/google-drive";
 import { localizedName, type LocalizedName } from "../../../lib/localized-name";
 import { useSessionExpired, useUser } from "../../account-shell";
 import { IconCheck, IconCloud, IconDatabase, IconLoader, IconPlus, IconTrash, IconUpload, IconUser, IconX } from "../../icons";
 import { Pop, Rise } from "../../motion";
-import { Alert, Badge, Button, Card, EmptyState, Field, IconButton, Input, LinkButton, Pagination, SearchInput, Select, Skeleton } from "../../ui/primitives";
+import { Alert, Badge, Button, Card, EmptyState, Field, IconButton, Input, LinkButton, Pagination, ProgressBar, SearchInput, Select, Skeleton } from "../../ui/primitives";
 import { ConfirmDialog, Dialog } from "../../ui/Dialog";
 import { Dropzone } from "../../ui/Dropzone";
 import { iconFor } from "../../ui/FileItem";
@@ -360,7 +360,11 @@ export default function CorpusAdmin() {
   </Rise>;
 }
 
-type BatchItem = { id: string; file: File; title: string; status: "queued" | "uploading" | "done" | "error"; error?: string };
+type BatchItem = {
+  id: string; file: File; title: string; status: "queued" | "uploading" | "done" | "error"; error?: string;
+  /** 0-100 while its bytes are going out, `null` once sent but still awaiting the server. */
+  progress?: number | null;
+};
 
 function newBatchItem(file: File): BatchItem {
   return { id: `${file.name}-${file.size}-${file.lastModified}-${Math.random().toString(36).slice(2)}`,
@@ -481,7 +485,7 @@ function AddDocumentDialog({ open, onClose, onAdded, isAdmin, kafedraList, defau
     const batch = items;
     let okCount = 0;
     for (const item of batch) {
-      setItems(prev => prev.map(i => i.id === item.id ? { ...i, status: "uploading" } : i));
+      setItems(prev => prev.map(i => i.id === item.id ? { ...i, status: "uploading", progress: 0 } : i));
       const data = new FormData();
       data.append("file", item.file); data.append("title", item.title.trim()); data.append("author_display", author);
       data.append("doc_type", docType); data.append("language_hint", language);
@@ -491,13 +495,14 @@ function AddDocumentDialog({ open, onClose, onAdded, isAdmin, kafedraList, defau
       if (isAdmin) data.append("kafedra_id", kafedraId);
       data.append("fan_id", fanId);
       try {
-        await uploadApi("/corpus/documents", { method: "POST", body: data, signal: AbortSignal.timeout(60_000) });
-        setItems(prev => prev.map(i => i.id === item.id ? { ...i, status: "done" } : i));
+        await uploadApiWithProgress("/corpus/documents", { method: "POST", body: data, signal: AbortSignal.timeout(60_000) },
+          pct => setItems(prev => prev.map(i => i.id === item.id ? { ...i, progress: pct } : i)));
+        setItems(prev => prev.map(i => i.id === item.id ? { ...i, status: "done", progress: undefined } : i));
         okCount++;
       } catch (e) {
         if (e instanceof ApiError && e.status === 401) { inFlight.current = false; setBusy(false); expired(); return; }
         const message = e instanceof Error && e.name !== "TimeoutError" ? e.message : t("errorTimeout");
-        setItems(prev => prev.map(i => i.id === item.id ? { ...i, status: "error", error: message } : i));
+        setItems(prev => prev.map(i => i.id === item.id ? { ...i, status: "error", error: message, progress: undefined } : i));
       }
     }
     inFlight.current = false; setBusy(false);
@@ -543,6 +548,7 @@ function AddDocumentDialog({ open, onClose, onAdded, isAdmin, kafedraList, defau
                   <span className={styles.batchRowStatus}><Badge variant={STATUS_VARIANT[item.status]}>{STATUS_LABEL[item.status]}</Badge></span>
                   <IconButton label={t("addDoc.removeFileLabel")} icon={<IconTrash />} disabled={busy} onClick={() => removeItem(item.id)} />
                 </div>
+                {item.status === "uploading" && <ProgressBar value={item.progress} label={STATUS_LABEL.uploading} />}
                 {item.status === "error" && item.error && <p className={styles.batchRowError}>{item.error}</p>}
               </div>
             ))}
