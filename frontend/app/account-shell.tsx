@@ -41,7 +41,7 @@ export default function AccountShell({ children }: { children: ReactNode }) {
     async function check() {
       if (mutation.current) return;
       const current = ++epoch.current;
-      try { const result = await api("/auth/me"); if (alive && current === epoch.current) { setUser({ ...result.user, avatar_version: Date.now() }); setError(null); } }
+      try { const result = await api("/auth/me"); if (alive && current === epoch.current) { applyUser(result.user); setError(null); } }
       catch (e) { if (alive && current === epoch.current) { if (e instanceof ApiError && e.status === 401) setUser(null); else setError(e instanceof Error ? e.message : "Session tekshirilmadi."); } }
       finally { if (alive && current === epoch.current) setLoading(false); }
     }
@@ -51,7 +51,7 @@ export default function AccountShell({ children }: { children: ReactNode }) {
   const refreshUser = useCallback(async () => {
     if (mutation.current) return;
     const current = ++epoch.current;
-    try { const result = await api("/auth/me"); if (current === epoch.current) setUser({ ...result.user, avatar_version: Date.now() }); }
+    try { const result = await api("/auth/me"); if (current === epoch.current) applyUser(result.user); }
     catch { /* a real session problem surfaces on the next natural check (focus/pageshow/any API call) */ }
   }, []);
   // --- Ko'rinish va til: the active theme/language is already applied to
@@ -60,8 +60,31 @@ export default function AccountShell({ children }: { children: ReactNode }) {
   // throughout the app, not just /profile. This mirrors that choice to the
   // account from here, at the top of the authenticated tree, so it is never
   // missed just because /profile happens not to be mounted.
-  const themeSyncedWith = useRef<string | null>(user?.theme ?? null);
-  const localeSyncedWith = useRef<string | null>(user?.locale ?? null);
+  // Seeded only from this hook's own initializer (always null, since `user`
+  // is still null on first render), these two refs used to stay null forever
+  // -- so the moment `user` arrived from /auth/me with its OWN saved
+  // theme/locale, the sync effects below saw "null !== (this browser's
+  // current theme/locale)" and read that as a fresh user choice, immediately
+  // POSTing over the just-fetched, actually-correct, stored value (see
+  // devlog/2026-12-23.md). Re-seeding both refs to the CURRENT local
+  // theme/locale every time a fresh `user` lands (not to user.theme/locale --
+  // the active choice on THIS browser is still what should win if the user
+  // really did just switch it before logging in) marks them "already in
+  // sync" up front, so only a *subsequent*, real switch fires a POST.
+  const themeSyncedWith = useRef<string | null>(null);
+  const localeSyncedWith = useRef<string | null>(null);
+  // Mirrors of themeChoice/locale, always current even inside a callback
+  // whose own closure was captured on an earlier render (check()/refreshUser()
+  // below are each only (re)created once, via an empty useCallback/useEffect
+  // dependency list) -- reading these through .current instead of closing
+  // over themeChoice/locale directly avoids re-seeding applyUser's two
+  // "synced" refs with a stale theme/locale on a later call.
+  const liveThemeChoice = useRef(themeChoice); liveThemeChoice.current = themeChoice;
+  const liveLocale = useRef(locale); liveLocale.current = locale;
+  function applyUser(nextUser: User) {
+    themeSyncedWith.current = liveThemeChoice.current; localeSyncedWith.current = liveLocale.current;
+    setUser({ ...nextUser, avatar_version: Date.now() });
+  }
   useEffect(() => {
     if (!user || themeSyncedWith.current === themeChoice) return;
     themeSyncedWith.current = themeChoice;
@@ -84,7 +107,7 @@ export default function AccountShell({ children }: { children: ReactNode }) {
       // full self-profile (full_name/has_avatar/...) the same way every
       // later refresh does, rather than duplicating get_profile's fields here.
       const profile = await api("/auth/me");
-      setUser({ ...profile.user, avatar_version: Date.now() });
+      applyUser(profile.user);
     }
     catch (e) { setError(e instanceof Error ? e.message : t("loginFailed")); }
     finally { setPassword(""); mutation.current = false; setBusy(false); }
