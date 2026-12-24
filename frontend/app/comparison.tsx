@@ -5,7 +5,7 @@ import { useRef, useState, type FormEvent } from "react";
 import { Link } from "../i18n/navigation";
 import { ApiError, uploadApiWithProgress } from "../lib/client-api";
 import { useSessionExpired } from "./account-shell";
-import { IconDatabase, IconSparkle } from "./icons";
+import { IconDatabase } from "./icons";
 import { Disclosure, EASE_OUT, Pop, Rise, Stagger, StaggerItem } from "./motion";
 import ReportView, { type Report } from "./report-view";
 import { Alert, Badge, Button, Card } from "./ui/primitives";
@@ -20,8 +20,6 @@ export default function Comparison() {
   const expired = useSessionExpired(); const key = useRef<string | null>(null); const inFlight = useRef(false);
   const [document, setDocument] = useState<File | null>(null); const [sources, setSources] = useState<File[]>([]);
   const [includeCorpus, setIncludeCorpus] = useState(true);
-  const [morphAware, setMorphAware] = useState(false);
-  const [ocrRequested, setOcrRequested] = useState(false);
   const [busy, setBusy] = useState(false); const [progress, setProgress] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null); const [report, setReport] = useState<Report | null>(null);
 
@@ -49,8 +47,8 @@ export default function Comparison() {
     const data = new FormData(); data.append("document", document); sources.forEach(source => data.append("sources", source));
     try {
       const parts = [] as string[];
-      if (includeCorpus) { parts.push("include_corpus=true"); if (morphAware) parts.push("normalization=v3-matching"); }
-      if (ocrRequested) parts.push("ocr_requested=true");
+      if (includeCorpus) { parts.push("include_corpus=true"); parts.push("normalization=v3-matching"); }
+      parts.push("ocr_requested=true");
       const path = `/compare${parts.length ? `?${parts.join("&")}` : ""}`;
       const result = await uploadApiWithProgress(path,
         { method: "POST", body: data, headers: { "Idempotency-Key": key.current }, signal: AbortSignal.timeout(100_000) },
@@ -94,14 +92,6 @@ export default function Comparison() {
               <span style={{ display: "flex", alignItems: "center", gap: "0.4rem" }}><IconDatabase style={{ width: "1.05rem", height: "1.05rem" }} />{t("corpusCheckLabel")}</span>
             </label>
             <p className={styles.muted}>{t("corpusDescription")}</p>
-            <Pop show={includeCorpus}>
-              <label className={styles.corpusOption} htmlFor="morph-aware">
-                <input id="morph-aware" type="checkbox" checked={morphAware} disabled={busy}
-                  onChange={event => { setMorphAware(event.target.checked); resetResult(); }} />
-                <span style={{ display: "flex", alignItems: "center", gap: "0.4rem" }}><IconSparkle style={{ width: "1.05rem", height: "1.05rem" }} />{t("morphCheckLabel")}</span>
-              </label>
-              <p className={styles.muted}>{t("morphDescription")}</p>
-            </Pop>
           </Card>
 
           <Disclosure defaultOpen={sources.length > 0}
@@ -119,12 +109,6 @@ export default function Comparison() {
             </div>
           </Disclosure>
 
-          <label className={styles.corpusOption} htmlFor="ocr-requested">
-            <input id="ocr-requested" type="checkbox" checked={ocrRequested} disabled={busy}
-              onChange={event => { setOcrRequested(event.target.checked); resetResult(); }} />
-            <span>{t("ocrCheckLabel")}</span>
-          </label>
-          <p className={styles.muted}>{t("ocrDescription")}</p>
         </fieldset>
       </StaggerItem>
 

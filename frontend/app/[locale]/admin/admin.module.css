@@ -34,18 +34,22 @@
    alone runs to "Право предлагать: есть" / "Submission: not granted" in
    ru/en, and that column also carries an icon button next to it. At 768px
    the row's combined column minimums overflow the page, clipping that badge
-   to a sliver with a forced horizontal scrollbar. 1024px -- this project's
-   own desktop cutover (see tokens.css) -- is where that content actually
-   has room; the stacked card layout already reads fine throughout the full
-   640-1023px tablet range, so it simply keeps running there for longer. */
-@media (min-width: 1024px) {
+   to a sliver with a forced horizontal scrollbar. This project's "desktop"
+   tier (1024px, see tokens.css) isn't enough either once the sidebar nav is
+   accounted for: the row's own column minimums add up to roughly 864px, and
+   a 1024px-wide window only leaves that much AFTER subtracting the sidebar
+   -- so the grid still clipped the trailing action buttons right at that
+   cutover. The "wide" tier (1280px) is where the sidebar's width stops
+   mattering; the stacked card layout already reads fine throughout the full
+   640-1279px tablet range, so it simply keeps running there for longer. */
+@media (min-width: 1280px) {
   .headerRow {
     display: grid; grid-template-columns: minmax(8rem, 1fr) minmax(14.5rem, max-content) minmax(12.5rem, max-content) minmax(7rem, max-content) minmax(7rem, max-content);
     gap: var(--sp-3); padding: 0 var(--sp-4);
     font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-3);
   }
 }
-@media (max-width: 1023px) {
+@media (max-width: 1279px) {
   .row { grid-template-columns: 1fr; row-gap: var(--sp-3); }
   .actions { justify-self: start; }
 }

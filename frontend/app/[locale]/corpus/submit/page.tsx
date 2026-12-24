@@ -87,7 +87,6 @@ export default function SubmitCorpusDocument() {
   const [permissionBasis, setPermissionBasis] = useState("");
   const [visibility, setVisibility] = useState("excerpt");
   const [fanId, setFanId] = useState(UMUMIY_SCOPE);
-  const [ocrRequested, setOcrRequested] = useState(false);
   const [fanList, setFanList] = useState<Fan[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
@@ -159,7 +158,7 @@ export default function SubmitCorpusDocument() {
       body.append("file", item.file); body.append("title", item.title.trim()); body.append("doc_type", docType);
       body.append("permission_basis", permissionBasis); body.append("visibility", visibility);
       body.append("fan_id", fanId);
-      if (ocrRequested) body.append("ocr_requested", "true");
+      body.append("ocr_requested", "true");
       try {
         await uploadApiWithProgress("/corpus/submissions", { method: "POST", body, signal: AbortSignal.timeout(60_000) },
           pct => setItems(prev => prev.map(i => i.id === item.id ? { ...i, progress: pct } : i)));
@@ -244,12 +243,6 @@ export default function SubmitCorpusDocument() {
             {fanList?.map(f => <option key={f.id} value={f.id}>{localizedName(f.nomi, locale)}</option>)}
           </Select>
         </Field>
-        <label className={pageStyles.corpusOption} htmlFor="submit-ocr">
-          <input id="submit-ocr" type="checkbox" checked={ocrRequested} disabled={busy}
-            onChange={e => setOcrRequested(e.target.checked)} />
-          <span>{t("ocrCheckLabel")}</span>
-        </label>
-        <p className={pageStyles.muted}>{t("ocrDescription")}</p>
         <Pop show={!!formError}>{formError && <Alert variant="error">{formError}</Alert>}</Pop>
         <Pop show={submitted}>{submitted && <Alert variant="success">{t("submittedMessage")}</Alert>}</Pop>
         <div style={{ display: "flex", justifyContent: "flex-end" }}>

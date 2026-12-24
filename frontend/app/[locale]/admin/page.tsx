@@ -33,6 +33,7 @@ export default function AdminPanel() {
   const user = useUser();
   const expired = useSessionExpired();
   const allowed = !!user && ADMIN_ROLES.has(user.role);
+  const isSuperAdminViewer = user?.role === "super_admin";
 
   const [q, setQ] = useState("");
   const debouncedQ = useDebouncedValue(q, 300);
@@ -143,6 +144,9 @@ export default function AdminPanel() {
       <EmptyState icon={<IconShield />} title={t("accessDeniedTitle")} description={t("accessDeniedDescription")} />
     </Card></Rise>;
   }
+  // Only super_admin should know super_admin accounts exist; a regular
+  // admin's own row list and department-management tooling are scoped down.
+  const visibleUsers = users ? (isSuperAdminViewer ? users.items : users.items.filter(row => row.role !== "super_admin")) : [];
 
   return <Rise>
     <Card className={styles.section}>
@@ -178,11 +182,11 @@ export default function AdminPanel() {
         {[0, 1, 2].map(i => <Skeleton key={i} height="4.25rem" style={{ borderRadius: "var(--r-md)" }} />)}
       </div>}
       {users && (
-        !users.items.length
+        !visibleUsers.length
           ? <EmptyState icon={<IconUser />} title={t("usersEmptyTitle")} description={t("usersEmptyDescription")} />
           : <div className={styles.table}>
               <div className={styles.headerRow}><span>{t("headerLogin")}</span><span>{t("headerRole")}</span><span>{t("headerKafedra")}</span><span /><span /></div>
-              {users.items.map(row => {
+              {visibleUsers.map(row => {
                 const busy = busyIds.has(row.id);
                 const isSelf = row.id === user.id;
                 // super_admin's own state/credentials are backend-refused
@@ -229,10 +233,10 @@ export default function AdminPanel() {
               })}
             </div>
       )}
-      {users && users.items.length > 0 && <Pagination page={page} hasNext={users.has_next} onChange={setPage} />}
+      {users && visibleUsers.length > 0 && <Pagination page={page} hasNext={users.has_next} onChange={setPage} />}
     </Card>
 
-    <Card className={styles.section}>
+    {isSuperAdminViewer && <Card className={styles.section}>
       <div className={pageStyles.sectionHeading}>
         <h2>{t("kafedraHeading")}</h2>
         <Button icon={<IconPlus />} onClick={() => setAddKafedraOpen(true)}>{t("newKafedraButton")}</Button>
@@ -254,7 +258,7 @@ export default function AdminPanel() {
               ))}
             </div>
       )}
-    </Card>
+    </Card>}
 
     <Card className={styles.section}>
       <div className={pageStyles.sectionHeading}>
