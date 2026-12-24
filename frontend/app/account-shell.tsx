@@ -47,12 +47,14 @@ export default function AccountShell({ children }: { children: ReactNode }) {
     }
     void check(); window.addEventListener("focus", check); window.addEventListener("pageshow", check);
     return () => { alive = false; window.removeEventListener("focus", check); window.removeEventListener("pageshow", check); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const refreshUser = useCallback(async () => {
     if (mutation.current) return;
     const current = ++epoch.current;
     try { const result = await api("/auth/me"); if (current === epoch.current) applyUser(result.user); }
     catch { /* a real session problem surfaces on the next natural check (focus/pageshow/any API call) */ }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   // --- Ko'rinish va til: the active theme/language is already applied to
   // this browser the moment the user picks it (ThemeProvider/next-intl's own
@@ -60,41 +62,50 @@ export default function AccountShell({ children }: { children: ReactNode }) {
   // throughout the app, not just /profile. This mirrors that choice to the
   // account from here, at the top of the authenticated tree, so it is never
   // missed just because /profile happens not to be mounted.
-  // Seeded only from this hook's own initializer (always null, since `user`
-  // is still null on first render), these two refs used to stay null forever
-  // -- so the moment `user` arrived from /auth/me with its OWN saved
-  // theme/locale, the sync effects below saw "null !== (this browser's
-  // current theme/locale)" and read that as a fresh user choice, immediately
-  // POSTing over the just-fetched, actually-correct, stored value (see
-  // devlog/2026-12-23.md). Re-seeding both refs to the CURRENT local
-  // theme/locale every time a fresh `user` lands (not to user.theme/locale --
-  // the active choice on THIS browser is still what should win if the user
-  // really did just switch it before logging in) marks them "already in
-  // sync" up front, so only a *subsequent*, real switch fires a POST.
-  const themeSyncedWith = useRef<string | null>(null);
-  const localeSyncedWith = useRef<string | null>(null);
+  //
+  // "Already synced with" used to live in a useRef -- which does stop a
+  // fresh `user` landing from immediately overwriting its own just-fetched
+  // theme/locale with whatever this browser happens to be showing right now
+  // (devlog/2026-12-23.md's original bug). But a REAL switch, made via
+  // next-intl's own <Link locale=...>, changes the URL's [locale] segment,
+  // which remounts this entire component (confirmed live: a fresh GET
+  // /auth/me fires on every switch) -- wiping that ref right back to
+  // "whatever locale/theme is active now", i.e. the one just switched TO,
+  // so the sync effect below always finds "already in sync" and the switch
+  // is silently never persisted. localStorage survives that remount (it is
+  // keyed to the browser tab, not to this component's lifetime), so it is
+  // used here instead -- seeded to the current value once, on this
+  // browser's very first load, then genuinely only updated by a later
+  // switch.
+  function readSynced(key: string): string | null {
+    try { return window.localStorage.getItem(key); } catch { return null; }
+  }
+  function writeSynced(key: string, value: string) {
+    try { window.localStorage.setItem(key, value); } catch { /* storage unavailable (private mode etc.) -- sync just degrades to "always POST" */ }
+  }
   // Mirrors of themeChoice/locale, always current even inside a callback
   // whose own closure was captured on an earlier render (check()/refreshUser()
   // below are each only (re)created once, via an empty useCallback/useEffect
-  // dependency list) -- reading these through .current instead of closing
-  // over themeChoice/locale directly avoids re-seeding applyUser's two
-  // "synced" refs with a stale theme/locale on a later call.
+  // dependency list) -- applyUser is called from inside those, so it reads
+  // through .current rather than closing over themeChoice/locale directly,
+  // to avoid seeding localStorage with a stale value on a later call.
   const liveThemeChoice = useRef(themeChoice); liveThemeChoice.current = themeChoice;
   const liveLocale = useRef(locale); liveLocale.current = locale;
   function applyUser(nextUser: User) {
-    themeSyncedWith.current = liveThemeChoice.current; localeSyncedWith.current = liveLocale.current;
+    if (readSynced("antiplagiat:theme-synced") === null) writeSynced("antiplagiat:theme-synced", liveThemeChoice.current);
+    if (readSynced("antiplagiat:locale-synced") === null) writeSynced("antiplagiat:locale-synced", liveLocale.current);
     setUser({ ...nextUser, avatar_version: Date.now() });
   }
   useEffect(() => {
-    if (!user || themeSyncedWith.current === themeChoice) return;
-    themeSyncedWith.current = themeChoice;
+    if (!user || readSynced("antiplagiat:theme-synced") === themeChoice) return;
+    writeSynced("antiplagiat:theme-synced", themeChoice);
     api("/auth/theme", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ theme: themeChoice }) })
       .then(refreshUser).catch(() => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [themeChoice, user]);
   useEffect(() => {
-    if (!user || localeSyncedWith.current === locale) return;
-    localeSyncedWith.current = locale;
+    if (!user || readSynced("antiplagiat:locale-synced") === locale) return;
+    writeSynced("antiplagiat:locale-synced", locale);
     api("/auth/locale", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ locale }) })
       .then(refreshUser).catch(() => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
