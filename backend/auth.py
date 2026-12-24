@@ -80,6 +80,24 @@ def deploy_hostname():
     return os.environ.get("ANTIPLAGIAT_BACKEND_HOSTNAME") or None
 
 
+def cookie_domain():
+    """Shared parent domain for the session cookie (e.g. "nyxeldev.pro"),
+    needed because the frontend (antiplagiat.nyxeldev.pro) and this backend
+    (antiplagiat-api.nyxeldev.pro) are different hosts -- the big-upload
+    routes are now called directly from the browser (frontend/lib/client-api.ts's
+    uploadApi(), see devlog/2026-12-21.md), but /auth/login itself still only
+    ever goes through the frontend's own proxy, so the browser only ever sees
+    a Set-Cookie response from the frontend's host. Without an explicit
+    Domain attribute that cookie is locked to that one host and is never
+    sent on the direct-to-backend upload calls -- every one of them then
+    looks like an expired session. Unset (None, Starlette's default: a
+    host-only cookie) outside public_deploy(), where frontend and backend
+    share one host (the local dev server) and this does not apply.
+    """
+    import os
+    return os.environ.get("ANTIPLAGIAT_COOKIE_DOMAIN") or None
+
+
 def guard(request):
     if public_deploy():
         # Reached over the internet behind alwaysdata's own reverse proxy:

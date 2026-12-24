@@ -57,7 +57,8 @@ async def login(request: Request):
     token, user = await run_in_threadpool(auth.login, username, password, request.cookies.get(auth.COOKIE))
     result = JSONResponse({"user": user}, headers=HEADERS)
     result.set_cookie(auth.COOKIE, token, max_age=auth.SESSION_SECONDS, httponly=True,
-                      secure=auth.public_origin().startswith("https://"), samesite="strict", path="/")
+                      secure=auth.public_origin().startswith("https://"), samesite="strict", path="/",
+                      domain=auth.cookie_domain())
     return result
 
 
@@ -80,7 +81,8 @@ async def change_password(request: Request):
     # (including the one behind this very request) -- drop the now-dead cookie here
     # too, instead of leaving the browser to find out only on its next 401.
     result = JSONResponse(payload, headers=HEADERS)
-    result.delete_cookie(auth.COOKIE, httponly=True, secure=auth.public_origin().startswith("https://"), samesite="strict", path="/")
+    result.delete_cookie(auth.COOKIE, httponly=True, secure=auth.public_origin().startswith("https://"), samesite="strict", path="/",
+                         domain=auth.cookie_domain())
     return result
 
 
@@ -252,7 +254,8 @@ async def revoke_other_sessions(request: Request):
 def logout(request: Request):
     auth.logout(request)
     result = JSONResponse({"status": "logged_out"}, headers=HEADERS)
-    result.delete_cookie(auth.COOKIE, httponly=True, secure=auth.public_origin().startswith("https://"), samesite="strict", path="/")
+    result.delete_cookie(auth.COOKIE, httponly=True, secure=auth.public_origin().startswith("https://"), samesite="strict", path="/",
+                         domain=auth.cookie_domain())
     return result
 
 
