@@ -7,7 +7,7 @@ import { useSessionExpired, useUser } from "../../account-shell";
 import { ADMIN_ROLES } from "../../shell/AppShell";
 import { IconCheck, IconEdit, IconKey, IconPlus, IconShield, IconUser, IconX } from "../../icons";
 import { Pop, Rise } from "../../motion";
-import { Alert, Badge, Button, Card, EmptyState, Field, IconButton, Input, LinkButton, PasswordInput, Pagination, SearchInput, Select } from "../../ui/primitives";
+import { Alert, Badge, Button, Card, EmptyState, Field, IconButton, Input, LinkButton, PasswordInput, Pagination, SearchInput, Select, Skeleton } from "../../ui/primitives";
 import { Dialog } from "../../ui/Dialog";
 import { useDebouncedValue } from "../../use-debounced-value";
 import styles from "./admin.module.css";
@@ -174,7 +174,10 @@ export default function AdminPanel() {
 
       {error && <Alert variant="error">{error} <LinkButton onClick={() => setVersion(v => v + 1)}>{t("retry")}</LinkButton></Alert>}
 
-      {users === null && !error ? <p className={pageStyles.muted}>{t("loading")}</p> : users && (
+      {users === null && !error && <div className={styles.table} role="status" aria-label={t("loading")}>
+        {[0, 1, 2].map(i => <Skeleton key={i} height="4.25rem" style={{ borderRadius: "var(--r-md)" }} />)}
+      </div>}
+      {users && (
         !users.items.length
           ? <EmptyState icon={<IconUser />} title={t("usersEmptyTitle")} description={t("usersEmptyDescription")} />
           : <div className={styles.table}>
@@ -182,6 +185,11 @@ export default function AdminPanel() {
               {users.items.map(row => {
                 const busy = busyIds.has(row.id);
                 const isSelf = row.id === user.id;
+                // super_admin's own state/credentials are backend-refused
+                // here too (devlog/2026-12-22.md) -- disabled, not hidden,
+                // so an admin sees the row is out of their reach rather than
+                // the button quietly failing.
+                const isSuperAdmin = row.role === "super_admin";
                 return <div key={row.id} className={styles.row}>
                   <div className={styles.username}>
                     {row.username}
@@ -204,9 +212,9 @@ export default function AdminPanel() {
                     <Badge variant={row.enabled ? "accent" : "neutral"}>{row.enabled ? t("statusActive") : t("statusDisabled")}</Badge>
                     <IconButton label={isSelf ? t("selfDisableLabel")
                         : row.enabled ? t("disableAccountLabel") : t("enableAccountLabel")}
-                      icon={row.enabled ? <IconX /> : <IconCheck />} disabled={busy || isSelf} onClick={() => toggleEnabled(row)} />
+                      icon={row.enabled ? <IconX /> : <IconCheck />} disabled={busy || isSelf || isSuperAdmin} onClick={() => toggleEnabled(row)} />
                     <IconButton label={t("resetPasswordLabel", { username: row.username })}
-                      icon={<IconKey />} disabled={busy} onClick={() => setResettingPassword(row)} />
+                      icon={<IconKey />} disabled={busy || isSuperAdmin} onClick={() => setResettingPassword(row)} />
                   </span>
                   <span className={styles.actions}>
                     {row.role === "ustoz" && (

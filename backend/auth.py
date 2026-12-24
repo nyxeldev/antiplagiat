@@ -315,6 +315,20 @@ def set_role(user_id, role, config=None):
     return {"id": str(row["id"]), "username": row["username"], "role": row["role"]}
 
 
+def _block_super_admin_target(conn, user_id):
+    """Shared guard for admin-panel actions on ANOTHER account (set_enabled(),
+    admin_reset_password()) -- a super_admin's own state/credentials are only
+    ever changed via manage.py's CLI (privileged DB password), the same
+    restriction set_role() already applies to the role value itself. 404
+    either way (missing vs. out-of-reach) so an ordinary admin can't tell
+    the two apart. See devlog/2026-12-22.md: an "admin" could reset a
+    super_admin's password and sign in as them, or disable their account.
+    """
+    row = conn.execute("SELECT role FROM antiplagiat.users WHERE id=%s", (user_id,)).fetchone()
+    if not row or row["role"] == "super_admin":
+        raise ServiceError("not_found", "Foydalanuvchi topilmadi.", 404)
+
+
 def set_kafedra(user_id, qisqa_kodi, config=None):
     """Admin panel (roles-phase1 3-bosqich) kafedra assignment by id. An
     empty/missing qisqa_kodi clears the assignment (kafedra_id=NULL, "umumiy"
@@ -364,6 +378,11 @@ def set_enabled(user_id, enabled, actor_id, config=None):
     if not enabled and user_id == str(actor_id):
         raise ServiceError("validation_error", "O‘z akkauntingizni o‘chira olmaysiz.", 400)
     with database(config) as conn:
+        # super_admin ham shu yo'l bilan tegilmaydi -- set_role()ning o'zi
+        # kabi, bu CLI (manage.py, privilegiyali DB parol) ga qoladi (2026-12-22
+        # devlog: "admin" oddiy admin panel orqali "super_admin"ni o'chirib
+        # qo'yishi mumkin edi).
+        _block_super_admin_target(conn, user_id)
         row = conn.execute("UPDATE antiplagiat.users SET enabled=%s WHERE id=%s RETURNING id,username,enabled",
                            (bool(enabled), user_id)).fetchone()
     if not row:
@@ -434,8 +453,13 @@ def admin_reset_password(user_id, new_password, config=None):
     except (ValueError, TypeError, AttributeError):
         raise ServiceError("not_found", "Foydalanuvchi topilmadi.", 404) from None
     with database(config) as conn:
-        row = conn.execute("SELECT username FROM antiplagiat.users WHERE id=%s", (user_id,)).fetchone()
-    if not row:
+        row = conn.execute("SELECT username,role FROM antiplagiat.users WHERE id=%s", (user_id,)).fetchone()
+    # super_admin'ning paroli shu yo'l bilan almashtirilmaydi -- 2026-12-22
+    # devlog'da topilgan teshik aynan shu edi: oddiy "admin" o'zi tanlagan
+    # parolni "super_admin"ga o'rnatib, o'sha akkaunt bilan kira olardi. CLI
+    # (manage.py, privilegiyali DB parol) yagona yo'l bo'lib qoladi -- set_role()
+    # allaqachon xuddi shu rolni shu sabab bilan to'sadi.
+    if not row or row["role"] == "super_admin":
         raise ServiceError("not_found", "Foydalanuvchi topilmadi.", 404)
     if not isinstance(new_password, str) or not MIN_PASSWORD_CHARS <= len(new_password) <= MAX_PASSWORD_CHARS:
         raise ServiceError("validation_error", f"Yangi parol {MIN_PASSWORD_CHARS}-{MAX_PASSWORD_CHARS} belgi bo‘lishi kerak.", 400)

@@ -199,6 +199,15 @@ class AdminApiTests(unittest.TestCase):
             self.set_enabled(uuid.uuid4(), False)
         self.assertEqual(raised.exception.status, 404)
 
+    def test_set_enabled_refuses_a_super_admin_target(self):
+        # devlog/2026-12-22.md: an ordinary admin could disable a
+        # super_admin's account through this same path -- only manage.py's
+        # CLI (privileged DB password) may touch a super_admin account.
+        user_id = manage.create_user(None, self.unique("untouchable"), secrets.token_urlsafe(24), "super_admin")
+        with self.assertRaises(ServiceError) as raised:
+            self.set_enabled(user_id, False)
+        self.assertEqual(raised.exception.status, 404)
+
     # --- kafedra ---
 
     def test_kafedra_create_and_list_roundtrip(self):
@@ -359,6 +368,21 @@ class AdminApiTests(unittest.TestCase):
         with self.assertRaises(ServiceError) as raised:
             auth.admin_reset_password(uuid.uuid4(), secrets.token_urlsafe(24))
         self.assertEqual(raised.exception.status, 404)
+
+    def test_reset_password_refuses_a_super_admin_target(self):
+        # devlog/2026-12-22.md: an ordinary admin could reset a super_admin's
+        # password (admin_reset_password() never looked at the target's own
+        # role) and then sign in as them -- only manage.py's CLI (privileged
+        # DB password) may touch a super_admin account.
+        username, password = self.unique("untouchable-pw"), secrets.token_urlsafe(24)
+        user_id = manage.create_user(None, username, password, "super_admin")
+        with self.assertRaises(ServiceError) as raised:
+            auth.admin_reset_password(user_id, secrets.token_urlsafe(24))
+        self.assertEqual(raised.exception.status, 404)
+        # and the real password still works -- the refusal above didn't
+        # partially apply before raising.
+        token, _ = auth.login(username, password)
+        self.assertTrue(token)
 
 
 if __name__ == "__main__":
