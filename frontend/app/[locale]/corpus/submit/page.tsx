@@ -1,12 +1,12 @@
 "use client";
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { api, ApiError, uploadApi } from "../../../../lib/client-api";
+import { api, ApiError, uploadApiWithProgress } from "../../../../lib/client-api";
 import { localizedName, type LocalizedName } from "../../../../lib/localized-name";
 import { useSessionExpired, useUser } from "../../../account-shell";
 import { IconTrash, IconUpload } from "../../../icons";
 import { Pop, Rise } from "../../../motion";
-import { Alert, Badge, Button, Card, EmptyState, Field, IconButton, Input, Pagination, Select, Skeleton } from "../../../ui/primitives";
+import { Alert, Badge, Button, Card, EmptyState, Field, IconButton, Input, Pagination, ProgressBar, Select, Skeleton } from "../../../ui/primitives";
 import { ConfirmDialog } from "../../../ui/Dialog";
 import { Dropzone } from "../../../ui/Dropzone";
 import { iconFor } from "../../../ui/FileItem";
@@ -41,7 +41,11 @@ function StatusBadge({ item, t }: { item: Submission; t: ReturnType<typeof useTr
   </Badge>;
 }
 
-type BatchItem = { id: string; file: File; title: string; status: "queued" | "uploading" | "done" | "error"; error?: string };
+type BatchItem = {
+  id: string; file: File; title: string; status: "queued" | "uploading" | "done" | "error"; error?: string;
+  /** 0-100 while its bytes are going out, `null` once sent but still awaiting the server. */
+  progress?: number | null;
+};
 
 function newBatchItem(file: File): BatchItem {
   return { id: `${file.name}-${file.size}-${file.lastModified}-${Math.random().toString(36).slice(2)}`,
@@ -150,20 +154,21 @@ export default function SubmitCorpusDocument() {
     const batch = items;
     let okCount = 0;
     for (const item of batch) {
-      setItems(prev => prev.map(i => i.id === item.id ? { ...i, status: "uploading" } : i));
+      setItems(prev => prev.map(i => i.id === item.id ? { ...i, status: "uploading", progress: 0 } : i));
       const body = new FormData();
       body.append("file", item.file); body.append("title", item.title.trim()); body.append("doc_type", docType);
       body.append("permission_basis", permissionBasis); body.append("visibility", visibility);
       body.append("fan_id", fanId);
       if (ocrRequested) body.append("ocr_requested", "true");
       try {
-        await uploadApi("/corpus/submissions", { method: "POST", body, signal: AbortSignal.timeout(60_000) });
-        setItems(prev => prev.map(i => i.id === item.id ? { ...i, status: "done" } : i));
+        await uploadApiWithProgress("/corpus/submissions", { method: "POST", body, signal: AbortSignal.timeout(60_000) },
+          pct => setItems(prev => prev.map(i => i.id === item.id ? { ...i, progress: pct } : i)));
+        setItems(prev => prev.map(i => i.id === item.id ? { ...i, status: "done", progress: undefined } : i));
         okCount++;
       } catch (e) {
         if (e instanceof ApiError && e.status === 401) { inFlight.current = false; setBusy(false); expired(); return; }
         const message = e instanceof Error && e.name !== "TimeoutError" ? e.message : t("errorTimeout");
-        setItems(prev => prev.map(i => i.id === item.id ? { ...i, status: "error", error: message } : i));
+        setItems(prev => prev.map(i => i.id === item.id ? { ...i, status: "error", error: message, progress: undefined } : i));
       }
     }
     inFlight.current = false; setBusy(false);
@@ -212,6 +217,7 @@ export default function SubmitCorpusDocument() {
                 <span className={corpusStyles.batchRowStatus}><Badge variant={STATUS_VARIANT[item.status]}>{STATUS_LABEL[item.status]}</Badge></span>
                 <IconButton label={t("removeFileLabel")} icon={<IconTrash />} disabled={busy} onClick={() => removeItem(item.id)} />
               </div>
+              {item.status === "uploading" && <ProgressBar value={item.progress} label={STATUS_LABEL.uploading} />}
               {item.status === "error" && item.error && <p className={corpusStyles.batchRowError}>{item.error}</p>}
             </div>
           ))}

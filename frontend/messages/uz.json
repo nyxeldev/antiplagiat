@@ -103,6 +103,7 @@
     "submit": "Solishtirish",
     "submitBusy": "Solishtirilmoqda…",
     "statusBusy": "Fayllar yuklanmoqda, solishtirilmoqda va hisobot saqlanmoqda…",
+    "statusProcessing": "Fayllar qabul qilindi — endi serverda solishtirilmoqda…",
     "statusSaved": "Hisobot shaxsiy tarixingizga saqlandi.",
     "statusNeedSource": "Solishtirish uchun kamida bitta manba fayl yuklang yoki ichki korpusni yoqing.",
     "openSavedReport": "Saqlangan hisobotni ochish",

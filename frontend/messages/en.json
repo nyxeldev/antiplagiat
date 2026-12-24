@@ -103,6 +103,7 @@
     "submit": "Compare",
     "submitBusy": "Comparing…",
     "statusBusy": "Uploading files, comparing, and saving the report…",
+    "statusProcessing": "Files received — now comparing on the server…",
     "statusSaved": "The report has been saved to your personal history.",
     "statusNeedSource": "Upload at least one source file or enable the internal corpus to compare.",
     "openSavedReport": "Open the saved report",

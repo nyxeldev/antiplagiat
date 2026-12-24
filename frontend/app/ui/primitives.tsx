@@ -2,8 +2,8 @@
 import { motion } from "framer-motion";
 import { useTranslations } from "next-intl";
 import { forwardRef, useId, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from "react";
-import { tap } from "../motion";
-import { IconAlertCircle, IconCheckCircle, IconChevronDown, IconEye, IconEyeOff, IconInfo, IconLoader, IconSearch } from "../icons";
+import { CountUp, EASE_OUT, tap } from "../motion";
+import { IconAlertCircle, IconCheckCircle, IconChevronDown, IconEye, IconEyeOff, IconInfo, IconSearch } from "../icons";
 import styles from "./ui.module.css";
 
 function cx(...parts: Array<string | false | undefined>) { return parts.filter(Boolean).join(" "); }
@@ -17,18 +17,45 @@ type NonMotionButtonAttrs = Omit<ButtonHTMLAttributes<HTMLButtonElement>, "onDra
 
 /* ---------------------------- Button --------------------------------- */
 type ButtonVariant = "primary" | "secondary" | "destructive" | "ghost";
+
+/** Replaces the plain spinner once a real byte-progress number is known (an
+ * upload in flight): a ring that fills clockwise to that percentage instead
+ * of just spinning. Falls back to a classic partial-arc spinner (same ring,
+ * fixed arc, CSS-rotated) whenever the percentage isn't known yet -- e.g.
+ * while the server is still processing after the bytes are already sent. */
+function LoadingRing({ value, size = 16 }: { value?: number; size?: number }) {
+  const stroke = 2;
+  const radius = (size - stroke) / 2;
+  const circumference = 2 * Math.PI * radius;
+  const known = typeof value === "number" && Number.isFinite(value) && value < 100;
+  const fraction = known ? Math.min(1, Math.max(0, value! / 100)) : 0.72;
+  return (
+    <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} aria-hidden="true"
+      className={known ? undefined : styles.spin} style={{ flex: "none" }}>
+      <circle cx={size / 2} cy={size / 2} r={radius} fill="none" stroke="currentColor" strokeOpacity={0.25} strokeWidth={stroke} />
+      <motion.circle cx={size / 2} cy={size / 2} r={radius} fill="none" stroke="currentColor" strokeWidth={stroke}
+        strokeLinecap="round" strokeDasharray={circumference} initial={false}
+        animate={{ strokeDashoffset: circumference * (1 - fraction) }}
+        transition={{ duration: known ? 0.3 : 0, ease: EASE_OUT }}
+        transform={`rotate(-90 ${size / 2} ${size / 2})`} />
+    </svg>
+  );
+}
+
 export interface ButtonProps extends NonMotionButtonAttrs {
-  variant?: ButtonVariant; loading?: boolean; icon?: ReactNode; onLight?: boolean;
+  variant?: ButtonVariant; loading?: boolean; progress?: number; icon?: ReactNode; onLight?: boolean;
 }
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
-  { variant = "primary", loading, icon, onLight, className, children, disabled, ...rest }, ref,
+  { variant = "primary", loading, progress, icon, onLight, className, children, disabled, ...rest }, ref,
 ) {
+  const known = loading && typeof progress === "number" && Number.isFinite(progress) && progress < 100;
   return (
     <motion.button ref={ref} whileTap={!disabled && !loading ? tap : undefined}
       className={cx(styles.btn, styles[`btn-${variant}`], onLight && styles.onLight, className)}
       disabled={disabled || loading} aria-busy={loading || undefined} {...rest}>
-      {loading ? <IconLoader className={styles.spin} /> : icon}
-      {children && <span>{children}</span>}
+      {loading ? <LoadingRing value={progress} /> : icon}
+      {children && <span>{children}{known &&
+        <span className={styles.btnProgress}><CountUp value={progress!} format={v => ` ${Math.round(v)}%`} duration={0.2} /></span>}</span>}
     </motion.button>
   );
 });
@@ -166,6 +193,26 @@ export function Avatar({ src, alt = "", size = "2.25rem", fallback, onLight, cla
         <img src={src} alt={alt} onError={() => setBroken(true)} />
       ) : fallback}
     </span>
+  );
+}
+
+/* ---------------------------- ProgressBar --------------------------------- */
+/** A linear upload/processing indicator. `value` (0-100) draws a real,
+ * animated fill with its own percentage label; omit it (or pass the `null`
+ * uploadApiWithProgress reports once bytes are fully sent) for an
+ * indeterminate sweep -- the honest state while the server is still working
+ * and no further byte-progress signal exists. */
+export function ProgressBar({ value, onLight, label }: { value?: number | null; onLight?: boolean; label?: string }) {
+  const known = typeof value === "number" && Number.isFinite(value);
+  return (
+    <div className={cx(styles.progressWrap, onLight && styles.onLight)}>
+      <div className={cx(styles.progressTrack, onLight && styles.onLight)} role="progressbar"
+        aria-valuenow={known ? Math.round(value!) : undefined} aria-valuemin={0} aria-valuemax={100} aria-label={label}>
+        <div className={cx(styles.progressFill, !known && styles.progressIndeterminate)}
+          style={known ? { width: `${Math.min(100, Math.max(0, value!))}%` } : undefined} />
+      </div>
+      {known && <span className={styles.progressLabel}><CountUp value={value!} format={v => `${Math.round(v)}%`} duration={0.2} /></span>}
+    </div>
   );
 }
 

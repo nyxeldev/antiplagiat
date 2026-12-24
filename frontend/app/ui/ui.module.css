@@ -42,6 +42,23 @@
 
 .spin { animation: spin 0.9s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
+.btnProgress { font-variant-numeric: tabular-nums; opacity: 0.85; }
+
+/* ---------- ProgressBar ---------------------------------------------------- */
+.progressWrap { display: flex; align-items: center; gap: var(--sp-2); }
+.progressTrack { position: relative; flex: 1; height: 0.4rem; border-radius: var(--r-pill); background: var(--surface-3); overflow: hidden; }
+.onLight .progressTrack { background: var(--paper-2); }
+.progressFill {
+  position: absolute; inset-block: 0; left: 0; width: 0%; border-radius: var(--r-pill);
+  background: linear-gradient(90deg, var(--accent), var(--cyan)); transition: width 0.3s var(--ease);
+}
+.progressIndeterminate { width: 40% !important; transition: none; animation: progressSweep 1.15s ease-in-out infinite; }
+@keyframes progressSweep { 0% { left: -40%; } 100% { left: 100%; } }
+.progressLabel { font-size: var(--fs-xs); font-weight: 650; font-variant-numeric: tabular-nums; color: var(--text-2); min-width: 2.6em; text-align: right; }
+.onLight .progressLabel { color: var(--ink-on-light-muted); }
+@media (prefers-reduced-motion: reduce) {
+  .progressIndeterminate { animation: none; left: 0; width: 100% !important; opacity: 0.45; }
+}
 
 /* ---------- Field (label + input/select) ---------------------------------- */
 .field { display: flex; flex-direction: column; gap: var(--sp-2); }

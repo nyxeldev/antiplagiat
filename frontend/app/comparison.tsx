@@ -3,7 +3,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { useTranslations } from "next-intl";
 import { useRef, useState, type FormEvent } from "react";
 import { Link } from "../i18n/navigation";
-import { ApiError, uploadApi } from "../lib/client-api";
+import { ApiError, uploadApiWithProgress } from "../lib/client-api";
 import { useSessionExpired } from "./account-shell";
 import { IconDatabase, IconSparkle } from "./icons";
 import { Disclosure, EASE_OUT, Pop, Rise, Stagger, StaggerItem } from "./motion";
@@ -22,7 +22,8 @@ export default function Comparison() {
   const [includeCorpus, setIncludeCorpus] = useState(true);
   const [morphAware, setMorphAware] = useState(false);
   const [ocrRequested, setOcrRequested] = useState(false);
-  const [busy, setBusy] = useState(false); const [error, setError] = useState<string | null>(null); const [report, setReport] = useState<Report | null>(null);
+  const [busy, setBusy] = useState(false); const [progress, setProgress] = useState<number | null>(null);
+  const [error, setError] = useState<string | null>(null); const [report, setReport] = useState<Report | null>(null);
 
   function fileError(files: File[]) {
     if (files.some(file => !/\.(txt|docx|pptx|pdf)$/i.test(file.name))) return t("errorFileType");
@@ -44,20 +45,22 @@ export default function Comparison() {
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); if (!document || (!sources.length && !includeCorpus) || inFlight.current) return;
     const validation = fileError([document, ...sources]); if (validation) { setError(validation); return; }
-    inFlight.current = true; setBusy(true); setError(null); setReport(null); key.current ??= crypto.randomUUID();
+    inFlight.current = true; setBusy(true); setProgress(0); setError(null); setReport(null); key.current ??= crypto.randomUUID();
     const data = new FormData(); data.append("document", document); sources.forEach(source => data.append("sources", source));
     try {
       const parts = [] as string[];
       if (includeCorpus) { parts.push("include_corpus=true"); if (morphAware) parts.push("normalization=v3-matching"); }
       if (ocrRequested) parts.push("ocr_requested=true");
       const path = `/compare${parts.length ? `?${parts.join("&")}` : ""}`;
-      const result = await uploadApi(path, { method: "POST", body: data, headers: { "Idempotency-Key": key.current }, signal: AbortSignal.timeout(100_000) });
+      const result = await uploadApiWithProgress(path,
+        { method: "POST", body: data, headers: { "Idempotency-Key": key.current }, signal: AbortSignal.timeout(100_000) },
+        setProgress);
       if (!result.saved || !result.report_id) throw new Error(t("errorNotSaved"));
       setReport(result);
     } catch (reason) {
       if (reason instanceof ApiError && reason.status === 401) expired();
       else setError(reason instanceof Error && reason.name !== "TimeoutError" ? reason.message : t("errorTimeout"));
-    } finally { inFlight.current = false; setBusy(false); }
+    } finally { inFlight.current = false; setBusy(false); setProgress(null); }
   }
   return <><Rise><Card><form onSubmit={submit} aria-busy={busy}>
     <div className={styles.sectionHeading}><h2>{t("heading")}</h2><Badge>{t("localBadge")}</Badge></div>
@@ -72,7 +75,8 @@ export default function Comparison() {
             accept={accept} describedBy="upload-help" onFiles={addDocument} />}
           <AnimatePresence initial={false}>
             {document && <motion.div key={document.name} initial={{ opacity: 0, scale: 0.97 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.97 }} transition={{ duration: 0.2, ease: EASE_OUT }}>
-              <FileItem name={document.name} size={document.size} removeLabel={t("removeDocument", { name: document.name })} onRemove={() => { setDocument(null); resetResult(); }} />
+              <FileItem name={document.name} size={document.size} removeLabel={t("removeDocument", { name: document.name })}
+                progress={busy ? progress : undefined} onRemove={() => { setDocument(null); resetResult(); }} />
             </motion.div>}
           </AnimatePresence>
         </fieldset>
@@ -130,9 +134,11 @@ export default function Comparison() {
 
       <StaggerItem style={{ marginTop: "var(--sp-8)" }}>
         <StepBadge step={3}>{t("step3")}</StepBadge>
-        <Button type="submit" loading={busy} disabled={!document || (!sources.length && !includeCorpus)}>{busy ? t("submitBusy") : t("submit")}</Button>
+        <Button type="submit" loading={busy} progress={progress ?? undefined} disabled={!document || (!sources.length && !includeCorpus)}>
+          {busy ? t("submitBusy") : t("submit")}
+        </Button>
         <p role="status" className={styles.muted} style={{ marginTop: "var(--sp-3)" }}>
-          {busy ? t("statusBusy")
+          {busy ? (typeof progress === "number" ? t("statusBusy") : t("statusProcessing"))
             : report ? t("statusSaved")
             : document && !sources.length && !includeCorpus ? t("statusNeedSource")
             : ""}
