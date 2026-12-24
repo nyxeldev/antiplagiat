@@ -36,7 +36,35 @@ QUERY_WINDOW_TOKENS = 40
 MAX_QUERY_WINDOWS = 12
 DEFAULT_CANDIDATES = 5
 MAX_CANDIDATES = 10
-RETRIEVAL_TIMEOUT_MS = 5000
+# Real institutional documents (seen 2026-12-24 testing with actual student
+# practice-report submissions) share a boilerplate header/footer across
+# nearly every document in the corpus ("O'zbekiston Respublikasi", "Oliy
+# ta'lim, fan va innovatsiyalar vazirligi", ...). candidates()'s AND->OR
+# tsquery rewrite (needed for overlap ranking, see its own docstring) means
+# a query window built only from such function/boilerplate words matches
+# almost every chunk in the corpus -- confirmed directly: one such window
+# alone matched 4730 of 5023 chunks in a 21-document local corpus. That
+# blew well past the old 5s timeout (QueryCanceled, surfaced to the caller
+# as an opaque "database_unavailable" 503) even though the database itself
+# was healthy, and will only get more likely as a real corpus grows.
+# QUERY_STOPWORDS (below) keeps the worst offenders out of query windows
+# before they ever reach plainto_tsquery; RETRIEVAL_TIMEOUT_MS is raised
+# as a second line of defense for whatever this list doesn't catch. Neither
+# touches the stored `fts`/`fts_v3` columns or the indexed side -- a
+# document already IN the corpus still retrieves the same as before, and a
+# proper fix (a real stopword-aware FTS configuration, which needs a
+# migration to rebuild those generated columns) is tracked separately.
+QUERY_STOPWORDS = frozenset((
+    "va", "yoki", "ham", "lekin", "ammo", "balki", "chunki", "shuning", "uchun",
+    "bilan", "bo'yicha", "haqida", "orqali", "sababli", "natijasida",
+    "bu", "shu", "u", "ular", "biz", "siz", "men", "sen", "o'z", "o'zi",
+    "bir", "edi", "emas", "ekan", "kerak", "mumkin", "bo'ladi", "bo'lib",
+    "qiladi", "qilib", "qilingan", "degan", "deb",
+    "respublikasi", "vazirligi", "akademiyasi", "yo'nalishi", "ta'lim",
+    "fan", "innovatsiyalar", "bakalavr", "guruh", "talabasi", "shartnoma",
+    "yili", "yil", "yilgi", "sanasi", "raqami", "son",
+))
+RETRIEVAL_TIMEOUT_MS = 15000
 # Non-admin readers only ever see the matched run plus bounded context.
 CORPUS_CONTEXT_CHARS = 200
 CORPUS_MATCH_CHARS = 1200
@@ -138,11 +166,16 @@ def query_windows(tokens, normalization="v2", text=None):
         starts = sorted({round(i * (len(tokens) - QUERY_WINDOW_TOKENS) / (MAX_QUERY_WINDOWS - 1))
                          for i in range(MAX_QUERY_WINDOWS)})
         windows = [tokens[s:s + QUERY_WINDOW_TOKENS] for s in starts]
+    # Drop function/boilerplate words before they reach plainto_tsquery: candidates()'s
+    # AND->OR rewrite means one such word in a window can match almost the whole corpus
+    # (see QUERY_STOPWORDS's own comment). Keep the original window if filtering would
+    # empty it -- an all-stopword window still beats sending no query at all.
+    filtered = [[t for t in w if t["value"] not in QUERY_STOPWORDS] or w for w in windows]
     if normalization == "v3":
         if text is None:
             raise ValueError("normalization='v3' requires the original text (for its casing)")
-        return [stem_text(" ".join(text[t["start"]:t["end"]] for t in w)) for w in windows]
-    return [" ".join(t["value"] for t in w) for w in windows]
+        return [stem_text(" ".join(text[t["start"]:t["end"]] for t in w)) for w in filtered]
+    return [" ".join(t["value"] for t in w) for w in filtered]
 
 
 def metadata_errors(metadata):
