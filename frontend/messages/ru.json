@@ -222,6 +222,8 @@
     "headerLogin": "Логин",
     "headerRole": "Роль",
     "headerKafedra": "Кафедра",
+    "headerStatus": "Статус",
+    "headerSubmission": "Право предлагать",
     "roleSelectLabel": "Роль пользователя {username}",
     "kafedraSelectLabel": "Кафедра пользователя {username}",
     "kafedraUnassigned": "— не назначена —",

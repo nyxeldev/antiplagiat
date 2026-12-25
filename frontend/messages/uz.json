@@ -222,6 +222,8 @@
     "headerLogin": "Login",
     "headerRole": "Rol",
     "headerKafedra": "Kafedra",
+    "headerStatus": "Holat",
+    "headerSubmission": "Taklif huquqi",
     "roleSelectLabel": "{username} roli",
     "kafedraSelectLabel": "{username} kafedrasi",
     "kafedraUnassigned": "— biriktirilmagan —",

@@ -185,7 +185,7 @@ export default function AdminPanel() {
         !visibleUsers.length
           ? <EmptyState icon={<IconUser />} title={t("usersEmptyTitle")} description={t("usersEmptyDescription")} />
           : <div className={styles.table}>
-              <div className={styles.headerRow}><span>{t("headerLogin")}</span><span>{t("headerRole")}</span><span>{t("headerKafedra")}</span><span /><span /></div>
+              <div className={styles.headerRow}><span>{t("headerLogin")}</span><span>{t("headerRole")}</span><span>{t("headerKafedra")}</span><span>{t("headerStatus")}</span><span>{t("headerSubmission")}</span></div>
               {visibleUsers.map(row => {
                 const busy = busyIds.has(row.id);
                 const isSelf = row.id === user.id;

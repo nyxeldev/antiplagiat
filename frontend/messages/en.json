@@ -222,6 +222,8 @@
     "headerLogin": "Login",
     "headerRole": "Role",
     "headerKafedra": "Department",
+    "headerStatus": "Status",
+    "headerSubmission": "Submission",
     "roleSelectLabel": "{username}'s role",
     "kafedraSelectLabel": "{username}'s department",
     "kafedraUnassigned": "— unassigned —",

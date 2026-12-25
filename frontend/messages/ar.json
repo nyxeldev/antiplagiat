@@ -222,6 +222,8 @@
     "headerLogin": "اسم الدخول",
     "headerRole": "الدور",
     "headerKafedra": "القسم",
+    "headerStatus": "الحالة",
+    "headerSubmission": "حق الاقتراح",
     "roleSelectLabel": "دور {username}",
     "kafedraSelectLabel": "قسم {username}",
     "kafedraUnassigned": "— غير معيّن —",
