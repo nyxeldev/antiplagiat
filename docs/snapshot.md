@@ -2,18 +2,18 @@
 
 Bu fayl `scripts/project_snapshot.py` tomonidan avtomatik yoziladi -- qo'lda tahrirlamang, o'zgarish keyingi ishga tushishda yo'qoladi.
 
-**Yangilangan:** 2026-12-24 19:48 +0500
+**Yangilangan:** 2026-12-25 09:49 +0500
 
 ## Kod hajmi
 
 | Qatlam | Hajm |
 | --- | --- |
-| Backend (Python) | 43 fayl · 9821 satr · 7975 kod satri |
-| Frontend (TypeScript) | 44 fayl · 4618 satr · 4019 kod satri |
+| Backend (Python) | 43 fayl · 9854 satr · 7986 kod satri |
+| Frontend (TypeScript) | 44 fayl · 4709 satr · 4088 kod satri |
 | Skriptlar (Python) | 7 fayl · 1721 satr · 1451 kod satri |
 | Hujjatlar (Markdown) | 11 fayl · 1560 satr |
-| Devlog (Markdown) | 12 fayl · 786 satr |
-| **Jami** | **117 fayl · 18506 satr** |
+| Devlog (Markdown) | 13 fayl · 927 satr |
+| **Jami** | **118 fayl · 18771 satr** |
 
 ## Qatlam tafsilotlari
 
@@ -30,8 +30,8 @@ Bu fayl `scripts/project_snapshot.py` tomonidan avtomatik yoziladi -- qo'lda tah
 | Ko'rsatkich | Soni |
 | --- | --- |
 | App Router sahifa | 7 |
-| React komponent | 54 |
-| hook chaqiruvi | 244 |
+| React komponent | 56 |
+| hook chaqiruvi | 242 |
 
 ### Hujjatlar (Markdown)
 
@@ -43,7 +43,7 @@ Bu fayl `scripts/project_snapshot.py` tomonidan avtomatik yoziladi -- qo'lda tah
 
 | Ko'rsatkich | Soni |
 | --- | --- |
-| sarlavha | 60 |
+| sarlavha | 66 |
 
 ## Bog'liqliklar
 
@@ -58,7 +58,7 @@ Bu fayl `scripts/project_snapshot.py` tomonidan avtomatik yoziladi -- qo'lda tah
 | Ko'rsatkich | Qiymat |
 | --- | --- |
 | Tarmoq | feature/uz-morph-v3 |
-| Oxirgi commit | f20231e - docs: devlog 2026-12-24 — cookie-domain, super_admin huquq oshirish va tema/til sinxronizatsiya tuzatishlari |
-| Oxirgi commit sanasi | 2026-12-24 |
-| Commitlar (shu klonda ko'rinadigan) | 151 |
+| Oxirgi commit | 2086448 - feat(ui): simplify compare/corpus forms, scope admin panel to role, fix admin row overflow |
+| Oxirgi commit sanasi | 2026-12-25 |
+| Commitlar (shu klonda ko'rinadigan) | 85 |
 
