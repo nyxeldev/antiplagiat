@@ -97,7 +97,7 @@ export default function AppShell({ user, onLogout, busy, error, children }: { us
           const active = pathname === item.href;
           return (
             <Link key={item.href} href={item.href} className={styles.navLink} aria-current={active ? "page" : undefined}
-              title={railCollapsed ? tNav(item.key) : undefined}>
+              title={tNav(item.key)}>
               {active && <motion.span layoutId="sidebarNavIndicator" className={styles.navIndicator} transition={indicatorTransition} />}
               <span className={styles.navLinkContent}>{item.icon}<span className={styles.navLabel}>{tNav(item.key)}</span></span>
             </Link>

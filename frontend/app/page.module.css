@@ -9,7 +9,13 @@
 .muted { color: var(--text-2); font-size: var(--fs-sm); line-height: 1.65; margin: var(--sp-2) 0; }
 
 .filters { display: flex; gap: var(--sp-3); align-items: center; flex-wrap: wrap; margin-bottom: var(--sp-5); }
-.filters .select { max-width: 12rem; }
+/* 12rem clipped a closed <select>'s own text the moment a longer option
+   label was selected -- e.g. corpus's review-status filter's uz label
+   "Moderatsiya navbati (kutilmoqda)" truncated mid-word. The select's
+   width is otherwise intrinsic (no base width in ui.module.css), so
+   raising the cap just lets genuinely long labels show in full; short
+   ones (e.g. "Barcha rollar") stay exactly as narrow as before. */
+.filters .select { max-width: 20rem; }
 .filters .search { flex: 1 1 16rem; max-width: 24rem; }
 
 .corpusOption { display: flex; gap: var(--sp-3); align-items: flex-start; font-weight: 650; margin-bottom: var(--sp-2); cursor: pointer; }
