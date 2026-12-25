@@ -2,7 +2,7 @@
 
 Bu fayl `scripts/project_snapshot.py` tomonidan avtomatik yoziladi -- qo'lda tahrirlamang, o'zgarish keyingi ishga tushishda yo'qoladi.
 
-**Yangilangan:** 2026-12-25 09:49 +0500
+**Yangilangan:** 2026-12-25 19:44 +0500
 
 ## Kod hajmi
 
@@ -58,7 +58,7 @@ Bu fayl `scripts/project_snapshot.py` tomonidan avtomatik yoziladi -- qo'lda tah
 | Ko'rsatkich | Qiymat |
 | --- | --- |
 | Tarmoq | feature/uz-morph-v3 |
-| Oxirgi commit | 2086448 - feat(ui): simplify compare/corpus forms, scope admin panel to role, fix admin row overflow |
+| Oxirgi commit | 90c7905 - fix(ui): stop truncating long filter-select labels, add sidebar nav tooltips |
 | Oxirgi commit sanasi | 2026-12-25 |
-| Commitlar (shu klonda ko'rinadigan) | 85 |
+| Commitlar (shu klonda ko'rinadigan) | 159 |
 
