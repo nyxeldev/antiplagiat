@@ -2,7 +2,7 @@
 
 Bu fayl `scripts/project_snapshot.py` tomonidan avtomatik yoziladi -- qo'lda tahrirlamang, o'zgarish keyingi ishga tushishda yo'qoladi.
 
-**Yangilangan:** 2026-12-25 19:44 +0500
+**Yangilangan:** 2026-12-26 09:48 +0500
 
 ## Kod hajmi
 
@@ -12,8 +12,8 @@ Bu fayl `scripts/project_snapshot.py` tomonidan avtomatik yoziladi -- qo'lda tah
 | Frontend (TypeScript) | 44 fayl · 4709 satr · 4088 kod satri |
 | Skriptlar (Python) | 7 fayl · 1721 satr · 1451 kod satri |
 | Hujjatlar (Markdown) | 11 fayl · 1560 satr |
-| Devlog (Markdown) | 13 fayl · 927 satr |
-| **Jami** | **118 fayl · 18771 satr** |
+| Devlog (Markdown) | 14 fayl · 982 satr |
+| **Jami** | **119 fayl · 18826 satr** |
 
 ## Qatlam tafsilotlari
 
@@ -43,7 +43,7 @@ Bu fayl `scripts/project_snapshot.py` tomonidan avtomatik yoziladi -- qo'lda tah
 
 | Ko'rsatkich | Soni |
 | --- | --- |
-| sarlavha | 66 |
+| sarlavha | 70 |
 
 ## Bog'liqliklar
 
@@ -58,7 +58,7 @@ Bu fayl `scripts/project_snapshot.py` tomonidan avtomatik yoziladi -- qo'lda tah
 | Ko'rsatkich | Qiymat |
 | --- | --- |
 | Tarmoq | feature/uz-morph-v3 |
-| Oxirgi commit | 90c7905 - fix(ui): stop truncating long filter-select labels, add sidebar nav tooltips |
+| Oxirgi commit | 6bfe193 - docs: kunlik loyiha snapshot (2026-12-25) |
 | Oxirgi commit sanasi | 2026-12-25 |
-| Commitlar (shu klonda ko'rinadigan) | 159 |
+| Commitlar (shu klonda ko'rinadigan) | 72 |
 
