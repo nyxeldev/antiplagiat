@@ -59,6 +59,10 @@ async def create_account(request: Request):
     username, password, role = body.get("username"), body.get("password"), body.get("role")
     if role == "super_admin":
         raise ServiceError("validation_error", "super_admin faqat CLI orqali beriladi.", 400)
+    # super_admin oversight pass: an admin tier account (role="admin") can only
+    # be created by a super_admin -- otherwise any admin could mint a sibling.
+    if role == "admin" and admin["role"] != "super_admin":
+        raise ServiceError("forbidden", "Admin akkauntini faqat super_admin yarata oladi.", 403)
     if not isinstance(username, str) or not isinstance(password, str) or not isinstance(role, str):
         raise ServiceError("validation_error", "username/password/role majburiy.", 400)
     try:
@@ -67,6 +71,7 @@ async def create_account(request: Request):
         raise ServiceError("username_taken", str(error), 409) from None
     except ValueError as error:
         raise ServiceError("validation_error", str(error), 400) from None
+    await run_in_threadpool(auth.record_audit, admin["id"], "create_account", user_id, {"role": role})
     return JSONResponse({"id": str(user_id), "username": username, "role": role}, headers=HEADERS, status_code=201)
 
 
@@ -75,7 +80,7 @@ async def set_role(request: Request, user_id: str):
     admin = await run_in_threadpool(auth.require_admin, request)
     rate_limit.enforce(admin["id"], "admin")
     body = await _read_json_body(request)
-    return JSONResponse(auth.set_role(user_id, body.get("role")), headers=HEADERS)
+    return JSONResponse(auth.set_role(user_id, body.get("role"), admin["id"], admin["role"]), headers=HEADERS)
 
 
 @router.post("/admin/users/{user_id}/kafedra")
@@ -83,7 +88,7 @@ async def set_kafedra(request: Request, user_id: str):
     admin = await run_in_threadpool(auth.require_admin, request)
     rate_limit.enforce(admin["id"], "admin")
     body = await _read_json_body(request)
-    return JSONResponse(auth.set_kafedra(user_id, body.get("qisqa_kodi")), headers=HEADERS)
+    return JSONResponse(auth.set_kafedra(user_id, body.get("qisqa_kodi"), admin["id"]), headers=HEADERS)
 
 
 @router.post("/admin/users/{user_id}/enabled")
@@ -105,7 +110,7 @@ async def reset_password(request: Request, user_id: str):
     password = body.get("password")
     if not isinstance(password, str):
         raise ServiceError("validation_error", "password majburiy.", 400)
-    return JSONResponse(auth.admin_reset_password(user_id, password), headers=HEADERS)
+    return JSONResponse(auth.admin_reset_password(user_id, password, admin["id"]), headers=HEADERS)
 
 
 @router.get("/admin/kafedra")
@@ -216,3 +221,24 @@ async def translate(request: Request):
         raise ServiceError("validation_error", "text majburiy.", 400)
     result = await run_in_threadpool(translation.translate_name, text)
     return JSONResponse(result, headers=HEADERS)
+
+
+@router.get("/admin/metrics")
+def metrics(request: Request):
+    admin = auth.require_super_admin(request)
+    rate_limit.enforce(admin["id"], "admin")
+    return JSONResponse(auth.platform_metrics(), headers=HEADERS)
+
+
+@router.get("/admin/sessions")
+def sessions(request: Request, page: int = 1):
+    admin = auth.require_super_admin(request)
+    rate_limit.enforce(admin["id"], "admin")
+    return JSONResponse(auth.list_all_sessions(page), headers=HEADERS)
+
+
+@router.get("/admin/audit")
+def audit(request: Request, page: int = 1):
+    admin = auth.require_super_admin(request)
+    rate_limit.enforce(admin["id"], "admin")
+    return JSONResponse(auth.list_audit(page), headers=HEADERS)

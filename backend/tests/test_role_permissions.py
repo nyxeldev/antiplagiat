@@ -50,6 +50,9 @@ ENDPOINTS = [
     ("POST", "/admin/users/{user_id}/enabled", "require_admin"),
     ("GET", "/admin/kafedra", "require_admin"),
     ("POST", "/admin/kafedra", "require_admin"),
+    ("GET", "/admin/metrics", "require_super_admin"),
+    ("GET", "/admin/sessions", "require_super_admin"),
+    ("GET", "/admin/audit", "require_super_admin"),
 ]
 
 
@@ -60,6 +63,8 @@ def expected_to_pass(guard, role, can_submit_to_corpus):
         return role in auth.CORPUS_MANAGEMENT_ROLES
     if guard == "require_admin":
         return role in auth.ADMIN_ROLES
+    if guard == "require_super_admin":
+        return role == "super_admin"
     if guard == "require_teacher":
         if role in auth.CORPUS_MANAGEMENT_ROLES:
             return True

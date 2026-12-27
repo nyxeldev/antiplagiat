@@ -11,6 +11,7 @@ async function handle(request: NextRequest, context: { params: Promise<{ path: s
   const allowed = (request.method === "GET" && (target === "/auth/me" || target === "/auth/sessions" || target === "/reports" ||
       target === "/corpus/documents" || target === "/corpus/submissions" ||
       target === "/admin/users" || target === "/admin/kafedra" || target === "/admin/fan" || target === "/corpus/fan" ||
+      target === "/admin/metrics" || target === "/admin/sessions" || target === "/admin/audit" ||
       /^\/reports\/[0-9a-f-]{36}$/i.test(target) ||
       /^\/corpus\/documents\/[0-9a-f-]{36}$/i.test(target) ||
       /^\/auth\/avatar\/[0-9a-f-]{36}$/i.test(target))) ||

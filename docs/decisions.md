@@ -408,4 +408,22 @@ Bu xaritalash haqiqiy legacy-shakldagi qatorlar ustida `backend/tests/test_role_
 
 ---
 
+## 32. super_admin kuzatuvini kuchaytirish: rol/kafedra bo'shlig'ini yopish, "admin" darajasini eksklyuziv qilish, metrika/sessiya/audit
+
+**Qaror (2026-12-28, foydalanuvchi so'rovi — "super adminni kuchaytirishimiz kerak yanada", so'ng platforma metrikasi, sessiya/qurilma/IP ko'rinishi va to'liq audit talabi):** Kodni tekshirish paytida haqiqiy bo'shliq topildi — `auth.set_role()` va `auth.set_kafedra()` `_block_super_admin_target()`ni hech qachon chaqirmas edi, holbuki `set_enabled()`/`admin_reset_password()` buni allaqachon qilar edi. Demak, oddiy `admin` panel orqali `super_admin`ning rolini yoki kafedrasini o'zgartira olardi — bu `_block_super_admin_target()`ning o'z maqsadiga (2026-12-22 devlog) zid edi. Bu band shu bo'shliqni yopadi va uni kattaroq kuzatuv to'plami bilan birga kiritadi.
+
+**1. Rol/kafedra bo'shlig'i yopildi:** `set_role()`/`set_kafedra()` endi UPDATE'dan oldin `_block_super_admin_target(conn, user_id)`ni chaqiradi — `set_enabled()` bilan bir xil himoya.
+
+**2. "admin" darajasi endi super_admin uchun eksklyuziv:** `role="admin"` bilan akkaunt yaratish (`admin_api.create_account`) va istalgan akkauntning rolini `"admin"`ga yoki undan o'zgartirish (`auth.set_role`, yangi `actor_role` parametri orqali) endi faqat `super_admin` bajara oladi — oldin oddiy `admin` o'ziga sherik admin yarata olardi yoki istalgan foydalanuvchini `admin`ga ko'tara olardi, bu nazoratsiz imtiyoz kengayishi edi. Frontend (`admin/page.tsx`) buni oldindan ko'rsatmaslik uchun `ASSIGNABLE_ROLES`dan `"admin"`ni oddiy admin ko'rinishida filtrlaydi (backend baribir tekshiradi — bu faqat kutilmagan 403'ning oldini oladi).
+
+**3. Umumiy admin audit jurnali:** yangi `antiplagiat.admin_audit` jadvali (`013_super_admin_oversight.sql`, `corpus_excerpt_audit` bilan bir xil append-only naqsh — faqat SELECT/INSERT grant) — `set_role`/`set_kafedra`/`set_enabled`/`admin_reset_password`/`create_account`ning har biri yozadi: kim, kimga, qanday amal, tafsilot (parol hech qachon yozilmaydi).
+
+**4. Platforma metrikasi va sessiya ko'rinishi:** `sessions` jadvaliga `ip_address`/`user_agent` ustunlari qo'shildi (`login()` endi `auth.login_peer(request)` va so'rov sarlavhasidan to'ldiradi). Uchta yangi `super_admin`-only endpoint: `GET /admin/metrics` (rol/holat bo'yicha foydalanuvchilar soni, jami hisobotlar, korpus holati, faol sessiyalar soni), `GET /admin/sessions` (har bir faol sessiya — login, IP, user-agent), `GET /admin/audit` (audit jurnali, sahifalangan). Frontend uch yangi bo'lim qo'shdi (`isSuperAdminViewer` bilan chegaralangan), user-agent'ni brauzer/OS'ga ajratish uchun yangi, dependencysiz `lib/parse-user-agent.ts`.
+
+**Testlar:** `backend/tests/test_admin_api.py`ga yangi `SuperAdminOversightTests` klassi (super_admin target bloklanishi, admin darajasi eksklyuzivligi, yangi uchta endpoint, audit yozuvlari), `test_role_permissions.py`ning endpoint-rol matritsasiga uchta yangi qator; to'liq backend to'plami — 366/366 o'tdi. Frontend: `npm run typecheck`/`lint`/`build` toza. Brauzerda tekshirish lokal dev DB'ga migratsiya qo'llanishini talab qiladi — bu, loyihaning o'rnatilgan siyosatiga ko'ra ([65-75-qatorlar], "Migratsiya/account yaratish mavjud foydalanuvchi bazasida agent tomonidan bajarilmadi"), foydalanuvchining o'zi `python -m backend.manage migrate`ni ishga tushirishini talab qiladigan qoldiq qadam.
+
+**Brauzerda tekshirish paytida topilgan ikkita haqiqiy xato (ikkalasi ham tuzatildi):** (1) `frontend/app/api/[...path]/route.ts`ning qattiq proksi allowlist'i yangi uchta `GET /admin/{metrics,sessions,audit}`ni o'z ichiga olmagan edi — backend to'g'ri ishlasa ham, frontend ularni 404 bilan rad etardi. (2) `frontend/lib/proxy.ts` backendga yuboradigan so'rovni to'liq yangi `Headers`dan quradi va haqiqiy brauzer `User-Agent`ini hech qachon uzatmas edi — natijada `auth.login()` har doim Next.js serverining o'z fetch mijozini (`node`) ko'rar edi, haqiqiy brauzer/qurilmani emas. Ikkalasi ham `admin1` (oddiy admin) va yangi yaratilgan `super2` (super_admin) test akkauntlari bilan `127.0.0.1:3000`da jonli tekshirish paytida — kutilgan oqim buzilgani uchun — aniqlandi.
+
+---
+
 *Eslatma: ushbu fayl faqat mahsulot/arxitektura qarorlarini qayd etadi. Agent ish uslubi, kodlash konventsiyalari va lokal muhit ko'rsatmalari repo tarkibiga kirmaydi (`.gitignore`). Operatsion tartiblar (zaxira/tiklash, loglar, production ishga tushirish) uchun [docs/operations.md](operations.md) qarang.*

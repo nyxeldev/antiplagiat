@@ -84,3 +84,31 @@
 }
 
 .formGrid { display: flex; flex-direction: column; gap: var(--sp-4); margin-top: var(--sp-4); }
+
+.metricsGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr)); gap: var(--sp-3); }
+.metricCard {
+  display: flex; flex-direction: column; gap: var(--sp-1);
+  padding: var(--sp-4); border-radius: var(--r-md); border: 1px solid var(--border-1); background: var(--surface-2);
+}
+.metricValue { font-size: var(--fs-xl); font-weight: 700; }
+
+/* Same mobile-stacked/desktop-grid split as .row/.headerRow above, just with
+   4 columns instead of 5 -- these two tables have no role/kafedra selects to
+   size around. */
+.sessionRow, .auditRow {
+  align-items: center; gap: var(--sp-3);
+  padding: var(--sp-4); border-radius: var(--r-md); border: 1px solid var(--border-1); background: var(--surface-2);
+}
+.sessionHeaderRow, .auditHeaderRow { display: none; }
+@media (min-width: 1280px) {
+  .sessionRow, .sessionHeaderRow { grid-template-columns: minmax(8rem, 1fr) minmax(10rem, max-content) minmax(8rem, max-content) minmax(10rem, max-content); }
+  .auditRow, .auditHeaderRow { grid-template-columns: minmax(10rem, max-content) minmax(8rem, max-content) minmax(10rem, max-content) minmax(8rem, max-content) minmax(8rem, 1fr); }
+  .sessionRow, .auditRow { display: grid; }
+  .sessionHeaderRow, .auditHeaderRow {
+    display: grid; gap: var(--sp-3); padding: 0 var(--sp-4);
+    font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-3);
+  }
+}
+@media (max-width: 1279px) {
+  .sessionRow, .auditRow { display: grid; grid-template-columns: 1fr; row-gap: var(--sp-2); }
+}

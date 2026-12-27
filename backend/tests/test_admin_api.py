@@ -31,6 +31,8 @@ def setUpModule():
     # needs an admin account that actually exists.
     CLUSTER["admin_id"] = manage.create_user(CLUSTER["admin"], "admin.panel.admin",
                                              secrets.token_urlsafe(24), role="admin")
+    CLUSTER["super_admin_id"] = manage.create_user(CLUSTER["admin"], "admin.panel.super",
+                                                    secrets.token_urlsafe(24), role="super_admin")
 
 
 def tearDownModule():
@@ -352,7 +354,7 @@ class AdminApiTests(unittest.TestCase):
         user_id = manage.create_user(None, username, old_password, "talaba")
         token_a, _ = auth.login(username, old_password)
         token_b, _ = auth.login(username, old_password)
-        auth.admin_reset_password(user_id, secrets.token_urlsafe(24))
+        auth.admin_reset_password(user_id, secrets.token_urlsafe(24), CLUSTER["admin_id"])
         for dead_token in (token_a, token_b):
             with self.subTest(token=dead_token), self.assertRaises(ServiceError) as raised:
                 auth.require_user(bare_request(cookie=dead_token))
@@ -361,12 +363,12 @@ class AdminApiTests(unittest.TestCase):
     def test_reset_password_rejects_weak_password(self):
         user_id = manage.create_user(None, self.unique("weak-reset"), secrets.token_urlsafe(24), "talaba")
         with self.assertRaises(ServiceError) as raised:
-            auth.admin_reset_password(user_id, "1" * manage.MIN_PASSWORD_CHARS)
+            auth.admin_reset_password(user_id, "1" * manage.MIN_PASSWORD_CHARS, CLUSTER["admin_id"])
         self.assertEqual(raised.exception.status, 400)
 
     def test_reset_password_rejects_unknown_user(self):
         with self.assertRaises(ServiceError) as raised:
-            auth.admin_reset_password(uuid.uuid4(), secrets.token_urlsafe(24))
+            auth.admin_reset_password(uuid.uuid4(), secrets.token_urlsafe(24), CLUSTER["admin_id"])
         self.assertEqual(raised.exception.status, 404)
 
     def test_reset_password_refuses_a_super_admin_target(self):
@@ -377,12 +379,115 @@ class AdminApiTests(unittest.TestCase):
         username, password = self.unique("untouchable-pw"), secrets.token_urlsafe(24)
         user_id = manage.create_user(None, username, password, "super_admin")
         with self.assertRaises(ServiceError) as raised:
-            auth.admin_reset_password(user_id, secrets.token_urlsafe(24))
+            auth.admin_reset_password(user_id, secrets.token_urlsafe(24), CLUSTER["admin_id"])
         self.assertEqual(raised.exception.status, 404)
         # and the real password still works -- the refusal above didn't
         # partially apply before raising.
         token, _ = auth.login(username, password)
         self.assertTrue(token)
+
+
+class SuperAdminOversightTests(AdminApiTests):
+    """super_admin oversight pass (docs/decisions.md): closing the
+    set_role/set_kafedra super_admin-target bypass, making the "admin" tier
+    itself super_admin-exclusive to create/promote/demote, the new
+    metrics/sessions/audit endpoints, and the audit trail those and the
+    existing mutations now write to.
+    """
+
+    def as_super_admin(self):
+        return patch.object(admin_api.auth, "require_admin",
+                            return_value={"id": str(CLUSTER["super_admin_id"]), "role": "super_admin"})
+
+    # --- set_role / set_kafedra: super_admin target is out of reach ---
+
+    def test_role_change_refuses_a_super_admin_target(self):
+        username, password = self.unique("role-untouchable"), secrets.token_urlsafe(24)
+        user_id = manage.create_user(None, username, password, "super_admin")
+        with self.assertRaises(ServiceError) as raised:
+            self.set_role(user_id, "talaba")
+        self.assertEqual(raised.exception.status, 404)
+
+    def test_kafedra_change_refuses_a_super_admin_target(self):
+        username, password = self.unique("kafedra-untouchable"), secrets.token_urlsafe(24)
+        user_id = manage.create_user(None, username, password, "super_admin")
+        with self.assertRaises(ServiceError) as raised:
+            self.set_kafedra(user_id, None)
+        self.assertEqual(raised.exception.status, 404)
+
+    # --- the "admin" tier itself is super_admin-exclusive ---
+
+    def test_plain_admin_cannot_create_an_admin_account(self):
+        with self.assertRaises(ServiceError) as raised:
+            self.create_account(self.unique("wannabe-admin"), secrets.token_urlsafe(24), "admin")
+        self.assertEqual(raised.exception.status, 403)
+
+    def test_super_admin_can_create_an_admin_account(self):
+        username = self.unique("new-admin")
+        with self.as_super_admin():
+            created = self.payload(self.create_account(username, secrets.token_urlsafe(24), "admin"))
+        self.assertEqual(created["role"], "admin")
+
+    def test_plain_admin_cannot_promote_to_admin(self):
+        user_id = manage.create_user(None, self.unique("promotable"), secrets.token_urlsafe(24), "talaba")
+        with self.assertRaises(ServiceError) as raised:
+            self.set_role(user_id, "admin")
+        self.assertEqual(raised.exception.status, 403)
+
+    def test_plain_admin_cannot_demote_an_existing_admin(self):
+        user_id = manage.create_user(None, self.unique("sibling-admin"), secrets.token_urlsafe(24), "admin")
+        with self.assertRaises(ServiceError) as raised:
+            self.set_role(user_id, "talaba")
+        self.assertEqual(raised.exception.status, 403)
+
+    def test_super_admin_can_promote_and_demote_admin_tier(self):
+        user_id = manage.create_user(None, self.unique("flexible"), secrets.token_urlsafe(24), "talaba")
+        with self.as_super_admin():
+            promoted = self.payload(self.set_role(user_id, "admin"))
+            self.assertEqual(promoted["role"], "admin")
+            demoted = self.payload(self.set_role(user_id, "ustoz"))
+        self.assertEqual(demoted["role"], "ustoz")
+
+    # --- new super_admin-only endpoints ---
+
+    def metrics(self):
+        return admin_api.metrics(self.get("/admin/metrics"))
+
+    def sessions(self, page=1):
+        return admin_api.sessions(self.get("/admin/sessions"), page)
+
+    def audit(self, page=1):
+        return admin_api.audit(self.get("/admin/audit"), page)
+
+    def test_plain_admin_is_refused_the_oversight_endpoints(self):
+        with patch.object(auth, "require_user", return_value={"id": CLUSTER["admin_id"], "role": "admin"}):
+            for call in (self.metrics, self.sessions, self.audit):
+                with self.subTest(call=call.__name__), self.assertRaises(ServiceError) as raised:
+                    call()
+                self.assertEqual(raised.exception.status, 403)
+
+    def test_super_admin_sees_metrics_sessions_and_audit(self):
+        with patch.object(auth, "require_user",
+                          return_value={"id": CLUSTER["super_admin_id"], "role": "super_admin"}):
+            metrics = self.payload(self.metrics())
+            self.assertIn("users_by_role", metrics)
+            self.assertIn("active_sessions", metrics)
+
+            username, password = self.unique("session-visibility"), secrets.token_urlsafe(24)
+            manage.create_user(None, username, password, "talaba")
+            auth.login(username, password, ip_address="203.0.113.5", user_agent="pytest-agent/1.0")
+            sessions = self.payload(self.sessions())
+            self.assertTrue(any(item["username"] == username and item["ip_address"] == "203.0.113.5"
+                                and item["user_agent"] == "pytest-agent/1.0" for item in sessions["items"]))
+
+            user_id = manage.create_user(None, self.unique("audited"), secrets.token_urlsafe(24), "talaba")
+        with self.as_super_admin():
+            self.set_role(user_id, "ustoz")
+        with patch.object(auth, "require_user",
+                          return_value={"id": CLUSTER["super_admin_id"], "role": "super_admin"}):
+            audit_log = self.payload(self.audit())
+        self.assertTrue(any(entry["action"] == "set_role" and entry["target_username"] is not None
+                            for entry in audit_log["items"]))
 
 
 if __name__ == "__main__":
