@@ -26,6 +26,14 @@
   "language": {
     "label": "Til"
   },
+  "errors": {
+    "notFoundTitle": "Sahifa topilmadi",
+    "notFoundDescription": "Bu havola eskirgan yoki manzil noto‘g‘ri kiritilgan bo‘lishi mumkin.",
+    "backHome": "Bosh sahifaga qaytish",
+    "crashTitle": "Nimadir noto‘g‘ri ketdi",
+    "crashDescription": "Sahifani yuklashda kutilmagan xatolik yuz berdi. Qayta urinib ko‘ring; davom etsa, administratorga murojaat qiling.",
+    "retry": "Qayta urinish"
+  },
   "home": {
     "eyebrow": "Akademik halollik platformasi",
     "title": "Ilmiy ishingiz qanchalik sizniki ekanini isbotlaymiz",
