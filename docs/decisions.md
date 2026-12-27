@@ -383,6 +383,14 @@ Bu xaritalash haqiqiy legacy-shakldagi qatorlar ustida `backend/tests/test_role_
 
 **Testlar:** mavjud `backend/tests/test_auth.py`'s `test_origin_mutations_and_local_only` standart (bayroqsiz) holatda o'zgarishsiz o'tdi.
 
+## 30. `next` 16.4.3 → 16.5.3 — [§6]dagi critical xavfsizlik istisnosi yana ishlatildi
+
+**Qaror (2026-12-28, production-tayyorgarlik auditi doirasida):** `npm run build` endi Next.jsning o'z ichki xavfsizlik tekshiruvi (`SecurityFatalError`) bilan to'xtab qolgani aniqlandi — ishlatilayotgan `16.4.3` versiyasi Next.jsning 2026-dekabr xavfsizlik relizida (`16.5.2`) tuzatilgan, `16.0.0`–`16.5.1` oralig'idagi zaifliklar ro'yxatiga kiradi. E'lon qilingan GHSA'lar orasida: [GHSA-rq6j-fh97-5944](https://github.com/advisories/GHSA-rq6j-fh97-5944) (high — xavfsiz bo'lmagan `distDir` orqali build artefaktlari va Server Action kalitlarining oshkor bo'lishi), [GHSA-v3w4-h9c5-whmh](https://github.com/advisories/GHSA-v3w4-h9c5-whmh) (medium — takrorlangan query-parametr orqali middleware'ni chetlab o'tish), [GHSA-88fg-wmqf-r2vf](https://github.com/advisories/GHSA-88fg-wmqf-r2vf) (streaming Route Handler'larga autentifikatsiyasiz HEAD so'rovlari orqali xotira tugatish/DoS).
+
+[§6]dagi aynan shu istisno qo'llanildi: `next` paketi **faqat shu bitta paket** sifatida `16.5.3`ga (patch/minor, major emas) yangilandi; boshqa hech bir dependency o'zgartirilmadi. `npm run typecheck` va `npm run build` ikkalasi ham toza o'tadi (production build endi xatosiz yakunlanadi — avval xuddi shu `SecurityFatalError` tufayli umuman yakunlanmas edi). Alohida, tor qamrovli PR orqali, joriy `feature/visual-redesign` ishidan mustaqil ravishda to'g'ridan-to'g'ri `feature/uz-morph-v3`ga.
+
+**E'tibor berilgan, lekin o'zgartirilmagan narsa:** shu auditda `npm audit` frontend devDependency daraxtida (`@typescript-eslint/*`, `cross-spawn` — ESLint/build vositalari tomonidan tortilgan, runtime'da ishlatilmaydigan tranzitiv paketlar) yana bir nechta moderate/critical topildi. Bular ilova runtime'iga kirmaydi (faqat `npm run lint`/`npm run build`ni ishga tushiruvchi geyishchining o'zi uchun xavf, production foydalanuvchisi uchun emas) va ko'tarilishi ildiz `eslint-config-next`/`typescript-eslint` versiyasini o'zgartirishni talab qiladi — bu [§6]ning "faqat shu bitta paket" doirasidan tashqarida, shuning uchun ataylab bu auditda qoldirilmadi, alohida masala sifatida qayd etildi.
+
 ---
 
 *Eslatma: ushbu fayl faqat mahsulot/arxitektura qarorlarini qayd etadi. Agent ish uslubi, kodlash konventsiyalari va lokal muhit ko'rsatmalari repo tarkibiga kirmaydi (`.gitignore`). Operatsion tartiblar (zaxira/tiklash, loglar, production ishga tushirish) uchun [docs/operations.md](operations.md) qarang.*
