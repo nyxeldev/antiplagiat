@@ -14,7 +14,7 @@
    chips there stay on the fixed-light tokens, since those chips are always
    pale regardless of page theme.
    ========================================================================== */
-@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Fraunces:ital,wght@0,500;1,500&display=swap");
 
 :root {
   /* --- paper: fixed light reading surface, independent of shell theme --- */
@@ -74,8 +74,9 @@
   --r-pill: 999px;
 
   /* --- typography ------------------------------------------------------- */
-  --font-display: "Inter", "Segoe UI", system-ui, sans-serif;
-  --font-body: "Inter", "Segoe UI", system-ui, sans-serif;
+  --font-display: "Manrope", "Segoe UI", system-ui, sans-serif;
+  --font-body: "Manrope", "Segoe UI", system-ui, sans-serif;
+  --font-serif: "Fraunces", Georgia, serif;
   --font-mono: ui-monospace, "Cascadia Code", "Consolas", monospace;
 
   --fs-xs: 0.78rem;
@@ -113,86 +114,92 @@
 
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --surface-0: #0b0e16;
-  --surface-1: #121726;
-  --surface-2: #181f33;
-  --surface-3: #222b47;
-  --border-1: #2a3350;
-  --border-2: #3c4870;
-  --text-1: #eef1fb;
-  --text-2: #9aa3c6;
-  /* #7b83a8, not the darker #6a7294 this was before: that value measured
-     3.78-4.09:1 against --surface-0/1, under WCAG AA's 4.5:1 for normal text. */
-  --text-3: #7b83a8;
+  --surface-0: #15140f;
+  --surface-1: #1d1c17;
+  --surface-2: #242219;
+  --surface-3: #2e2c24;
+  --border-1: #2e2c24;
+  --border-2: #3c3a30;
+  --text-1: #f2f0ea;
+  --text-2: #a9a69d;
+  /* #88857d, not a lighter tone: that measured under 4.5:1 against
+     --surface-0/1 for normal text, same convention as --text-2 below. */
+  --text-3: #88857d;
 
-  --accent: #8d7dff;
-  --accent-strong: #ab9fff;
-  --accent-contrast: #110b36;
-  --accent-soft: #241f49;
+  /* #508f80 (teal lightened off the brand's #1f6f5c), not the brand hex
+     itself: that measured 2.9-3.1:1 against --surface-0/1, under WCAG AA's
+     4.5:1 for normal text used as link/icon color on these surfaces. */
+  --accent: #508f80;
+  --accent-strong: #6fb0a0;
+  --accent-contrast: #0d0c09;
+  --accent-soft: rgba(80, 143, 128, 0.22);
 
-  --gold: #f2b84b;
+  --gold: #f0b673;
   --gold-contrast: #241303;
   --gold-soft: #3a2a10;
 
   --cyan: #52c7f5;
   --cyan-soft: #112a38;
 
-  --danger: #ff8a7a;
-  --danger-strong: #ffb0a4;
+  --danger: #e06868;
+  --danger-strong: #f2a3a3;
   --danger-soft: #3a1d19;
-  --warning: #e3b85c;
+  --warning: #f0b673;
   --warning-soft: #3a2f16;
   --success: var(--accent);
 
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
   --shadow-md: 0 0.75rem 2rem -0.5rem rgba(0, 0, 0, 0.5);
   --shadow-lg: 0 2rem 4rem -1rem rgba(0, 0, 0, 0.6);
-  --glow-accent: 0 0 0 1px rgba(141, 125, 255, 0.35), 0 0 1.5rem -0.25rem rgba(141, 125, 255, 0.4);
-  --scrim: rgba(6, 8, 14, 0.65);
-  --scrim-soft: rgba(6, 8, 14, 0.5);
+  --glow-accent: 0 0 0 1px rgba(80, 143, 128, 0.35), 0 0 1.5rem -0.25rem rgba(80, 143, 128, 0.4);
+  --scrim: rgba(10, 9, 6, 0.65);
+  --scrim-soft: rgba(10, 9, 6, 0.5);
 }
 
 :root[data-theme="light"] {
   color-scheme: light;
-  --surface-0: #f6f5fb;
+  --surface-0: #f7f5f1;
   --surface-1: #ffffff;
-  --surface-2: #edebf8;
-  --surface-3: #e1ddf2;
-  --border-1: #ded9f0;
-  --border-2: #c7c1e3;
-  --text-1: #15182e;
-  --text-2: #4d5273;
-  /* #656a93, not the lighter #767ba0 this was before: that value measured
-     3.79:1 against --surface-0, under WCAG AA's 4.5:1 for normal text. */
-  --text-3: #656a93;
+  --surface-2: #efede7;
+  --surface-3: #e7e4dc;
+  --border-1: #eae7e0;
+  --border-2: #dad6cc;
+  --text-1: #171717;
+  --text-2: #6b6b68;
+  /* #6f6c67, not a lighter tone: that measured under 4.5:1 against
+     --surface-0 for normal text, same convention as --text-2 above --
+     --surface-0's own lightness leaves very little headroom above 4.5:1
+     for either tier, so the two land close together. */
+  --text-3: #6f6c67;
 
-  --accent: #5b47e0;
-  --accent-strong: #4634c4;
+  --accent: #1f6f5c;
+  --accent-strong: #184f41;
   --accent-contrast: #ffffff;
-  --accent-soft: #ece9fb;
+  --accent-soft: rgba(31, 111, 92, 0.12);
 
-  /* #8a5a08, not the lighter #a8700a this was before: that value measured
-     3.88:1 as .eyebrow's text color, under WCAG AA's 4.5:1 for normal text. */
-  --gold: #8a5a08;
+  /* #9d601b, not the lighter #a15e1f this was before: that measured just
+     under 4.5:1 against --surface-0 after the surface shift below, same
+     convention as .eyebrow's comment used to document. */
+  --gold: #9d601b;
   --gold-contrast: #ffffff;
-  --gold-soft: #fbead0;
+  --gold-soft: #faf1de;
 
   --cyan: #0f7fad;
   --cyan-soft: #e3f4fc;
 
-  --danger: #c23b2f;
-  --danger-strong: #9c2d22;
+  --danger: #c14343;
+  --danger-strong: #a33131;
   --danger-soft: #fdeae6;
-  --warning: #9c7417;
+  --warning: #9d601b;
   --warning-soft: #faf1de;
   --success: var(--accent);
 
-  --shadow-sm: 0 1px 2px rgba(30, 30, 60, 0.08);
-  --shadow-md: 0 0.75rem 2rem -0.5rem rgba(30, 30, 60, 0.14);
-  --shadow-lg: 0 2rem 4rem -1rem rgba(30, 30, 60, 0.18);
-  --glow-accent: 0 0 0 1px rgba(91, 71, 224, 0.25), 0 0 1.5rem -0.25rem rgba(91, 71, 224, 0.3);
-  --scrim: rgba(20, 18, 40, 0.45);
-  --scrim-soft: rgba(20, 18, 40, 0.35);
+  --shadow-sm: 0 1px 2px rgba(20, 20, 19, 0.08);
+  --shadow-md: 0 0.75rem 2rem -0.5rem rgba(20, 20, 19, 0.14);
+  --shadow-lg: 0 2rem 4rem -1rem rgba(20, 20, 19, 0.18);
+  --glow-accent: 0 0 0 1px rgba(31, 111, 92, 0.25), 0 0 1.5rem -0.25rem rgba(31, 111, 92, 0.3);
+  --scrim: rgba(23, 21, 17, 0.45);
+  --scrim-soft: rgba(23, 21, 17, 0.35);
 }
 
 :root {
