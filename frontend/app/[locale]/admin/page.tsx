@@ -199,13 +199,10 @@ export default function AdminPanel() {
                       {ASSIGNABLE_ROLES.map(roleOption => <option key={roleOption} value={roleOption}>{ROLE_LABEL[roleOption]}</option>)}
                     </Select>
                   )}
-                  <Select className={styles.select} aria-label={t("kafedraSelectLabel", { username: row.username })}
-                    title={row.kafedra_id ? localizedName(kafedraList?.find(k => k.id === row.kafedra_id)?.nomi, locale) : undefined}
-                    value={(row.kafedra_id && kafedraList?.find(k => k.id === row.kafedra_id)?.qisqa_kodi) || UNASSIGNED}
-                    disabled={busy || !kafedraList} onChange={e => changeKafedra(row, e.target.value)}>
-                    <option value={UNASSIGNED}>{t("kafedraUnassigned")}</option>
-                    {kafedraList?.map(k => <option key={k.id} value={k.qisqa_kodi}>{localizedName(k.nomi, locale)}</option>)}
-                  </Select>
+                  <span className={styles.kafedraValue}
+                    title={row.kafedra_id ? localizedName(kafedraList?.find(k => k.id === row.kafedra_id)?.nomi, locale) : undefined}>
+                    {row.kafedra_id ? localizedName(kafedraList?.find(k => k.id === row.kafedra_id)?.nomi, locale) : t("kafedraUnassigned")}
+                  </span>
                   <span className={styles.actions}>
                     <span className={styles.statusDot} data-active={row.enabled} role="img"
                       title={row.enabled ? t("statusActive") : t("statusDisabled")}
@@ -291,8 +288,9 @@ export default function AdminPanel() {
       onSaved={() => { setEditingFan(null); setVersion(v => v + 1); }} />
     <ManageUserDialog target={managingUser ? visibleUsers.find(row => row.id === managingUser.id) ?? managingUser : null}
       isSelf={!!managingUser && managingUser.id === user.id} isSuperAdmin={managingUser?.role === "super_admin"}
-      busy={!!managingUser && busyIds.has(managingUser.id)} onClose={() => setManagingUser(null)}
-      onToggleEnabled={toggleEnabled} onPasswordReset={() => { setManagingUser(null); setVersion(v => v + 1); }} />
+      busy={!!managingUser && busyIds.has(managingUser.id)} kafedraList={kafedraList} locale={locale}
+      onClose={() => setManagingUser(null)} onToggleEnabled={toggleEnabled} onChangeKafedra={changeKafedra}
+      onPasswordReset={() => { setManagingUser(null); setVersion(v => v + 1); }} />
   </Rise>;
 }
 
@@ -635,9 +633,10 @@ function EditFanDialog({ target, onClose, onSaved }: { target: Fan | null; onClo
  * toggle and the reset-password dialog) into one "manage user" modal, opened
  * from a single settings icon button, so a row only ever carries one action
  * control next to its status dot. */
-function ManageUserDialog({ target, isSelf, isSuperAdmin, busy, onClose, onToggleEnabled, onPasswordReset }: {
-  target: AdminUser | null; isSelf: boolean; isSuperAdmin: boolean; busy: boolean;
-  onClose: () => void; onToggleEnabled: (target: AdminUser) => void; onPasswordReset: () => void;
+function ManageUserDialog({ target, isSelf, isSuperAdmin, busy, kafedraList, locale, onClose, onToggleEnabled, onChangeKafedra, onPasswordReset }: {
+  target: AdminUser | null; isSelf: boolean; isSuperAdmin: boolean; busy: boolean; kafedraList: Kafedra[] | null; locale: string;
+  onClose: () => void; onToggleEnabled: (target: AdminUser) => void; onChangeKafedra: (target: AdminUser, qisqaKodi: string) => void;
+  onPasswordReset: () => void;
 }) {
   const t = useTranslations("admin");
   const tCommon = useTranslations("common");
@@ -683,6 +682,14 @@ function ManageUserDialog({ target, isSelf, isSuperAdmin, busy, onClose, onToggl
           {isSelf ? t("selfDisableLabel") : target?.enabled ? t("disableAccountLabel") : t("enableAccountLabel")}
         </Button>
       </div>
+
+      <Field label={t("headerKafedra")} htmlFor="admin-manage-kafedra">
+        <Select id="admin-manage-kafedra" value={(target?.kafedra_id && kafedraList?.find(k => k.id === target.kafedra_id)?.qisqa_kodi) || UNASSIGNED}
+          disabled={busy || isSuperAdmin || !kafedraList} onChange={e => target && onChangeKafedra(target, e.target.value)}>
+          <option value={UNASSIGNED}>{t("kafedraUnassigned")}</option>
+          {kafedraList?.map(k => <option key={k.id} value={k.qisqa_kodi}>{localizedName(k.nomi, locale)}</option>)}
+        </Select>
+      </Field>
 
       <form onSubmit={submitPassword} className={styles.formGrid}>
         <Field label={t("newPasswordFieldLabel")} htmlFor="admin-reset-password" hint={t("passwordHint")}>
