@@ -13,6 +13,7 @@ from urllib.parse import urlsplit
 from argon2 import PasswordHasher
 from argon2.exceptions import InvalidHashError, VerificationError
 from psycopg.errors import UniqueViolation
+from psycopg.types.json import Jsonb
 
 from backend.persistence import ServiceError, database
 
@@ -165,7 +166,7 @@ class LoginLimiter:
 limiter = LoginLimiter()
 
 
-def login(username, password, old_token=None):
+def login(username, password, old_token=None, ip_address=None, user_agent=None):
     if not login_gate.acquire(blocking=False):
         raise ServiceError("login_limit", "Kirish urinishlari ko‘p. Keyinroq urinib ko‘ring.", 429)
     try:
@@ -189,8 +190,11 @@ def login(username, password, old_token=None):
             conn.execute("DELETE FROM antiplagiat.sessions WHERE expires_at <= now()")
             if old_token and re.fullmatch(r"[A-Za-z0-9_-]{43}", old_token):
                 conn.execute("DELETE FROM antiplagiat.sessions WHERE token_hash=%s", (token_hash(old_token),))
-            conn.execute("INSERT INTO antiplagiat.sessions(token_hash,user_id,expires_at) VALUES (%s,%s,now()+%s)",
-                         (token_hash(token), row["id"], timedelta(seconds=SESSION_SECONDS)))
+            conn.execute(
+                "INSERT INTO antiplagiat.sessions(token_hash,user_id,expires_at,ip_address,user_agent)"
+                " VALUES (%s,%s,now()+%s,%s,%s)",
+                (token_hash(token), row["id"], timedelta(seconds=SESSION_SECONDS),
+                 ip_address, user_agent[:300] if user_agent else None))
         return token, {"id": str(row["id"]), "username": row["username"], "role": row["role"],
                        "can_submit_to_corpus": row["can_submit_to_corpus"],
                        "kafedra_id": str(row["kafedra_id"]) if row["kafedra_id"] else None}
@@ -257,6 +261,16 @@ def require_admin(request):
     return user
 
 
+def require_super_admin(request):
+    # Platform-wide oversight (metrics, every session, the admin audit log)
+    # and anything touching the admin tier itself (admin_api.py's create/
+    # set_role admin-tier checks) -- strictly narrower than require_admin.
+    user = require_user(request)
+    if user.get("role") != "super_admin":
+        raise ServiceError("forbidden", "Bu amal uchun super_admin roli kerak.", 403)
+    return user
+
+
 def require_teacher(request):
     # The corpus submission queue only; never widens access to corpus
     # administration or another user's personal reports. admin/super_admin/
@@ -295,11 +309,19 @@ def set_corpus_submission_access(user_id, enabled, config=None):
            "can_submit_to_corpus": row["can_submit_to_corpus"]}
 
 
-def set_role(user_id, role, config=None):
+def set_role(user_id, role, actor_id, actor_role, config=None):
     """Admin panel (roles-phase1 3-bosqich, docs/decisions.md Sect.20) role
     reassignment by id. super_admin is refused here on purpose -- the runtime
     DB grant alone does not stop it, so this is the one place that does;
     manage.py assign_role (CLI, privileged DB password) stays the only way.
+
+    super_admin oversight pass: the target itself must not already be a
+    super_admin (same _block_super_admin_target() every other admin-panel
+    mutation uses -- this was previously missing here, the one real gap this
+    pass closes). Promoting an account TO "admin", or changing the role of an
+    account that is ALREADY "admin", is further restricted to a super_admin
+    caller -- an ordinary admin manages talaba/ustoz/kafedra_mudiri only, so
+    it can never mint or demote a sibling admin.
     """
     if role not in ROLES or role == "super_admin":
         raise ServiceError("validation_error", "Noma'lum yoki ruxsat etilmagan rol.", 400)
@@ -308,10 +330,16 @@ def set_role(user_id, role, config=None):
     except (ValueError, TypeError, AttributeError):
         raise ServiceError("not_found", "Foydalanuvchi topilmadi.", 404) from None
     with database(config) as conn:
+        _block_super_admin_target(conn, user_id)
+        current = conn.execute("SELECT role FROM antiplagiat.users WHERE id=%s", (user_id,)).fetchone()
+        if (role == "admin" or (current and current["role"] == "admin")) and actor_role != "super_admin":
+            raise ServiceError("forbidden", "Admin rolini faqat super_admin belgilay yoki o'zgartira oladi.", 403)
         row = conn.execute("UPDATE antiplagiat.users SET role=%s WHERE id=%s RETURNING id,username,role",
                            (role, user_id)).fetchone()
-    if not row:
-        raise ServiceError("not_found", "Foydalanuvchi topilmadi.", 404)
+        if not row:
+            raise ServiceError("not_found", "Foydalanuvchi topilmadi.", 404)
+        _record_audit(conn, actor_id, "set_role", target_id=user_id,
+                      detail={"from": current["role"] if current else None, "to": role})
     return {"id": str(row["id"]), "username": row["username"], "role": row["role"]}
 
 
@@ -329,7 +357,25 @@ def _block_super_admin_target(conn, user_id):
         raise ServiceError("not_found", "Foydalanuvchi topilmadi.", 404)
 
 
-def set_kafedra(user_id, qisqa_kodi, config=None):
+def _record_audit(conn, actor_id, action, target_id=None, detail=None):
+    """General admin-action audit trail (super_admin oversight pass) -- every
+    mutating admin-panel call writes one row here, inside its own existing
+    transaction/connection. Never logs a password or other secret in detail;
+    callers pass only identifiers and before/after role-type values.
+    """
+    conn.execute(
+        "INSERT INTO antiplagiat.admin_audit(id,actor_id,target_id,action,detail) VALUES (%s,%s,%s,%s,%s)",
+        (uuid.uuid4(), actor_id, target_id, action, Jsonb(detail) if detail is not None else None))
+
+
+def record_audit(actor_id, action, target_id=None, detail=None, config=None):
+    """Same as _record_audit(), for a caller (e.g. admin_api.create_account)
+    with no open connection/transaction of its own to piggyback on."""
+    with database(config) as conn:
+        _record_audit(conn, actor_id, action, target_id=target_id, detail=detail)
+
+
+def set_kafedra(user_id, qisqa_kodi, actor_id, config=None):
     """Admin panel (roles-phase1 3-bosqich) kafedra assignment by id. An
     empty/missing qisqa_kodi clears the assignment (kafedra_id=NULL, "umumiy"
     scope) -- the existing CLI departments.assign_user() has no such path, it
@@ -337,12 +383,16 @@ def set_kafedra(user_id, qisqa_kodi, config=None):
     rather than a shared one. Existence is checked explicitly rather than
     relying on the FK violation, so a bad code is a clean 404, not a
     persistence.database()-sanitized 503.
+
+    super_admin oversight pass: blocks a super_admin target, same reasoning
+    as set_role() above (this was the other place that check was missing).
     """
     try:
         user_id = str(uuid.UUID(str(user_id)))
     except (ValueError, TypeError, AttributeError):
         raise ServiceError("not_found", "Foydalanuvchi topilmadi.", 404) from None
     with database(config) as conn:
+        _block_super_admin_target(conn, user_id)
         kafedra_id = None
         if qisqa_kodi:
             kafedra = conn.execute("SELECT id FROM antiplagiat.kafedra WHERE qisqa_kodi=%s",
@@ -352,8 +402,9 @@ def set_kafedra(user_id, qisqa_kodi, config=None):
             kafedra_id = kafedra["id"]
         row = conn.execute("UPDATE antiplagiat.users SET kafedra_id=%s WHERE id=%s RETURNING id,username,kafedra_id",
                            (kafedra_id, user_id)).fetchone()
-    if not row:
-        raise ServiceError("not_found", "Foydalanuvchi topilmadi.", 404)
+        if not row:
+            raise ServiceError("not_found", "Foydalanuvchi topilmadi.", 404)
+        _record_audit(conn, actor_id, "set_kafedra", target_id=user_id, detail={"qisqa_kodi": qisqa_kodi or None})
     return {"id": str(row["id"]), "username": row["username"],
            "kafedra_id": str(row["kafedra_id"]) if row["kafedra_id"] else None}
 
@@ -385,6 +436,8 @@ def set_enabled(user_id, enabled, actor_id, config=None):
         _block_super_admin_target(conn, user_id)
         row = conn.execute("UPDATE antiplagiat.users SET enabled=%s WHERE id=%s RETURNING id,username,enabled",
                            (bool(enabled), user_id)).fetchone()
+        if row:
+            _record_audit(conn, actor_id, "set_enabled", target_id=user_id, detail={"enabled": bool(enabled)})
     if not row:
         raise ServiceError("not_found", "Foydalanuvchi topilmadi.", 404)
     return {"id": str(row["id"]), "username": row["username"], "enabled": row["enabled"]}
@@ -433,7 +486,7 @@ def change_password(user_id, old_password, new_password, config=None):
     return {"status": "changed"}
 
 
-def admin_reset_password(user_id, new_password, config=None):
+def admin_reset_password(user_id, new_password, actor_id, config=None):
     """Admin-only password reset for ANOTHER account (roles-phase1 2-bosqich
     kengaytmasi, admin panel) -- change_password()dan farqli, joriy parolni
     so'ramaydi, chunki bu yerda so'rovchi akkauntning o'zi emas, admin/
@@ -470,6 +523,8 @@ def admin_reset_password(user_id, new_password, config=None):
     with database(config) as conn:
         conn.execute("UPDATE antiplagiat.users SET password_hash=%s WHERE id=%s", (hashed, user_id))
         conn.execute("DELETE FROM antiplagiat.sessions WHERE user_id=%s", (user_id,))
+        # Never the password itself -- detail records only that a reset happened.
+        _record_audit(conn, actor_id, "admin_reset_password", target_id=user_id)
     return {"id": user_id, "username": row["username"], "status": "reset"}
 
 
@@ -685,3 +740,72 @@ def revoke_other_sessions(user_id, current_token, config=None):
         conn.execute("DELETE FROM antiplagiat.sessions WHERE user_id=%s AND token_hash<>%s",
                      (user_id, token_hash(current_token)))
     return {"status": "revoked"}
+
+
+def platform_metrics(config=None):
+    """super_admin oversight pass: platform-wide counters for the admin
+    panel's new "Platforma statistikasi" section. Nothing here exists
+    anywhere else today -- there was no metrics endpoint at all before this.
+    """
+    with database(config) as conn:
+        by_role = conn.execute(
+            "SELECT role, count(*) AS n, count(*) FILTER (WHERE enabled) AS enabled_n"
+            " FROM antiplagiat.users GROUP BY role").fetchall()
+        reports_total = conn.execute(
+            "SELECT count(*) AS n FROM antiplagiat.reports WHERE deleted_at IS NULL").fetchone()["n"]
+        corpus_by_status = conn.execute(
+            "SELECT status, count(*) AS n FROM antiplagiat.corpus_documents GROUP BY status").fetchall()
+        active_sessions = conn.execute(
+            "SELECT count(*) AS n FROM antiplagiat.sessions WHERE expires_at>now()").fetchone()["n"]
+    return {
+        "users_by_role": {row["role"]: {"total": row["n"], "enabled": row["enabled_n"]} for row in by_role},
+        "reports_total": reports_total,
+        "corpus_documents_by_status": {row["status"]: row["n"] for row in corpus_by_status},
+        "active_sessions": active_sessions,
+    }
+
+
+def list_all_sessions(page=1, config=None, limit=20):
+    """super_admin oversight pass: every active session platform-wide, with
+    the IP/user-agent login() now records -- same limit+1/offset/has_next
+    pagination convention as manage.search_users.
+    """
+    try:
+        page = min(max(int(page), 1), 100_000)
+    except (TypeError, ValueError):
+        page = 1
+    offset = (page - 1) * limit
+    with database(config) as conn:
+        rows = conn.execute(
+            "SELECT u.username, s.created_at, s.expires_at, s.ip_address, s.user_agent"
+            " FROM antiplagiat.sessions s JOIN antiplagiat.users u ON u.id=s.user_id"
+            " WHERE s.expires_at>now() ORDER BY s.created_at DESC LIMIT %s OFFSET %s",
+            (limit + 1, offset)).fetchall()
+    return {"has_next": len(rows) > limit,
+           "items": [{"username": row["username"], "created_at": row["created_at"].isoformat(),
+                      "expires_at": row["expires_at"].isoformat(), "ip_address": row["ip_address"],
+                      "user_agent": row["user_agent"]} for row in rows[:limit]]}
+
+
+def list_audit(page=1, config=None, limit=20):
+    """super_admin oversight pass: the general admin-action audit trail
+    (role/kafedra/enabled/password-reset/account-creation), newest first --
+    same pagination convention as manage.search_users/list_all_sessions.
+    """
+    try:
+        page = min(max(int(page), 1), 100_000)
+    except (TypeError, ValueError):
+        page = 1
+    offset = (page - 1) * limit
+    with database(config) as conn:
+        rows = conn.execute(
+            "SELECT a.created_at, a.action, a.detail, actor.username AS actor_username,"
+            " target.username AS target_username"
+            " FROM antiplagiat.admin_audit a JOIN antiplagiat.users actor ON actor.id=a.actor_id"
+            " LEFT JOIN antiplagiat.users target ON target.id=a.target_id"
+            " ORDER BY a.created_at DESC, a.id DESC LIMIT %s OFFSET %s",
+            (limit + 1, offset)).fetchall()
+    return {"has_next": len(rows) > limit,
+           "items": [{"created_at": row["created_at"].isoformat(), "action": row["action"],
+                      "detail": row["detail"], "actor_username": row["actor_username"],
+                      "target_username": row["target_username"]} for row in rows[:limit]]}

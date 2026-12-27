@@ -181,6 +181,12 @@ def migration_preflight(conn, runtime_role, files, diagnostic):
              "SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='antiplagiat' "
              "AND table_name='corpus_documents' AND column_name='fan_id') AS present"),
         ],
+        "013_super_admin_oversight": [
+            ("sessions_ip_address_column",
+             "SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='antiplagiat' "
+             "AND table_name='sessions' AND column_name='ip_address') AS present"),
+            ("admin_audit_table", "SELECT to_regclass('antiplagiat.admin_audit') IS NOT NULL AS present"),
+        ],
     }
     for version, probes in pending_objects.items():
         if version not in known or version in applied:
@@ -293,6 +299,9 @@ def migrate(config, runtime_role="antiplagiat_app", *, check=False, diagnostic=N
                     # spend and adds a new row per disclosure, never edits or deletes one.
                     ("corpus_excerpt_audit_access", "GRANT SELECT, INSERT ON antiplagiat.corpus_excerpt_audit TO {}"),
                     ("rate_limit_counters_access", "GRANT SELECT, INSERT, UPDATE(count) ON antiplagiat.rate_limit_counters TO {}"),
+                    # Append-only, same reasoning as corpus_excerpt_audit_access above --
+                    # a record of an admin action is never edited or deleted once written.
+                    ("admin_audit_access", "GRANT SELECT, INSERT ON antiplagiat.admin_audit TO {}"),
                 ]:
                     migration_step(conn, diagnostic, "migration", step, sql.SQL(statement).format(ident))
                 for step, statement in [

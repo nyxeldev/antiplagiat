@@ -5,15 +5,22 @@ import { api, ApiError } from "../../../lib/client-api";
 import { localizedName, type LocalizedName } from "../../../lib/localized-name";
 import { useSessionExpired, useUser } from "../../account-shell";
 import { ADMIN_ROLES } from "../../shell/AppShell";
-import { IconCheck, IconEdit, IconPlus, IconSettings, IconShield, IconUser, IconX } from "../../icons";
+import { IconCheck, IconEdit, IconHistory, IconMonitor, IconPlus, IconSettings, IconShield, IconUser, IconX } from "../../icons";
 import { Pop, Rise } from "../../motion";
 import { Alert, Badge, Button, Card, EmptyState, Field, IconButton, Input, LinkButton, PasswordInput, Pagination, SearchInput, Select, Skeleton } from "../../ui/primitives";
 import { Dialog } from "../../ui/Dialog";
 import { useDebouncedValue } from "../../use-debounced-value";
+import { parseUserAgent } from "../../../lib/parse-user-agent";
 import styles from "./admin.module.css";
 import pageStyles from "../../page.module.css";
 
 const ASSIGNABLE_ROLES = ["talaba", "ustoz", "kafedra_mudiri", "admin"];
+// Promoting/demoting into the "admin" tier is super_admin-only (backend:
+// admin_api.set_role/create_account) -- hidden here too so a plain admin's
+// role select never offers a choice the backend will refuse with a 403.
+function assignableRoles(isSuperAdminViewer: boolean): string[] {
+  return isSuperAdminViewer ? ASSIGNABLE_ROLES : ASSIGNABLE_ROLES.filter(r => r !== "admin");
+}
 // Only these roles belong to a kafedra -- admin/super_admin sit outside the
 // department structure entirely, so neither the row nor the manage modal
 // shows a kafedra value or control for them.
@@ -26,6 +33,14 @@ type AdminUser = {
 };
 type Kafedra = { id: string; nomi: LocalizedName; qisqa_kodi: string; created_at: string };
 type Fan = Kafedra;
+type PlatformMetrics = {
+  users_by_role: Record<string, { total: number; enabled: number }>;
+  reports_total: number;
+  corpus_documents_by_status: Record<string, number>;
+  active_sessions: number;
+};
+type SessionRow = { username: string; created_at: string; expires_at: string; ip_address: string | null; user_agent: string | null };
+type AuditRow = { created_at: string; action: string; detail: Record<string, unknown> | null; actor_username: string; target_username: string | null };
 
 export default function AdminPanel() {
   const t = useTranslations("admin");
@@ -33,6 +48,11 @@ export default function AdminPanel() {
   const ROLE_LABEL: Record<string, string> = {
     talaba: t("roles.talaba"), ustoz: t("roles.ustoz"), kafedra_mudiri: t("roles.kafedra_mudiri"),
     admin: t("roles.admin"), super_admin: t("roles.super_admin"),
+  };
+  const AUDIT_ACTION_LABEL: Record<string, string> = {
+    set_role: t("auditActions.set_role"), set_kafedra: t("auditActions.set_kafedra"),
+    set_enabled: t("auditActions.set_enabled"), admin_reset_password: t("auditActions.admin_reset_password"),
+    create_account: t("auditActions.create_account"),
   };
   const user = useUser();
   const expired = useSessionExpired();
@@ -59,6 +79,11 @@ export default function AdminPanel() {
   const [addFanOpen, setAddFanOpen] = useState(false);
   const [editingFan, setEditingFan] = useState<Fan | null>(null);
   const [managingUser, setManagingUser] = useState<AdminUser | null>(null);
+  const [metrics, setMetrics] = useState<PlatformMetrics | null>(null);
+  const [sessionsPage, setSessionsPage] = useState(1);
+  const [sessionsList, setSessionsList] = useState<{ items: SessionRow[]; has_next: boolean } | null>(null);
+  const [auditPage, setAuditPage] = useState(1);
+  const [auditList, setAuditList] = useState<{ items: AuditRow[]; has_next: boolean } | null>(null);
 
   useEffect(() => {
     if (!allowed) return;
@@ -108,6 +133,45 @@ export default function AdminPanel() {
     return () => controller.abort();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [allowed, version, expired]);
+
+  useEffect(() => {
+    if (!isSuperAdminViewer) return;
+    const controller = new AbortController();
+    api("/admin/metrics", { signal: controller.signal })
+      .then(result => { setMetrics(result); setError(null); })
+      .catch(e => {
+        if (controller.signal.aborted) return;
+        if (e instanceof ApiError && e.status === 401) expired(); else setError(e instanceof Error ? e.message : t("errorMetricsLoad"));
+      });
+    return () => controller.abort();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isSuperAdminViewer, version, expired]);
+
+  useEffect(() => {
+    if (!isSuperAdminViewer) return;
+    const controller = new AbortController();
+    api(`/admin/sessions?page=${sessionsPage}`, { signal: controller.signal })
+      .then(result => { setSessionsList(result); setError(null); })
+      .catch(e => {
+        if (controller.signal.aborted) return;
+        if (e instanceof ApiError && e.status === 401) expired(); else setError(e instanceof Error ? e.message : t("errorSessionsLoad"));
+      });
+    return () => controller.abort();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isSuperAdminViewer, sessionsPage, version, expired]);
+
+  useEffect(() => {
+    if (!isSuperAdminViewer) return;
+    const controller = new AbortController();
+    api(`/admin/audit?page=${auditPage}`, { signal: controller.signal })
+      .then(result => { setAuditList(result); setError(null); })
+      .catch(e => {
+        if (controller.signal.aborted) return;
+        if (e instanceof ApiError && e.status === 401) expired(); else setError(e instanceof Error ? e.message : t("errorAuditLoad"));
+      });
+    return () => controller.abort();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isSuperAdminViewer, auditPage, version, expired]);
 
   function withBusy(id: string, task: () => Promise<void>) {
     setBusyIds(prev => new Set(prev).add(id));
@@ -165,7 +229,7 @@ export default function AdminPanel() {
           value={q} onChange={e => setQ(e.target.value)} />
         <Select className={pageStyles.select} value={role} aria-label={t("roleFilterLabel")} onChange={e => setRole(e.target.value)}>
           <option value="">{t("roleFilterAll")}</option>
-          {ASSIGNABLE_ROLES.map(r => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}
+          {assignableRoles(isSuperAdminViewer).map(r => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}
         </Select>
         <Select className={pageStyles.select} value={kafedraFilter} aria-label={t("kafedraFilterLabel")}
           onChange={e => setKafedraFilter(e.target.value)}>
@@ -279,7 +343,95 @@ export default function AdminPanel() {
       )}
     </Card>
 
-    <AddAccountDialog open={addAccountOpen} onClose={() => setAddAccountOpen(false)}
+    {isSuperAdminViewer && <Card className={styles.section}>
+      <div className={pageStyles.sectionHeading}>
+        <h2>{t("metricsHeading")}</h2>
+      </div>
+      {metrics === null && !error ? <p className={pageStyles.muted}>{t("loading")}</p> : metrics && (
+        <div className={styles.metricsGrid}>
+          {Object.entries(metrics.users_by_role).map(([role, counts]) => (
+            <div key={role} className={styles.metricCard}>
+              <span className={styles.metricValue}>{counts.total}</span>
+              <span className={styles.meta}>{ROLE_LABEL[role] ?? role} ({t("metricsEnabledCount", { count: counts.enabled })})</span>
+            </div>
+          ))}
+          <div className={styles.metricCard}>
+            <span className={styles.metricValue}>{metrics.reports_total}</span>
+            <span className={styles.meta}>{t("metricsReportsTotal")}</span>
+          </div>
+          <div className={styles.metricCard}>
+            <span className={styles.metricValue}>{metrics.active_sessions}</span>
+            <span className={styles.meta}>{t("metricsActiveSessions")}</span>
+          </div>
+          {Object.entries(metrics.corpus_documents_by_status).map(([status, count]) => (
+            <div key={status} className={styles.metricCard}>
+              <span className={styles.metricValue}>{count}</span>
+              <span className={styles.meta}>{t("metricsCorpusByStatus", { status })}</span>
+            </div>
+          ))}
+        </div>
+      )}
+    </Card>}
+
+    {isSuperAdminViewer && <Card className={styles.section}>
+      <div className={pageStyles.sectionHeading}>
+        <h2>{t("sessionsHeading")}</h2>
+      </div>
+      <p className={pageStyles.muted}>{t("sessionsDescription")}</p>
+      {sessionsList === null && !error && <div className={styles.table} role="status" aria-label={t("loading")}>
+        {[0, 1, 2].map(i => <Skeleton key={i} height="3rem" style={{ borderRadius: "var(--r-md)" }} />)}
+      </div>}
+      {sessionsList && (
+        !sessionsList.items.length
+          ? <EmptyState icon={<IconMonitor />} title={t("sessionsEmptyTitle")} description={t("sessionsEmptyDescription")} />
+          : <div className={styles.table}>
+              <div className={styles.sessionHeaderRow}>
+                <span>{t("headerLogin")}</span><span>{t("sessionsHeaderDevice")}</span>
+                <span>{t("sessionsHeaderIp")}</span><span>{t("sessionsHeaderCreated")}</span>
+              </div>
+              {sessionsList.items.map((row, i) => (
+                <div key={`${row.username}-${row.created_at}-${i}`} className={styles.sessionRow}>
+                  <span className={styles.username}>{row.username}</span>
+                  <span className={styles.cellValue} title={row.user_agent ?? undefined}>{parseUserAgent(row.user_agent)}</span>
+                  <span className={styles.cellValue}>{row.ip_address ?? "\u2014"}</span>
+                  <span className={styles.meta}>{new Date(row.created_at).toLocaleString(locale)}</span>
+                </div>
+              ))}
+            </div>
+      )}
+      {sessionsList && sessionsList.items.length > 0 && <Pagination page={sessionsPage} hasNext={sessionsList.has_next} onChange={setSessionsPage} />}
+    </Card>}
+
+    {isSuperAdminViewer && <Card className={styles.section}>
+      <div className={pageStyles.sectionHeading}>
+        <h2>{t("auditHeading")}</h2>
+      </div>
+      <p className={pageStyles.muted}>{t("auditDescription")}</p>
+      {auditList === null && !error && <div className={styles.table} role="status" aria-label={t("loading")}>
+        {[0, 1, 2].map(i => <Skeleton key={i} height="3rem" style={{ borderRadius: "var(--r-md)" }} />)}
+      </div>}
+      {auditList && (
+        !auditList.items.length
+          ? <EmptyState icon={<IconHistory />} title={t("auditEmptyTitle")} description={t("auditEmptyDescription")} />
+          : <div className={styles.table}>
+              <div className={styles.auditHeaderRow}>
+                <span>{t("auditHeaderWhen")}</span><span>{t("auditHeaderActor")}</span>
+                <span>{t("auditHeaderAction")}</span><span>{t("auditHeaderTarget")}</span>
+              </div>
+              {auditList.items.map((entry, i) => (
+                <div key={`${entry.created_at}-${i}`} className={styles.auditRow}>
+                  <span className={styles.meta}>{new Date(entry.created_at).toLocaleString(locale)}</span>
+                  <span className={styles.cellValue}>{entry.actor_username}</span>
+                  <span className={styles.cellValue}>{AUDIT_ACTION_LABEL[entry.action] ?? entry.action}</span>
+                  <span className={styles.cellValue}>{entry.target_username ?? "\u2014"}</span>
+                </div>
+              ))}
+            </div>
+      )}
+      {auditList && auditList.items.length > 0 && <Pagination page={auditPage} hasNext={auditList.has_next} onChange={setAuditPage} />}
+    </Card>}
+
+    <AddAccountDialog open={addAccountOpen} isSuperAdminViewer={isSuperAdminViewer} onClose={() => setAddAccountOpen(false)}
       onAdded={() => { setAddAccountOpen(false); setVersion(v => v + 1); }} />
     <AddKafedraDialog open={addKafedraOpen} onClose={() => setAddKafedraOpen(false)}
       onAdded={() => { setAddKafedraOpen(false); setVersion(v => v + 1); }} />
@@ -291,13 +443,16 @@ export default function AdminPanel() {
       onSaved={() => { setEditingFan(null); setVersion(v => v + 1); }} />
     <ManageUserDialog target={managingUser ? visibleUsers.find(row => row.id === managingUser.id) ?? managingUser : null}
       isSelf={!!managingUser && managingUser.id === user.id} isSuperAdmin={managingUser?.role === "super_admin"}
+      isSuperAdminViewer={isSuperAdminViewer}
       busy={!!managingUser && busyIds.has(managingUser.id)} kafedraList={kafedraList} locale={locale} roleLabel={ROLE_LABEL}
       onClose={() => setManagingUser(null)} onToggleEnabled={toggleEnabled} onChangeRole={changeRole} onChangeKafedra={changeKafedra}
       onPasswordReset={() => { setManagingUser(null); setVersion(v => v + 1); }} />
   </Rise>;
 }
 
-function AddAccountDialog({ open, onClose, onAdded }: { open: boolean; onClose: () => void; onAdded: () => void }) {
+function AddAccountDialog({ open, isSuperAdminViewer, onClose, onAdded }: {
+  open: boolean; isSuperAdminViewer: boolean; onClose: () => void; onAdded: () => void;
+}) {
   const t = useTranslations("admin");
   const tCommon = useTranslations("common");
   const expired = useSessionExpired();
@@ -342,7 +497,7 @@ function AddAccountDialog({ open, onClose, onAdded }: { open: boolean; onClose: 
       </Field>
       <Field label={t("roleFieldLabel")} htmlFor="admin-new-role">
         <Select id="admin-new-role" value={role} disabled={busy} onChange={e => setRole(e.target.value)}>
-          {ASSIGNABLE_ROLES.map(r => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}
+          {assignableRoles(isSuperAdminViewer).map(r => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}
         </Select>
       </Field>
 
@@ -636,8 +791,8 @@ function EditFanDialog({ target, onClose, onSaved }: { target: Fan | null; onClo
  * toggle and the reset-password dialog) into one "manage user" modal, opened
  * from a single settings icon button, so a row only ever carries one action
  * control next to its status dot. */
-function ManageUserDialog({ target, isSelf, isSuperAdmin, busy, kafedraList, locale, roleLabel, onClose, onToggleEnabled, onChangeRole, onChangeKafedra, onPasswordReset }: {
-  target: AdminUser | null; isSelf: boolean; isSuperAdmin: boolean; busy: boolean; kafedraList: Kafedra[] | null; locale: string;
+function ManageUserDialog({ target, isSelf, isSuperAdmin, isSuperAdminViewer, busy, kafedraList, locale, roleLabel, onClose, onToggleEnabled, onChangeRole, onChangeKafedra, onPasswordReset }: {
+  target: AdminUser | null; isSelf: boolean; isSuperAdmin: boolean; isSuperAdminViewer: boolean; busy: boolean; kafedraList: Kafedra[] | null; locale: string;
   roleLabel: Record<string, string>;
   onClose: () => void; onToggleEnabled: (target: AdminUser) => void; onChangeRole: (target: AdminUser, role: string) => void;
   onChangeKafedra: (target: AdminUser, qisqaKodi: string) => void;
@@ -688,11 +843,11 @@ function ManageUserDialog({ target, isSelf, isSuperAdmin, busy, kafedraList, loc
         </Button>
       </div>
 
-      {target && !isSuperAdmin && (
+      {target && !isSuperAdmin && (isSuperAdminViewer || target.role !== "admin") && (
         <Field label={t("headerRole")} htmlFor="admin-manage-role">
           <Select id="admin-manage-role" value={target.role} disabled={busy}
             onChange={e => onChangeRole(target, e.target.value)}>
-            {ASSIGNABLE_ROLES.map(roleOption => <option key={roleOption} value={roleOption}>{roleLabel[roleOption]}</option>)}
+            {assignableRoles(isSuperAdminViewer).map(roleOption => <option key={roleOption} value={roleOption}>{roleLabel[roleOption]}</option>)}
           </Select>
         </Field>
       )}

@@ -54,7 +54,9 @@ async def login(request: Request):
         username, password = None, None
     if not auth.valid_username(username) or not isinstance(password, str) or not 1 <= len(password) <= 256:
         raise ServiceError("credentials", "Login yoki parol noto‘g‘ri.", 401)
-    token, user = await run_in_threadpool(auth.login, username, password, request.cookies.get(auth.COOKIE))
+    token, user = await run_in_threadpool(
+        auth.login, username, password, request.cookies.get(auth.COOKIE),
+        auth.login_peer(request), request.headers.get("user-agent", ""))
     result = JSONResponse({"user": user}, headers=HEADERS)
     result.set_cookie(auth.COOKIE, token, max_age=auth.SESSION_SECONDS, httponly=True,
                       secure=auth.public_origin().startswith("https://"), samesite="strict", path="/",

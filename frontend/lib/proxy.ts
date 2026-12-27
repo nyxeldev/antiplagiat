@@ -64,6 +64,11 @@ export async function proxy(request: NextRequest, path: string) {
     }
     if (type) headers.set("Content-Type", type);
     if (request.headers.get("origin")) headers.set("Origin", request.headers.get("origin")!);
+    // super_admin oversight pass (backend/auth.py's login()): without this,
+    // the backend only ever sees this proxy's own fetch client as the caller
+    // ("node"/undici), never the browser that actually signed in.
+    const userAgent = request.headers.get("user-agent");
+    if (userAgent) headers.set("User-Agent", userAgent.slice(0, 300));
     const cookie = request.cookies.get("antiplagiat_session")?.value;
     if (cookie && /^[A-Za-z0-9_-]{43}$/.test(cookie)) headers.set("Cookie", `antiplagiat_session=${cookie}`);
     const key = request.headers.get("idempotency-key");
