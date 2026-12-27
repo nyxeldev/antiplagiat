@@ -267,6 +267,8 @@ Bu xaritalash haqiqiy legacy-shakldagi qatorlar ustida `backend/tests/test_role_
 
 **Production'ga chiqarishdan OLDIN albatta 12ga qaytarilishi kerak** — bu [§17]dagi ikki shartdan BIRI haqiqiy bo'lganda (real joylashtirish topshirig'i aniqlanganda) tekshiriladigan ro'yxatga qo'shiladi.
 
+**Bajarildi (2026-12-28, production-tayyorgarlik auditi doirasida, foydalanuvchi so'rovi bilan "12ga qaytar"):** `MIN_PASSWORD_CHARS` qaytadan **12**ga o'rnatildi (`backend/manage.py`), mos matn-ko'rsatmalar (`passwordHint`/`passwordNewHint`) barcha 4 tilda "8" dan "12"ga yangilandi. Lokal sinov akkauntlari (memory: project_dev_login) yangi, 12+ belgili umumiy parolga ko'chirildi (eski `hamidov1`/`testpass123` endi yangi minimumdan past bo'lgani uchun ishlamaydi). Alohida, tor qamrovli PR orqali, to'g'ridan-to'g'ri `feature/uz-morph-v3`ga — xuddi shu auditda topilgan Next.js xavfsizlik tuzatishi bilan bir xil sabab: parol siyosati joriy `feature/visual-redesign` UI ishidan mustaqil.
+
 ## 22. roles-phase1 — rol qulayliklari, 1-band: `ustoz` o'z kutilayotgan taklifini bekor qila oladi
 
 **Qaror (2026-11-24, foydalanuvchi so'rovi bilan — "birinma ketin har bir roldagi qulayliklarni kuchaytirib qoshimchalar qo'shib boraylik"):** ilgari `withdraw`/`approve`/`reject` faqat `require_corpus_manager()` orqali (`kafedra_mudiri`/`admin`/`super_admin`) chaqirilardi — oddiy `ustoz` o'z yuklagan, hali ko'rib chiqilmagan taklifini xato yuborib qo'ysa ham, uni qaytarib olishning hech qanday yo'li yo'q edi, faqat korpus boshqaruvchisidan rad etishni so'rashi kerak edi. Yangi `POST /corpus/submissions/{document_id}/cancel` endpoint (`require_teacher`-gated) shu bo'shliqni yopadi.
@@ -383,7 +385,15 @@ Bu xaritalash haqiqiy legacy-shakldagi qatorlar ustida `backend/tests/test_role_
 
 **Testlar:** mavjud `backend/tests/test_auth.py`'s `test_origin_mutations_and_local_only` standart (bayroqsiz) holatda o'zgarishsiz o'tdi.
 
-## 30. Production-tayyorlik auditi, 1-band: maxsus 404/xatolik sahifalari va HTTP xavfsizlik sarlavhalari
+## 30. `next` 16.4.3 → 16.5.3 — [§6]dagi critical xavfsizlik istisnosi yana ishlatildi
+
+**Qaror (2026-12-28, production-tayyorgarlik auditi doirasida):** `npm run build` endi Next.jsning o'z ichki xavfsizlik tekshiruvi (`SecurityFatalError`) bilan to'xtab qolgani aniqlandi — ishlatilayotgan `16.4.3` versiyasi Next.jsning 2026-dekabr xavfsizlik relizida (`16.5.2`) tuzatilgan, `16.0.0`–`16.5.1` oralig'idagi zaifliklar ro'yxatiga kiradi. E'lon qilingan GHSA'lar orasida: [GHSA-rq6j-fh97-5944](https://github.com/advisories/GHSA-rq6j-fh97-5944) (high — xavfsiz bo'lmagan `distDir` orqali build artefaktlari va Server Action kalitlarining oshkor bo'lishi), [GHSA-v3w4-h9c5-whmh](https://github.com/advisories/GHSA-v3w4-h9c5-whmh) (medium — takrorlangan query-parametr orqali middleware'ni chetlab o'tish), [GHSA-88fg-wmqf-r2vf](https://github.com/advisories/GHSA-88fg-wmqf-r2vf) (streaming Route Handler'larga autentifikatsiyasiz HEAD so'rovlari orqali xotira tugatish/DoS).
+
+[§6]dagi aynan shu istisno qo'llanildi: `next` paketi **faqat shu bitta paket** sifatida `16.5.3`ga (patch/minor, major emas) yangilandi; boshqa hech bir dependency o'zgartirilmadi. `npm run typecheck` va `npm run build` ikkalasi ham toza o'tadi (production build endi xatosiz yakunlanadi — avval xuddi shu `SecurityFatalError` tufayli umuman yakunlanmas edi). Alohida, tor qamrovli PR orqali, joriy `feature/visual-redesign` ishidan mustaqil ravishda to'g'ridan-to'g'ri `feature/uz-morph-v3`ga.
+
+**E'tibor berilgan, lekin o'zgartirilmagan narsa:** shu auditda `npm audit` frontend devDependency daraxtida (`@typescript-eslint/*`, `cross-spawn` — ESLint/build vositalari tomonidan tortilgan, runtime'da ishlatilmaydigan tranzitiv paketlar) yana bir nechta moderate/critical topildi. Bular ilova runtime'iga kirmaydi (faqat `npm run lint`/`npm run build`ni ishga tushiruvchi geyishchining o'zi uchun xavf, production foydalanuvchisi uchun emas) va ko'tarilishi ildiz `eslint-config-next`/`typescript-eslint` versiyasini o'zgartirishni talab qiladi — bu [§6]ning "faqat shu bitta paket" doirasidan tashqarida, shuning uchun ataylab bu auditda qoldirilmadi, alohida masala sifatida qayd etildi.
+
+## 31. Production-tayyorlik auditi, 2-band: maxsus 404/xatolik sahifalari va HTTP xavfsizlik sarlavhalari
 
 **Qaror (2026-12-28, foydalanuvchi so'rovi — "saytni endi production holatiga kelishi uchun to'liq test qil ... tayyor qil va prductionga chiqar"):** To'liq production-tayyorlik auditi davomida ikkita ochiq kamchilik topildi: `frontend/app/**` ostida hech qanday `not-found.tsx`/`error.tsx`/`global-error.tsx` yo'q edi (mos kelmagan yo'l uchun Next'ning standart, brendsiz 404'i ko'rsatilardi), va `next.config.ts`da hech qanday HTTP xavfsizlik sarlavhasi (`X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`) sozlanmagan edi.
 
