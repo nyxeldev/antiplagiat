@@ -2,9 +2,10 @@
 .headerRow { display: none; }
 .row {
   display: grid; grid-template-columns: 1fr 10rem 6rem 3rem; align-items: center; gap: var(--sp-4);
-  padding: var(--sp-4); border-radius: var(--r-md); border: 1px solid var(--border-1);
+  padding: var(--sp-4); border-radius: var(--r-md); border: 1px solid var(--border-1); background: var(--surface-2);
+  transition: border-color var(--dur-base) var(--ease), background var(--dur-base) var(--ease), box-shadow var(--dur-base) var(--ease);
 }
-.row:hover { border-color: var(--border-2); }
+.row:hover { border-color: var(--border-2); background: var(--surface-3); box-shadow: var(--shadow-sm); }
 .name { font-weight: 650; overflow-wrap: anywhere; }
 .date { color: var(--text-3); font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
 
