@@ -267,6 +267,8 @@ Bu xaritalash haqiqiy legacy-shakldagi qatorlar ustida `backend/tests/test_role_
 
 **Production'ga chiqarishdan OLDIN albatta 12ga qaytarilishi kerak** — bu [§17]dagi ikki shartdan BIRI haqiqiy bo'lganda (real joylashtirish topshirig'i aniqlanganda) tekshiriladigan ro'yxatga qo'shiladi.
 
+**Bajarildi (2026-12-28, production-tayyorgarlik auditi doirasida, foydalanuvchi so'rovi bilan "12ga qaytar"):** `MIN_PASSWORD_CHARS` qaytadan **12**ga o'rnatildi (`backend/manage.py`), mos matn-ko'rsatmalar (`passwordHint`/`passwordNewHint`) barcha 4 tilda "8" dan "12"ga yangilandi. Lokal sinov akkauntlari (memory: project_dev_login) yangi, 12+ belgili umumiy parolga ko'chirildi (eski `hamidov1`/`testpass123` endi yangi minimumdan past bo'lgani uchun ishlamaydi). Alohida, tor qamrovli PR orqali, to'g'ridan-to'g'ri `feature/uz-morph-v3`ga — xuddi shu auditda topilgan Next.js xavfsizlik tuzatishi bilan bir xil sabab: parol siyosati joriy `feature/visual-redesign` UI ishidan mustaqil.
+
 ## 22. roles-phase1 — rol qulayliklari, 1-band: `ustoz` o'z kutilayotgan taklifini bekor qila oladi
 
 **Qaror (2026-11-24, foydalanuvchi so'rovi bilan — "birinma ketin har bir roldagi qulayliklarni kuchaytirib qoshimchalar qo'shib boraylik"):** ilgari `withdraw`/`approve`/`reject` faqat `require_corpus_manager()` orqali (`kafedra_mudiri`/`admin`/`super_admin`) chaqirilardi — oddiy `ustoz` o'z yuklagan, hali ko'rib chiqilmagan taklifini xato yuborib qo'ysa ham, uni qaytarib olishning hech qanday yo'li yo'q edi, faqat korpus boshqaruvchisidan rad etishni so'rashi kerak edi. Yangi `POST /corpus/submissions/{document_id}/cancel` endpoint (`require_teacher`-gated) shu bo'shliqni yopadi.
