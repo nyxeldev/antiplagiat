@@ -41,6 +41,12 @@
 }
 .statusDot[data-active="true"] { background: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
 
+.manageStatusRow {
+  display: flex; align-items: center; gap: var(--sp-3);
+  padding: var(--sp-3) var(--sp-4); border-radius: var(--r-md); border: 1px solid var(--border-1); background: var(--surface-3);
+}
+.manageStatusRow > span:last-of-type { flex: 1; font-weight: 650; }
+
 /* 768px (this file's own earlier tablet cutover) isn't wide enough once a
    row's trailing columns both need real room next to the two wide selects.
    This project's "desktop" tier (1024px, see tokens.css) isn't enough either
