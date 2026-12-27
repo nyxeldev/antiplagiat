@@ -213,7 +213,9 @@ export default function AdminPanel() {
                     {kafedraList?.map(k => <option key={k.id} value={k.qisqa_kodi}>{localizedName(k.nomi, locale)}</option>)}
                   </Select>
                   <span className={styles.actions}>
-                    <Badge variant={row.enabled ? "accent" : "neutral"}>{row.enabled ? t("statusActive") : t("statusDisabled")}</Badge>
+                    <span className={styles.statusDot} data-active={row.enabled} role="img"
+                      title={row.enabled ? t("statusActive") : t("statusDisabled")}
+                      aria-label={row.enabled ? t("statusActive") : t("statusDisabled")} />
                     <IconButton label={isSelf ? t("selfDisableLabel")
                         : row.enabled ? t("disableAccountLabel") : t("enableAccountLabel")}
                       icon={row.enabled ? <IconX /> : <IconCheck />} disabled={busy || isSelf || isSuperAdmin} onClick={() => toggleEnabled(row)} />
@@ -223,7 +225,9 @@ export default function AdminPanel() {
                   <span className={styles.actions}>
                     {row.role === "ustoz" && (
                       <>
-                        <Badge variant={row.can_submit_to_corpus ? "accent" : "neutral"}>{row.can_submit_to_corpus ? t("submissionGranted") : t("submissionDenied")}</Badge>
+                        <span className={styles.statusDot} data-active={row.can_submit_to_corpus} role="img"
+                          title={row.can_submit_to_corpus ? t("submissionGranted") : t("submissionDenied")}
+                          aria-label={row.can_submit_to_corpus ? t("submissionGranted") : t("submissionDenied")} />
                         <IconButton label={row.can_submit_to_corpus ? t("submissionRevokeLabel") : t("submissionGrantLabel")}
                           icon={row.can_submit_to_corpus ? <IconX /> : <IconCheck />} disabled={busy} onClick={() => toggleSubmission(row)} />
                       </>
