@@ -307,12 +307,17 @@
     "auditHeaderActor": "Who",
     "auditHeaderAction": "Action",
     "auditHeaderTarget": "Target",
+    "auditHeaderDetail": "Detail",
+    "auditDetailUnassigned": "unassigned",
+    "auditDetailEnabled": "enabled",
+    "auditDetailDisabled": "disabled",
     "auditActions": {
       "set_role": "Role changed",
       "set_kafedra": "Department changed",
       "set_enabled": "Status changed",
       "admin_reset_password": "Password reset",
-      "create_account": "Account created"
+      "create_account": "Account created",
+      "set_corpus_submission_access": "Corpus submission access changed"
     },
     "roles": {
       "talaba": "Student",

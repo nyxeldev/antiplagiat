@@ -307,12 +307,17 @@
     "auditHeaderActor": "من نفّذ",
     "auditHeaderAction": "الإجراء",
     "auditHeaderTarget": "لمن",
+    "auditHeaderDetail": "التفاصيل",
+    "auditDetailUnassigned": "غير معيّن",
+    "auditDetailEnabled": "تم التفعيل",
+    "auditDetailDisabled": "تم التعطيل",
     "auditActions": {
       "set_role": "تم تغيير الدور",
       "set_kafedra": "تم تغيير القسم",
       "set_enabled": "تم تغيير الحالة",
       "admin_reset_password": "تمت إعادة تعيين كلمة المرور",
-      "create_account": "تم إنشاء الحساب"
+      "create_account": "تم إنشاء الحساب",
+      "set_corpus_submission_access": "تم تغيير صلاحية الإرسال إلى المستودع"
     },
     "roles": {
       "talaba": "طالب",

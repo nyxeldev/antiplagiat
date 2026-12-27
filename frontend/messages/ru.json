@@ -307,12 +307,17 @@
     "auditHeaderActor": "Кто выполнил",
     "auditHeaderAction": "Действие",
     "auditHeaderTarget": "Кому",
+    "auditHeaderDetail": "Детали",
+    "auditDetailUnassigned": "не закреплено",
+    "auditDetailEnabled": "включено",
+    "auditDetailDisabled": "отключено",
     "auditActions": {
       "set_role": "Роль изменена",
       "set_kafedra": "Кафедра изменена",
       "set_enabled": "Статус изменён",
       "admin_reset_password": "Пароль сброшен",
-      "create_account": "Аккаунт создан"
+      "create_account": "Аккаунт создан",
+      "set_corpus_submission_access": "Право подачи в корпус изменено"
     },
     "roles": {
       "talaba": "Студент",

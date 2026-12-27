@@ -343,7 +343,7 @@ async def set_submission_access(request: Request, user_id: str):
         enabled = None
     if not isinstance(enabled, bool):
         raise corpus.CorpusError("corpus_metadata", "'enabled' maydoni true/false bo‘lishi kerak.", 400)
-    return JSONResponse(auth.set_corpus_submission_access(user_id, enabled), headers=HEADERS)
+    return JSONResponse(auth.set_corpus_submission_access(user_id, enabled, admin["id"]), headers=HEADERS)
 
 
 @router.post("/corpus/documents/{document_id}/reject")

@@ -113,6 +113,10 @@ export async function proxy(request: NextRequest, path: string) {
       const page = request.nextUrl.searchParams.get("page");
       if (page && /^[0-9]+$/.test(page)) url.search = `page=${page}`;
     }
+    if ((path === "/admin/sessions" || path === "/admin/audit") && request.method === "GET") {
+      const page = request.nextUrl.searchParams.get("page");
+      if (page && /^[0-9]+$/.test(page)) url.search = `page=${page}`;
+    }
     // The only compare options forwarded; everything else stays server decided.
     if (path === "/compare") {
       const parts: string[] = [];

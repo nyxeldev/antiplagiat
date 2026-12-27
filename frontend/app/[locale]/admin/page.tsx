@@ -53,7 +53,32 @@ export default function AdminPanel() {
     set_role: t("auditActions.set_role"), set_kafedra: t("auditActions.set_kafedra"),
     set_enabled: t("auditActions.set_enabled"), admin_reset_password: t("auditActions.admin_reset_password"),
     create_account: t("auditActions.create_account"),
+    set_corpus_submission_access: t("auditActions.set_corpus_submission_access"),
   };
+  // entry.detail's shape is action-specific (see backend/auth.py's _record_audit
+  // call sites) -- this renders the one field each action actually carries, so
+  // a super_admin reviewing the feed sees WHAT changed, not just that it did.
+  function auditDetail(entry: AuditRow): string {
+    const detail = entry.detail;
+    if (!detail) return "\u2014";
+    switch (entry.action) {
+      case "set_role": {
+        const from = String(detail.from ?? ""), to = String(detail.to ?? "");
+        return `${ROLE_LABEL[from] ?? from} \u2192 ${ROLE_LABEL[to] ?? to}`;
+      }
+      case "set_kafedra":
+        return detail.qisqa_kodi ? String(detail.qisqa_kodi) : t("auditDetailUnassigned");
+      case "set_enabled":
+      case "set_corpus_submission_access":
+        return detail.enabled ? t("auditDetailEnabled") : t("auditDetailDisabled");
+      case "create_account": {
+        const role = String(detail.role ?? "");
+        return ROLE_LABEL[role] ?? role;
+      }
+      default:
+        return "\u2014";
+    }
+  }
   const user = useUser();
   const expired = useSessionExpired();
   const allowed = !!user && ADMIN_ROLES.has(user.role);
@@ -417,6 +442,7 @@ export default function AdminPanel() {
               <div className={styles.auditHeaderRow}>
                 <span>{t("auditHeaderWhen")}</span><span>{t("auditHeaderActor")}</span>
                 <span>{t("auditHeaderAction")}</span><span>{t("auditHeaderTarget")}</span>
+                <span>{t("auditHeaderDetail")}</span>
               </div>
               {auditList.items.map((entry, i) => (
                 <div key={`${entry.created_at}-${i}`} className={styles.auditRow}>
@@ -424,6 +450,7 @@ export default function AdminPanel() {
                   <span className={styles.cellValue}>{entry.actor_username}</span>
                   <span className={styles.cellValue}>{AUDIT_ACTION_LABEL[entry.action] ?? entry.action}</span>
                   <span className={styles.cellValue}>{entry.target_username ?? "\u2014"}</span>
+                  <span className={styles.cellValue}>{auditDetail(entry)}</span>
                 </div>
               ))}
             </div>

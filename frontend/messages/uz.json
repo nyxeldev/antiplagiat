@@ -307,12 +307,17 @@
     "auditHeaderActor": "Kim bajardi",
     "auditHeaderAction": "Amal",
     "auditHeaderTarget": "Kimga",
+    "auditHeaderDetail": "Tafsilot",
+    "auditDetailUnassigned": "biriktirilmagan",
+    "auditDetailEnabled": "yoqildi",
+    "auditDetailDisabled": "o‘chirildi",
     "auditActions": {
       "set_role": "Rol o‘zgartirildi",
       "set_kafedra": "Kafedra o‘zgartirildi",
       "set_enabled": "Holat o‘zgartirildi",
       "admin_reset_password": "Parol tiklandi",
-      "create_account": "Akkaunt yaratildi"
+      "create_account": "Akkaunt yaratildi",
+      "set_corpus_submission_access": "Korpusga yuborish huquqi o‘zgartirildi"
     },
     "roles": {
       "talaba": "Talaba",

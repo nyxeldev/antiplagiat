@@ -287,7 +287,7 @@ def require_teacher(request):
     raise ServiceError("forbidden", "Bu amal uchun korpusga taklif qilish huquqi kerak.", 403)
 
 
-def set_corpus_submission_access(user_id, enabled, config=None):
+def set_corpus_submission_access(user_id, enabled, actor_id, config=None):
     """Admin-only grant/revoke of can_submit_to_corpus; see corpus_api.py's
     two endpoints that call this. Only ever touches an "ustoz"-role account --
     admin/super_admin/kafedra_mudiri do not need the flag (require_teacher
@@ -303,8 +303,10 @@ def set_corpus_submission_access(user_id, enabled, config=None):
             "UPDATE antiplagiat.users SET can_submit_to_corpus=%s"
             " WHERE id=%s AND role=%s RETURNING id,username,can_submit_to_corpus",
             (bool(enabled), user_id, TEACHER_SUBMISSION_ROLE)).fetchone()
-    if not row:
-        raise ServiceError("not_found", "Foydalanuvchi topilmadi yoki ustoz emas.", 404)
+        if not row:
+            raise ServiceError("not_found", "Foydalanuvchi topilmadi yoki ustoz emas.", 404)
+        _record_audit(conn, actor_id, "set_corpus_submission_access", target_id=user_id,
+                      detail={"enabled": bool(enabled)})
     return {"id": str(row["id"]), "username": row["username"],
            "can_submit_to_corpus": row["can_submit_to_corpus"]}
 
