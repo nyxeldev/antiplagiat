@@ -2,7 +2,7 @@
 
 Bu fayl `scripts/project_snapshot.py` tomonidan avtomatik yoziladi -- qo'lda tahrirlamang, o'zgarish keyingi ishga tushishda yo'qoladi.
 
-**Yangilangan:** 2026-12-26 19:07 +0500
+**Yangilangan:** 2026-12-27 09:48 +0500
 
 ## Kod hajmi
 
@@ -12,8 +12,8 @@ Bu fayl `scripts/project_snapshot.py` tomonidan avtomatik yoziladi -- qo'lda tah
 | Frontend (TypeScript) | 44 fayl · 4709 satr · 4088 kod satri |
 | Skriptlar (Python) | 7 fayl · 1721 satr · 1451 kod satri |
 | Hujjatlar (Markdown) | 11 fayl · 1560 satr |
-| Devlog (Markdown) | 14 fayl · 982 satr |
-| **Jami** | **119 fayl · 18826 satr** |
+| Devlog (Markdown) | 15 fayl · 1035 satr |
+| **Jami** | **120 fayl · 18879 satr** |
 
 ## Qatlam tafsilotlari
 
@@ -43,7 +43,7 @@ Bu fayl `scripts/project_snapshot.py` tomonidan avtomatik yoziladi -- qo'lda tah
 
 | Ko'rsatkich | Soni |
 | --- | --- |
-| sarlavha | 70 |
+| sarlavha | 74 |
 
 ## Bog'liqliklar
 
@@ -58,7 +58,7 @@ Bu fayl `scripts/project_snapshot.py` tomonidan avtomatik yoziladi -- qo'lda tah
 | Ko'rsatkich | Qiymat |
 | --- | --- |
 | Tarmoq | feature/uz-morph-v3 |
-| Oxirgi commit | ad09556 - docs: devlog 2026-12-26 — segment turlari: `slide` frontendda yo'q |
+| Oxirgi commit | 61b6350 - docs: kunlik loyiha snapshot (2026-12-26) |
 | Oxirgi commit sanasi | 2026-12-26 |
-| Commitlar (shu klonda ko'rinadigan) | 161 |
+| Commitlar (shu klonda ko'rinadigan) | 70 |
 
