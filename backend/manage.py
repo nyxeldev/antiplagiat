@@ -20,9 +20,10 @@ from psycopg.errors import UniqueViolation
 from backend.persistence import ServiceError, database
 
 # Restored for production (2026-11-09, FAZA 4; see docs/decisions.md Sect.13
-# for why 12 and not the more common 8). The 2026-10 value of 4 was a local
-# development-only convenience and is no longer in effect for new accounts.
-MIN_PASSWORD_CHARS = 8
+# for why 12 and not the more common 8). The 2026-10 value of 4, and the
+# 2026-11-24 value of 8 (docs/decisions.md Sect.21), were both local
+# development-only convenience and are no longer in effect for new accounts.
+MIN_PASSWORD_CHARS = 12
 MAX_PASSWORD_CHARS = 256
 
 
