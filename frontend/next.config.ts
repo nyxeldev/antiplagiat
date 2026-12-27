@@ -8,6 +8,22 @@ const nextConfig: NextConfig = {
   images: {
     unoptimized: true,
   },
+  async headers() {
+    // Conservative, zero-behavior-risk headers only -- no Content-Security-Policy
+    // here, since this app inlines a theme-init bootstrap script
+    // (app/[locale]/layout.tsx's <Script id="theme-init">) and a CSP tight
+    // enough to matter would need a nonce/hash wired through that script and
+    // testing across every page before it could ship safely.
+    return [{
+      source: "/:path*",
+      headers: [
+        { key: "X-Frame-Options", value: "DENY" },
+        { key: "X-Content-Type-Options", value: "nosniff" },
+        { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+        { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
+      ],
+    }];
+  },
   allowedDevOrigins: [
     "127.0.0.1",
     // Temporary public demo tunnel (see docs/decisions.md [S28]) -- this is

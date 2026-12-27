@@ -26,6 +26,14 @@
   "language": {
     "label": "Language"
   },
+  "errors": {
+    "notFoundTitle": "Page not found",
+    "notFoundDescription": "This link may be outdated, or the address may be mistyped.",
+    "backHome": "Back to home",
+    "crashTitle": "Something went wrong",
+    "crashDescription": "An unexpected error occurred while loading this page. Try again; if it keeps happening, contact an administrator.",
+    "retry": "Try again"
+  },
   "home": {
     "eyebrow": "An academic integrity platform",
     "title": "We prove how much of your scholarly work is truly yours",

@@ -393,6 +393,19 @@ Bu xaritalash haqiqiy legacy-shakldagi qatorlar ustida `backend/tests/test_role_
 
 **E'tibor berilgan, lekin o'zgartirilmagan narsa:** shu auditda `npm audit` frontend devDependency daraxtida (`@typescript-eslint/*`, `cross-spawn` — ESLint/build vositalari tomonidan tortilgan, runtime'da ishlatilmaydigan tranzitiv paketlar) yana bir nechta moderate/critical topildi. Bular ilova runtime'iga kirmaydi (faqat `npm run lint`/`npm run build`ni ishga tushiruvchi geyishchining o'zi uchun xavf, production foydalanuvchisi uchun emas) va ko'tarilishi ildiz `eslint-config-next`/`typescript-eslint` versiyasini o'zgartirishni talab qiladi — bu [§6]ning "faqat shu bitta paket" doirasidan tashqarida, shuning uchun ataylab bu auditda qoldirilmadi, alohida masala sifatida qayd etildi.
 
+## 31. Production-tayyorlik auditi, 2-band: maxsus 404/xatolik sahifalari va HTTP xavfsizlik sarlavhalari
+
+**Qaror (2026-12-28, foydalanuvchi so'rovi — "saytni endi production holatiga kelishi uchun to'liq test qil ... tayyor qil va prductionga chiqar"):** To'liq production-tayyorlik auditi davomida ikkita ochiq kamchilik topildi: `frontend/app/**` ostida hech qanday `not-found.tsx`/`error.tsx`/`global-error.tsx` yo'q edi (mos kelmagan yo'l uchun Next'ning standart, brendsiz 404'i ko'rsatilardi), va `next.config.ts`da hech qanday HTTP xavfsizlik sarlavhasi (`X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`) sozlanmagan edi.
+
+**404/xatolik chegaralari — `app/[locale]/` ichida, mavjud `EmptyState`/`Card` primitivlaridan foydalangan holda:**
+- `app/[locale]/not-found.tsx` va `app/[locale]/error.tsx` — `next-intl`/tema/RTL kontekstidan to'liq foydalanadi (chunki `app/[locale]/layout.tsx`ning o'zi haqiqiy root layout vazifasini bajaradi — alohida `app/layout.tsx` yo'q).
+- `app/[locale]/[...rest]/page.tsx` — yangi catch-all, faqat `notFound()`ni chaqiradi. Buning sababi: `localePrefix: "always"` ostida mos kelmagan chuqurroq yo'l (masalan `/uz/xato-sahifa`) uchun Next qaysi `not-found.tsx` chegarasi tegishli ekanini aniqlay olmaydi va eng yaqin **root** fallbackka tushadi — catch-all sahifa `[locale]` segmentini haqiqatan ham moslashtirib, keyin `notFound()`ni ichkaridan chaqiradi, shu orqali to'g'ri, lokalizatsiya qilingan chegara ishga tushadi.
+- `app/global-error.tsx` va `app/not-found.tsx` (root darajada) — faqat `middleware.ts`ning matcher'i chetlab o'tadigan yo'llar (`api`/`_next`/kengaytmali fayllar) yoki `[locale]` layout'ining o'zida xatolik yuz berganda ishga tushadigan, kam uchraydigan fallback; shu sababli ular **hech qanday ilova infratuzilmasiga** (next-intl, `tokens.css`) tayanmaydi — o'z `<html>`/`<body>`si va inline uslublari bilan mustaqil.
+
+**HTTP sarlavhalari — faqat xavfsiz, xulq-atvorga ta'sir qilmaydigan to'plam:** `next.config.ts`ga `headers()` qo'shildi (`X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy: camera=(), microphone=(), geolocation=()`). **Content-Security-Policy ataylab qo'shilmadi** — `app/[locale]/layout.tsx`ning inline `theme-init` skripti CSP qattiqlashtirilishidan oldin nonce/hash orqali ulanishi kerak, bu esa har bir sahifada alohida test talab qiladi.
+
+**Testlar:** `npm run typecheck`/`lint`/`build` toza; brauzerda `127.0.0.1:3000`da tasdiqlandi — mos kelmagan yo'l endi to'g'ri lokalizatsiya qilingan 404'ni ko'rsatadi (uz/ru/en/ar, shu jumladan RTL), xatolik chegarasi haqiqiy `throw`da (vaqtincha qo'shib, keyin olib tashlangan) to'g'ri ishladi, ikkala temada ham tekshirildi.
+
 ---
 
 *Eslatma: ushbu fayl faqat mahsulot/arxitektura qarorlarini qayd etadi. Agent ish uslubi, kodlash konventsiyalari va lokal muhit ko'rsatmalari repo tarkibiga kirmaydi (`.gitignore`). Operatsion tartiblar (zaxira/tiklash, loglar, production ishga tushirish) uchun [docs/operations.md](operations.md) qarang.*
