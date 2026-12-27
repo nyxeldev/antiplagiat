@@ -5,7 +5,7 @@ import { api, ApiError } from "../../../lib/client-api";
 import { localizedName, type LocalizedName } from "../../../lib/localized-name";
 import { useSessionExpired, useUser } from "../../account-shell";
 import { ADMIN_ROLES } from "../../shell/AppShell";
-import { IconCheck, IconEdit, IconKey, IconPlus, IconSettings, IconShield, IconUser, IconX } from "../../icons";
+import { IconCheck, IconEdit, IconPlus, IconSettings, IconShield, IconUser, IconX } from "../../icons";
 import { Pop, Rise } from "../../motion";
 import { Alert, Badge, Button, Card, EmptyState, Field, IconButton, Input, LinkButton, PasswordInput, Pagination, SearchInput, Select, Skeleton } from "../../ui/primitives";
 import { Dialog } from "../../ui/Dialog";
