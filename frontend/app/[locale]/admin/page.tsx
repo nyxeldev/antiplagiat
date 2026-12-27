@@ -5,7 +5,7 @@ import { api, ApiError } from "../../../lib/client-api";
 import { localizedName, type LocalizedName } from "../../../lib/localized-name";
 import { useSessionExpired, useUser } from "../../account-shell";
 import { ADMIN_ROLES } from "../../shell/AppShell";
-import { IconCheck, IconEdit, IconKey, IconPlus, IconShield, IconUser, IconX } from "../../icons";
+import { IconCheck, IconEdit, IconPlus, IconSettings, IconShield, IconUser, IconX } from "../../icons";
 import { Pop, Rise } from "../../motion";
 import { Alert, Badge, Button, Card, EmptyState, Field, IconButton, Input, LinkButton, PasswordInput, Pagination, SearchInput, Select, Skeleton } from "../../ui/primitives";
 import { Dialog } from "../../ui/Dialog";
@@ -14,6 +14,10 @@ import styles from "./admin.module.css";
 import pageStyles from "../../page.module.css";
 
 const ASSIGNABLE_ROLES = ["talaba", "ustoz", "kafedra_mudiri", "admin"];
+// Only these roles belong to a kafedra -- admin/super_admin sit outside the
+// department structure entirely, so neither the row nor the manage modal
+// shows a kafedra value or control for them.
+const KAFEDRA_ROLES = new Set(["talaba", "ustoz", "kafedra_mudiri"]);
 const UNASSIGNED = "";
 
 type AdminUser = {
@@ -54,7 +58,7 @@ export default function AdminPanel() {
   const [editingKafedra, setEditingKafedra] = useState<Kafedra | null>(null);
   const [addFanOpen, setAddFanOpen] = useState(false);
   const [editingFan, setEditingFan] = useState<Fan | null>(null);
-  const [resettingPassword, setResettingPassword] = useState<AdminUser | null>(null);
+  const [managingUser, setManagingUser] = useState<AdminUser | null>(null);
 
   useEffect(() => {
     if (!allowed) return;
@@ -188,42 +192,33 @@ export default function AdminPanel() {
               <div className={styles.headerRow}><span>{t("headerLogin")}</span><span>{t("headerRole")}</span><span>{t("headerKafedra")}</span><span>{t("headerStatus")}</span><span>{t("headerSubmission")}</span></div>
               {visibleUsers.map(row => {
                 const busy = busyIds.has(row.id);
-                const isSelf = row.id === user.id;
-                // super_admin's own state/credentials are backend-refused
-                // here too (devlog/2026-12-22.md) -- disabled, not hidden,
-                // so an admin sees the row is out of their reach rather than
-                // the button quietly failing.
-                const isSuperAdmin = row.role === "super_admin";
                 return <div key={row.id} className={styles.row}>
                   <div className={styles.username}>
                     {row.username}
                     {row.full_name && <div className={styles.meta}>{row.full_name}</div>}
                   </div>
-                  {row.role === "super_admin" ? <Badge variant="accent">{ROLE_LABEL.super_admin}</Badge> : (
-                    <Select className={styles.select} aria-label={t("roleSelectLabel", { username: row.username })} value={row.role} disabled={busy}
-                      onChange={e => changeRole(row, e.target.value)}>
-                      {ASSIGNABLE_ROLES.map(roleOption => <option key={roleOption} value={roleOption}>{ROLE_LABEL[roleOption]}</option>)}
-                    </Select>
-                  )}
-                  <Select className={styles.select} aria-label={t("kafedraSelectLabel", { username: row.username })}
-                    title={row.kafedra_id ? localizedName(kafedraList?.find(k => k.id === row.kafedra_id)?.nomi, locale) : undefined}
-                    value={(row.kafedra_id && kafedraList?.find(k => k.id === row.kafedra_id)?.qisqa_kodi) || UNASSIGNED}
-                    disabled={busy || !kafedraList} onChange={e => changeKafedra(row, e.target.value)}>
-                    <option value={UNASSIGNED}>{t("kafedraUnassigned")}</option>
-                    {kafedraList?.map(k => <option key={k.id} value={k.qisqa_kodi}>{localizedName(k.nomi, locale)}</option>)}
-                  </Select>
+                  {row.role === "super_admin"
+                    ? <Badge variant="accent">{ROLE_LABEL.super_admin}</Badge>
+                    : <span className={styles.cellValue}>{ROLE_LABEL[row.role]}</span>}
+                  {KAFEDRA_ROLES.has(row.role)
+                    ? <span className={styles.cellValue}
+                        title={row.kafedra_id ? localizedName(kafedraList?.find(k => k.id === row.kafedra_id)?.nomi, locale) : undefined}>
+                        {row.kafedra_id ? localizedName(kafedraList?.find(k => k.id === row.kafedra_id)?.nomi, locale) : t("kafedraUnassigned")}
+                      </span>
+                    : <span />}
                   <span className={styles.actions}>
-                    <Badge variant={row.enabled ? "accent" : "neutral"}>{row.enabled ? t("statusActive") : t("statusDisabled")}</Badge>
-                    <IconButton label={isSelf ? t("selfDisableLabel")
-                        : row.enabled ? t("disableAccountLabel") : t("enableAccountLabel")}
-                      icon={row.enabled ? <IconX /> : <IconCheck />} disabled={busy || isSelf || isSuperAdmin} onClick={() => toggleEnabled(row)} />
-                    <IconButton label={t("resetPasswordLabel", { username: row.username })}
-                      icon={<IconKey />} disabled={busy || isSuperAdmin} onClick={() => setResettingPassword(row)} />
+                    <span className={styles.statusDot} data-active={row.enabled} role="img"
+                      title={row.enabled ? t("statusActive") : t("statusDisabled")}
+                      aria-label={row.enabled ? t("statusActive") : t("statusDisabled")} />
+                    <IconButton label={t("manageUserLabel", { username: row.username })}
+                      icon={<IconSettings />} disabled={busy} onClick={() => setManagingUser(row)} />
                   </span>
                   <span className={styles.actions}>
                     {row.role === "ustoz" && (
                       <>
-                        <Badge variant={row.can_submit_to_corpus ? "accent" : "neutral"}>{row.can_submit_to_corpus ? t("submissionGranted") : t("submissionDenied")}</Badge>
+                        <span className={styles.statusDot} data-active={row.can_submit_to_corpus} role="img"
+                          title={row.can_submit_to_corpus ? t("submissionGranted") : t("submissionDenied")}
+                          aria-label={row.can_submit_to_corpus ? t("submissionGranted") : t("submissionDenied")} />
                         <IconButton label={row.can_submit_to_corpus ? t("submissionRevokeLabel") : t("submissionGrantLabel")}
                           icon={row.can_submit_to_corpus ? <IconX /> : <IconCheck />} disabled={busy} onClick={() => toggleSubmission(row)} />
                       </>
@@ -294,8 +289,11 @@ export default function AdminPanel() {
       onAdded={() => { setAddFanOpen(false); setVersion(v => v + 1); }} />
     <EditFanDialog target={editingFan} onClose={() => setEditingFan(null)}
       onSaved={() => { setEditingFan(null); setVersion(v => v + 1); }} />
-    <ResetPasswordDialog target={resettingPassword} onClose={() => setResettingPassword(null)}
-      onReset={() => { setResettingPassword(null); setVersion(v => v + 1); }} />
+    <ManageUserDialog target={managingUser ? visibleUsers.find(row => row.id === managingUser.id) ?? managingUser : null}
+      isSelf={!!managingUser && managingUser.id === user.id} isSuperAdmin={managingUser?.role === "super_admin"}
+      busy={!!managingUser && busyIds.has(managingUser.id)} kafedraList={kafedraList} locale={locale} roleLabel={ROLE_LABEL}
+      onClose={() => setManagingUser(null)} onToggleEnabled={toggleEnabled} onChangeRole={changeRole} onChangeKafedra={changeKafedra}
+      onPasswordReset={() => { setManagingUser(null); setVersion(v => v + 1); }} />
   </Rise>;
 }
 
@@ -634,52 +632,99 @@ function EditFanDialog({ target, onClose, onSaved }: { target: Fan | null; onClo
   </Dialog>;
 }
 
-function ResetPasswordDialog({ target, onClose, onReset }: { target: AdminUser | null; onClose: () => void; onReset: () => void }) {
+/** Combines what used to be two separate row actions (the enable/disable
+ * toggle and the reset-password dialog) into one "manage user" modal, opened
+ * from a single settings icon button, so a row only ever carries one action
+ * control next to its status dot. */
+function ManageUserDialog({ target, isSelf, isSuperAdmin, busy, kafedraList, locale, roleLabel, onClose, onToggleEnabled, onChangeRole, onChangeKafedra, onPasswordReset }: {
+  target: AdminUser | null; isSelf: boolean; isSuperAdmin: boolean; busy: boolean; kafedraList: Kafedra[] | null; locale: string;
+  roleLabel: Record<string, string>;
+  onClose: () => void; onToggleEnabled: (target: AdminUser) => void; onChangeRole: (target: AdminUser, role: string) => void;
+  onChangeKafedra: (target: AdminUser, qisqaKodi: string) => void;
+  onPasswordReset: () => void;
+}) {
   const t = useTranslations("admin");
   const tCommon = useTranslations("common");
   const expired = useSessionExpired();
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
-  const [busy, setBusy] = useState(false);
+  const [pwBusy, setPwBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const inFlight = useRef(false);
   const mismatch = !!password && !!confirmPassword && password !== confirmPassword;
 
-  function reset() { setPassword(""); setConfirmPassword(""); setError(null); }
-  function close() { if (busy) return; reset(); onClose(); }
+  function resetFields() { setPassword(""); setConfirmPassword(""); setError(null); }
+  function close() { if (pwBusy) return; resetFields(); onClose(); }
 
-  async function submit(event: FormEvent) {
+  async function submitPassword(event: FormEvent) {
     event.preventDefault();
     if (!target || !password || mismatch || inFlight.current) return;
-    inFlight.current = true; setBusy(true); setError(null);
+    inFlight.current = true; setPwBusy(true); setError(null);
     try {
       await api(`/admin/users/${target.id}/password`, {
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ password }),
       });
-      reset(); onReset();
+      resetFields(); onPasswordReset();
     } catch (e) {
       if (e instanceof ApiError && e.status === 401) expired(); else setError(e instanceof Error ? e.message : t("errorPasswordReset"));
-    } finally { inFlight.current = false; setBusy(false); }
+    } finally { inFlight.current = false; setPwBusy(false); }
   }
 
-  return <Dialog open={!!target} onClose={close} title={target ? t("dialogResetPasswordTitle", { username: target.username }) : ""}>
-    <form onSubmit={submit} className={styles.formGrid}>
-      <Field label={t("newPasswordFieldLabel")} htmlFor="admin-reset-password" hint={t("passwordHint")}>
-        <PasswordInput id="admin-reset-password" required autoComplete="new-password" value={password} disabled={busy}
-          onChange={e => setPassword(e.target.value)} />
-      </Field>
-      <Field label={t("confirmPasswordFieldLabel")} htmlFor="admin-reset-password-confirm"
-        error={mismatch ? t("errorPasswordMismatch") : undefined}>
-        <PasswordInput id="admin-reset-password-confirm" required autoComplete="new-password" value={confirmPassword} disabled={busy}
-          onChange={e => setConfirmPassword(e.target.value)} />
-      </Field>
+  // super_admin's own state/credentials are backend-refused here too
+  // (devlog/2026-12-22.md) -- disabled, not hidden, so an admin sees the
+  // control is out of their reach rather than the action quietly failing.
+  const toggleDisabled = busy || isSelf || isSuperAdmin;
 
-      <Pop show={!!error}>{error && <Alert variant="error">{error}</Alert>}</Pop>
-
-      <div style={{ display: "flex", justifyContent: "flex-end", gap: "var(--sp-3)" }}>
-        <Button type="button" variant="secondary" onClick={close} disabled={busy}>{tCommon("cancel")}</Button>
-        <Button type="submit" loading={busy} disabled={!password || mismatch}>{t("resetPasswordSubmit")}</Button>
+  return <Dialog open={!!target} onClose={close} title={target ? t("dialogManageUserTitle", { username: target.username }) : ""}>
+    <div className={styles.formGrid}>
+      <div className={styles.manageStatusRow}>
+        <span className={styles.statusDot} data-active={!!target?.enabled} role="img"
+          title={target?.enabled ? t("statusActive") : t("statusDisabled")}
+          aria-label={target?.enabled ? t("statusActive") : t("statusDisabled")} />
+        <span>{target?.enabled ? t("statusActive") : t("statusDisabled")}</span>
+        <Button type="button" variant="secondary" disabled={toggleDisabled}
+          onClick={() => target && onToggleEnabled(target)}>
+          {isSelf ? t("selfDisableLabel") : target?.enabled ? t("disableAccountLabel") : t("enableAccountLabel")}
+        </Button>
       </div>
-    </form>
+
+      {target && !isSuperAdmin && (
+        <Field label={t("headerRole")} htmlFor="admin-manage-role">
+          <Select id="admin-manage-role" value={target.role} disabled={busy}
+            onChange={e => onChangeRole(target, e.target.value)}>
+            {ASSIGNABLE_ROLES.map(roleOption => <option key={roleOption} value={roleOption}>{roleLabel[roleOption]}</option>)}
+          </Select>
+        </Field>
+      )}
+
+      {target && KAFEDRA_ROLES.has(target.role) && (
+        <Field label={t("headerKafedra")} htmlFor="admin-manage-kafedra">
+          <Select id="admin-manage-kafedra" value={(target.kafedra_id && kafedraList?.find(k => k.id === target.kafedra_id)?.qisqa_kodi) || UNASSIGNED}
+            disabled={busy || !kafedraList} onChange={e => onChangeKafedra(target, e.target.value)}>
+            <option value={UNASSIGNED}>{t("kafedraUnassigned")}</option>
+            {kafedraList?.map(k => <option key={k.id} value={k.qisqa_kodi}>{localizedName(k.nomi, locale)}</option>)}
+          </Select>
+        </Field>
+      )}
+
+      <form onSubmit={submitPassword} className={styles.formGrid}>
+        <Field label={t("newPasswordFieldLabel")} htmlFor="admin-reset-password" hint={t("passwordHint")}>
+          <PasswordInput id="admin-reset-password" required autoComplete="new-password" value={password} disabled={pwBusy || isSuperAdmin}
+            onChange={e => setPassword(e.target.value)} />
+        </Field>
+        <Field label={t("confirmPasswordFieldLabel")} htmlFor="admin-reset-password-confirm"
+          error={mismatch ? t("errorPasswordMismatch") : undefined}>
+          <PasswordInput id="admin-reset-password-confirm" required autoComplete="new-password" value={confirmPassword} disabled={pwBusy || isSuperAdmin}
+            onChange={e => setConfirmPassword(e.target.value)} />
+        </Field>
+
+        <Pop show={!!error}>{error && <Alert variant="error">{error}</Alert>}</Pop>
+
+        <div style={{ display: "flex", justifyContent: "flex-end", gap: "var(--sp-3)" }}>
+          <Button type="button" variant="secondary" onClick={close} disabled={pwBusy}>{tCommon("cancel")}</Button>
+          <Button type="submit" loading={pwBusy} disabled={!password || mismatch || isSuperAdmin}>{t("resetPasswordSubmit")}</Button>
+        </div>
+      </form>
+    </div>
   </Dialog>;
 }
