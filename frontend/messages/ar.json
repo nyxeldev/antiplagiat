@@ -226,7 +226,7 @@
     "headerSubmission": "حق الاقتراح",
     "roleSelectLabel": "دور {username}",
     "kafedraSelectLabel": "قسم {username}",
-    "kafedraUnassigned": "— غير معيّن —",
+    "kafedraUnassigned": "غير معيّن",
     "statusActive": "نشط",
     "statusDisabled": "معطّل",
     "selfDisableLabel": "لا يمكنك تعطيل حسابك الخاص",

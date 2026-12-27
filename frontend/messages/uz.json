@@ -226,7 +226,7 @@
     "headerSubmission": "Taklif huquqi",
     "roleSelectLabel": "{username} roli",
     "kafedraSelectLabel": "{username} kafedrasi",
-    "kafedraUnassigned": "— biriktirilmagan —",
+    "kafedraUnassigned": "biriktirilmagan",
     "statusActive": "Faol",
     "statusDisabled": "O‘chirilgan",
     "selfDisableLabel": "O‘z akkauntingizni o‘chira olmaysiz",

@@ -226,7 +226,7 @@
     "headerSubmission": "Право предлагать",
     "roleSelectLabel": "Роль пользователя {username}",
     "kafedraSelectLabel": "Кафедра пользователя {username}",
-    "kafedraUnassigned": "— не назначена —",
+    "kafedraUnassigned": "не назначена",
     "statusActive": "Активен",
     "statusDisabled": "Отключён",
     "selfDisableLabel": "Нельзя отключить собственный аккаунт",

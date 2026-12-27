@@ -226,7 +226,7 @@
     "headerSubmission": "Submission",
     "roleSelectLabel": "{username}'s role",
     "kafedraSelectLabel": "{username}'s department",
-    "kafedraUnassigned": "— unassigned —",
+    "kafedraUnassigned": "unassigned",
     "statusActive": "Active",
     "statusDisabled": "Disabled",
     "selfDisableLabel": "You can't disable your own account",
