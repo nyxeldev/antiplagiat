@@ -372,7 +372,16 @@ async def list_teachers(request: Request, q: str = "", page: int = 1):
     """
     manager = await run_in_threadpool(auth.require_corpus_manager, request)
     await run_in_threadpool(rate_limit.enforce, manager["id"], "corpus")
-    kafedra_id = manager.get("kafedra_id") if manager.get("role") == "kafedra_mudiri" else None
+    if manager.get("role") == "kafedra_mudiri":
+        kafedra_id = manager.get("kafedra_id")
+        if kafedra_id is None:
+            # An unassigned kafedra_mudiri has no "own kafedra" to scope to --
+            # same safe-deny posture as set_submission_access below (never
+            # fall through to manage.search_users' kafedra_id=None, which
+            # means UNRESTRICTED there, not "no kafedra").
+            return JSONResponse({"has_next": False, "items": []}, headers=HEADERS)
+    else:
+        kafedra_id = None
     result = await run_in_threadpool(manage.search_users, None, q, role="ustoz", kafedra_id=kafedra_id, page=page)
     return JSONResponse(result, headers=HEADERS)
 
@@ -409,9 +418,10 @@ async def set_submission_access(request: Request, user_id: str):
         enabled = direct = None
     if not isinstance(enabled, bool) or not isinstance(direct, bool):
         raise corpus.CorpusError("corpus_metadata", "'enabled'/'direct' maydonlari true/false bo‘lishi kerak.", 400)
-    actor_kafedra_id = manager.get("kafedra_id") if manager.get("role") == "kafedra_mudiri" else None
-    return JSONResponse(auth.set_corpus_submission_access(user_id, enabled, direct, manager["id"], actor_kafedra_id),
-                        headers=HEADERS)
+    restricted = manager.get("role") == "kafedra_mudiri"
+    actor_kafedra_id = manager.get("kafedra_id") if restricted else None
+    return JSONResponse(auth.set_corpus_submission_access(
+        user_id, enabled, direct, manager["id"], actor_kafedra_id, restricted=restricted), headers=HEADERS)
 
 
 @router.post("/corpus/documents/{document_id}/reject")

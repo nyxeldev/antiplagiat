@@ -287,7 +287,7 @@ def require_teacher(request):
     raise ServiceError("forbidden", "Bu amal uchun korpusga taklif qilish huquqi kerak.", 403)
 
 
-def set_corpus_submission_access(user_id, enabled, direct, actor_id, actor_kafedra_id=None, config=None):
+def set_corpus_submission_access(user_id, enabled, direct, actor_id, actor_kafedra_id=None, *, restricted=False, config=None):
     """Grant/revoke an "ustoz" account's right to submit to the corpus
     moderation queue (can_submit_to_corpus), and separately whether that
     teacher's submission is admitted straight away or still needs a
@@ -296,11 +296,17 @@ def set_corpus_submission_access(user_id, enabled, direct, actor_id, actor_kafed
     True -- turning submission access off always clears it too, so a later
     re-enable never silently inherits a stale direct-add right.
 
-    Callers: admin/super_admin pass actor_kafedra_id=None (unrestricted, same
-    as before this existed). kafedra_mudiri (new) passes its own kafedra_id,
-    which restricts this to an "ustoz" in that SAME kafedra -- a target
-    outside it gets the same 404 as a genuinely missing id, never a 403 that
-    would reveal the account exists elsewhere.
+    Callers: admin/super_admin pass restricted=False (unrestricted, same as
+    before this existed) -- actor_kafedra_id is ignored in that case.
+    kafedra_mudiri (new) passes restricted=True and its own kafedra_id, which
+    restricts this to an "ustoz" in that SAME kafedra -- a target outside it
+    gets the same 404 as a genuinely missing id, never a 403 that would
+    reveal the account exists elsewhere. Critically, restricted=True with
+    actor_kafedra_id=None (an unassigned kafedra_mudiri, a state
+    corpus.manager_scope() already has to handle) matches NOTHING -- it must
+    never be read as "no restriction" the way an admin's actor_kafedra_id=None
+    is; an unassigned manager has no "own kafedra" to scope to, so it gets the
+    same safe-deny 404 as any other out-of-scope target, not free rein.
     """
     try:
         user_id = str(uuid.UUID(str(user_id)))
@@ -310,10 +316,10 @@ def set_corpus_submission_access(user_id, enabled, direct, actor_id, actor_kafed
     with database(config) as conn:
         row = conn.execute(
             "UPDATE antiplagiat.users SET can_submit_to_corpus=%s,auto_approve_submissions=%s"
-            " WHERE id=%s AND role=%s AND (%s::uuid IS NULL OR kafedra_id=%s)"
+            " WHERE id=%s AND role=%s AND (NOT %s OR (%s::uuid IS NOT NULL AND kafedra_id=%s))"
             " RETURNING id,username,can_submit_to_corpus,auto_approve_submissions",
             (bool(enabled), direct, user_id, TEACHER_SUBMISSION_ROLE,
-             actor_kafedra_id, actor_kafedra_id)).fetchone()
+             bool(restricted), actor_kafedra_id, actor_kafedra_id)).fetchone()
         if not row:
             raise ServiceError("not_found", "Foydalanuvchi topilmadi yoki ustoz emas.", 404)
         _record_audit(conn, actor_id, "set_corpus_submission_access", target_id=user_id,

@@ -1625,6 +1625,28 @@ class CorpusModerationTests(CorpusFixture, unittest.TestCase):
         self.assertIn(str(in_kafedra), unrestricted_ids)
         self.assertIn(str(in_other), unrestricted_ids)
 
+    def test_unassigned_kafedra_mudiri_is_denied_not_unrestricted(self):
+        # Regression: an unassigned kafedra_mudiri (kafedra_id=None, a state
+        # corpus.manager_scope() already has to account for) must NOT be
+        # treated the same as an admin's actor_kafedra_id=None -- both
+        # set_submission_access and list_teachers used to read a bare `None`
+        # as "unrestricted", letting an unassigned manager see/toggle every
+        # kafedra's teachers instead of none. It now gets the same safe-deny
+        # as any other out-of-scope manager.
+        kafedra = departments.add(self.admin, "Tayinlanmagan Kafedrasi " + uuid.uuid4().hex[:8],
+                                  "tk2-" + uuid.uuid4().hex[:8])
+        assigned = manage.create_user(self.admin, "corpus.assigned." + uuid.uuid4().hex[:8],
+                                      secrets.token_urlsafe(24), role="ustoz")
+        with persistence.database(self.admin) as conn:
+            conn.execute("UPDATE antiplagiat.users SET kafedra_id=%s WHERE id=%s", (kafedra, assigned))
+
+        empty = self.payload(self.list_teachers_as("kafedra_mudiri", self.manager_id, kafedra_id=None))
+        self.assertEqual(empty["items"], [])
+
+        with self.assertRaises(persistence.ServiceError) as raised:
+            self.set_access_as("kafedra_mudiri", self.manager_id, assigned, True, kafedra_id=None)
+        self.assertEqual(raised.exception.status, 404)
+
     def test_pending_submission_is_excluded_from_search_until_approved(self):
         from backend.comparison.matching import tokenize
 
