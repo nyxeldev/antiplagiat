@@ -1817,6 +1817,34 @@ class CorpusSimilarityAndEditTests(CorpusFixture, unittest.TestCase):
         self.assertEqual(corpus.find_similar(stored["id"]), [])
         self.assertEqual(corpus.find_similar(uuid.uuid4()), [])
 
+    def test_find_similar_survives_common_word_noise_from_unrelated_documents(self):
+        # Regression: live manual testing against the real dev corpus found that
+        # a genuine near-duplicate pair could rank BELOW a pile of unrelated
+        # documents in retrieval -- those documents shared only common, generic
+        # academic filler words with the query, but enough of them (each
+        # matching several query windows) to outscore the true duplicate's
+        # narrower, more specific overlap on raw ts_rank. SIMILARITY_CANDIDATES
+        # must stay wide enough, for a single kafedra's candidate pool, to still
+        # surface the real duplicate through that kind of noise.
+        # Long enough per document (many repeats) to build up many overlapping
+        # chunks -- real "amaliyot hisoboti" student reports ran to thousands of
+        # tokens and hundreds of chunks, each contributing to the SUM of
+        # ts_rank across a document's chunks; a single short noise document
+        # cannot reproduce that accumulation.
+        noise_sentence = ("Ushbu ishda tadqiqot natijalari tahlil qilinadi va xulosalar "
+                          "keltiriladi ilmiy jihatdan asoslangan holda yoritiladi. ")
+        for i in range(15):
+            noise_text = self.unique(noise_sentence * 30) + f" individual mavzu raqami {i}"
+            self.add(noise_text, f"shovqin-{i}-" + uuid.uuid4().hex[:8], kafedra_id=self.kafedra)
+
+        shared = self.unique(UZ + " " + UZ + " " + EN)
+        first = self.add(shared, "signal-birinchi-" + uuid.uuid4().hex[:8], kafedra_id=self.kafedra)
+        second = self.add(shared + " qo'shimcha jumla ikkinchi ustoz tomonidan",
+                          "signal-ikkinchi-" + uuid.uuid4().hex[:8], kafedra_id=self.kafedra)
+
+        similar = corpus.find_similar(second["id"])
+        self.assertEqual([s["id"] for s in similar], [first["id"]])
+
     def update_as(self, manager, document_id, metadata):
         with patch.object(corpus_api.auth, "require_corpus_manager", return_value=manager):
             return asyncio.run(corpus_api.update(Request(

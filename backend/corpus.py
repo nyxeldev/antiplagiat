@@ -509,7 +509,17 @@ def get_document(document_id, config=None, *, scope_active=False, scope_kafedra_
 # on how common this is in real submissions) do not trip it, low enough to
 # still catch a lightly reworded copy of the same source material.
 DUPLICATE_COVERAGE_THRESHOLD = 60.0
-SIMILARITY_CANDIDATES = 5
+# Deliberately higher than candidates()'s DEFAULT_CANDIDATES (5): that retrieval
+# searches the WHOLE corpus, so a tight limit matters for both cost and quality.
+# find_similar() is already narrowed to one kafedra (or the kafedrasiz pool) by
+# its own SQL, a far smaller candidate set, so the cost of a wider net is
+# negligible -- and a wider net is needed here: live verification against the
+# real dev corpus showed an actual near-duplicate pair ranked LAST among 13
+# retrieval candidates (ts_rank sums across common Uzbek academic filler words
+# in unrelated documents outranked the true duplicate's narrower, more specific
+# overlap), so a limit of 5 silently missed it while compare() itself scored it
+# at 97%+ coverage once it was even considered.
+SIMILARITY_CANDIDATES = 20
 
 
 def find_similar(document_id, config=None, limit=SIMILARITY_CANDIDATES):
