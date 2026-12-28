@@ -28,7 +28,8 @@ const KAFEDRA_ROLES = new Set(["talaba", "ustoz", "kafedra_mudiri"]);
 const UNASSIGNED = "";
 
 type AdminUser = {
-  id: string; username: string; full_name: string | null; role: string; can_submit_to_corpus: boolean; enabled: boolean;
+  id: string; username: string; full_name: string | null; role: string; can_submit_to_corpus: boolean;
+  auto_approve_submissions: boolean; enabled: boolean;
   kafedra_id: string | null; kafedra_nomi: LocalizedName | null;
 };
 type Kafedra = { id: string; nomi: LocalizedName; qisqa_kodi: string; created_at: string };
@@ -221,7 +222,17 @@ export default function AdminPanel() {
 
   function toggleSubmission(target: AdminUser) {
     withBusy(target.id, () => api(`/users/${target.id}/corpus-submission-access`, {
-      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ enabled: !target.can_submit_to_corpus }),
+      method: "POST", headers: { "Content-Type": "application/json" },
+      // Revoking access also clears direct mode server-side; re-granting it here
+      // keeps whatever direct mode the teacher already had.
+      body: JSON.stringify({ enabled: !target.can_submit_to_corpus, direct: target.auto_approve_submissions }),
+    }).then(() => undefined));
+  }
+
+  function toggleDirectSubmission(target: AdminUser) {
+    withBusy(target.id, () => api(`/users/${target.id}/corpus-submission-access`, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ enabled: true, direct: !target.auto_approve_submissions }),
     }).then(() => undefined));
   }
 
@@ -310,6 +321,18 @@ export default function AdminPanel() {
                           aria-label={row.can_submit_to_corpus ? t("submissionGranted") : t("submissionDenied")} />
                         <IconButton label={row.can_submit_to_corpus ? t("submissionRevokeLabel") : t("submissionGrantLabel")}
                           icon={row.can_submit_to_corpus ? <IconX /> : <IconCheck />} disabled={busy} onClick={() => toggleSubmission(row)} />
+                        {row.can_submit_to_corpus && (
+                          <span title={row.auto_approve_submissions ? t("submissionDirectHint") : t("submissionReviewHint")}>
+                            <Badge variant={row.auto_approve_submissions ? "accent" : "neutral"}>
+                              {row.auto_approve_submissions ? t("submissionDirect") : t("submissionReview")}
+                            </Badge>
+                          </span>
+                        )}
+                        {row.can_submit_to_corpus && (
+                          <IconButton label={row.auto_approve_submissions ? t("submissionSwitchToReviewLabel") : t("submissionSwitchToDirectLabel")}
+                            icon={row.auto_approve_submissions ? <IconHistory /> : <IconShield />} disabled={busy}
+                            onClick={() => toggleDirectSubmission(row)} />
+                        )}
                       </>
                     )}
                   </span>
@@ -515,12 +538,16 @@ function AddAccountDialog({ open, isSuperAdminViewer, onClose, onAdded }: {
   return <Dialog open={open} onClose={close} title={t("dialogNewAccountTitle")}>
     <form onSubmit={submit} className={styles.formGrid}>
       <Field label={t("loginFieldLabel")} htmlFor="admin-new-username">
-        <Input id="admin-new-username" required maxLength={100} value={username} disabled={busy}
-          onChange={e => setUsername(e.target.value)} />
+        <Input id="admin-new-username" name="username" autoComplete="username" required maxLength={100}
+          value={username} disabled={busy} onChange={e => setUsername(e.target.value)} />
       </Field>
       <Field label={t("passwordFieldLabel")} htmlFor="admin-new-password" hint={t("passwordHint")}>
-        <PasswordInput id="admin-new-password" required value={password} disabled={busy}
-          onChange={e => setPassword(e.target.value)} />
+        {/* autoComplete="new-password" (not "off") is what tells a password manager
+            -- Google/Chrome, iCloud Keychain, Samsung Pass, MiCloud, etc. -- that this
+            field wants a freshly generated strong password, the same as the reset-
+            password fields below already do. */}
+        <PasswordInput id="admin-new-password" name="new-password" autoComplete="new-password" required
+          value={password} disabled={busy} onChange={e => setPassword(e.target.value)} />
       </Field>
       <Field label={t("roleFieldLabel")} htmlFor="admin-new-role">
         <Select id="admin-new-role" value={role} disabled={busy} onChange={e => setRole(e.target.value)}>

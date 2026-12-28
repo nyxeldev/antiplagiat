@@ -19,6 +19,11 @@
 .year { color: var(--text-3); font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
 .actions { display: flex; gap: var(--sp-2); justify-self: end; }
 
+.teacherRow {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--sp-4); flex-wrap: wrap;
+  padding: var(--sp-4); border-radius: var(--r-md); border: 1px solid var(--border-1); background: var(--surface-2);
+}
+
 @media (min-width: 768px) {
   .headerRow {
     display: grid; grid-template-columns: 1fr 8rem 5rem 7rem auto; gap: var(--sp-4); padding: 0 var(--sp-4);
@@ -40,6 +45,9 @@
 .detailGrid { display: grid; grid-template-columns: auto 1fr; gap: var(--sp-2) var(--sp-4); margin: var(--sp-4) 0; font-size: var(--fs-sm); }
 .detailGrid dt { color: var(--text-3); }
 .detailGrid dd { overflow-wrap: anywhere; }
+
+.similarList { display: flex; flex-direction: column; gap: var(--sp-1); margin-top: var(--sp-2); font-size: var(--fs-sm); }
+.similarTitle { font-weight: 650; }
 
 .formGrid { display: flex; flex-direction: column; gap: var(--sp-4); margin-top: var(--sp-4); }
 
@@ -63,6 +71,7 @@
 .batchFileIcon svg { width: 1.2rem; height: 1.2rem; }
 .batchRowStatus { flex: none; }
 .batchRowError { font-size: var(--fs-xs); color: var(--danger); }
+.batchRowWarning { font-size: var(--fs-xs); color: var(--gold); }
 
 .sourceTabs { display: flex; gap: var(--sp-2); }
 .sourceTab {

@@ -59,7 +59,8 @@
     "passwordLabel": "Parol",
     "submit": "Kirish",
     "submitBusy": "Kirilmoqda…",
-    "illustrationNote": "Yuqoridagi tasvir — illyustrativ, haqiqiy tekshiruv natijasi emas."
+    "illustrationNote": "Yuqoridagi tasvir — illyustrativ, haqiqiy tekshiruv natijasi emas.",
+    "topbarCta": "Kirish"
   },
   "session": {
     "expired": "Sessiya tugadi. Qayta kiring.",
@@ -244,6 +245,12 @@
     "submissionDenied": "Taklif: yo‘q",
     "submissionRevokeLabel": "Taklif huquqini olib tashlash",
     "submissionGrantLabel": "Taklif huquqini berish",
+    "submissionDirect": "To‘g‘ridan-to‘g‘ri",
+    "submissionReview": "Tasdiq orqali",
+    "submissionDirectHint": "Bu ustozning takliflari tekshiruvsiz to‘g‘ridan-to‘g‘ri korpusga qo‘shiladi.",
+    "submissionReviewHint": "Bu ustozning takliflari kafedra mudiri/administrator tasdig‘idan keyin qo‘shiladi.",
+    "submissionSwitchToDirectLabel": "To‘g‘ridan-to‘g‘ri qo‘shishga o‘tkazish",
+    "submissionSwitchToReviewLabel": "Tasdiq orqali qo‘shishga qaytarish",
     "manageUserLabel": "{username} hisobini boshqarish",
     "dialogManageUserTitle": "Hisobni boshqarish — {username}",
     "newPasswordFieldLabel": "Yangi parol",
@@ -336,10 +343,28 @@
     "errorApprove": "Tasdiqlab bo‘lmadi.",
     "errorRejectReasonRequired": "Rad etish sababi majburiy.",
     "errorReject": "Rad etib bo‘lmadi.",
+    "errorEdit": "Hujjatni tahrirlab bo‘lmadi.",
+    "errorAction": "Amalni bajarib bo‘lmadi.",
     "errorKafedraListLoad": "Kafedralar ro‘yxati olinmadi.",
     "errorFanListLoad": "Fanlar ro‘yxati olinmadi.",
     "accessDeniedTitle": "Ruxsat yo‘q",
     "accessDeniedDescription": "Bu bo‘lim faqat administrator yoki korpus boshqaruvchisi uchun.",
+    "submissionGranted": "Taklif: bor",
+    "submissionDenied": "Taklif: yo‘q",
+    "submissionRevokeLabel": "Taklif huquqini olib tashlash",
+    "submissionGrantLabel": "Taklif huquqini berish",
+    "submissionDirect": "To‘g‘ridan-to‘g‘ri",
+    "submissionReview": "Tasdiq orqali",
+    "submissionDirectHint": "Bu ustozning takliflari tekshiruvsiz to‘g‘ridan-to‘g‘ri korpusga qo‘shiladi.",
+    "submissionReviewHint": "Bu ustozning takliflari kafedra mudiri/administrator tasdig‘idan keyin qo‘shiladi.",
+    "submissionSwitchToDirectLabel": "To‘g‘ridan-to‘g‘ri qo‘shishga o‘tkazish",
+    "submissionSwitchToReviewLabel": "Tasdiq orqali qo‘shishga qaytarish",
+    "teacherAccess": {
+      "heading": "Ustozlarning korpusga taklif huquqi",
+      "description": "O‘z kafedrangizdagi ustozlarga korpusga hujjat taklif qilish huquqini bering yoki olib tashlang, hamda to‘g‘ridan-to‘g‘ri yoki tasdiq orqali qo‘shilishini belgilang.",
+      "emptyTitle": "Ustoz topilmadi",
+      "emptyDescription": "Bu kafedrada hali ustoz hisoblari yo‘q."
+    },
     "heading": "Korpus boshqaruvi",
     "addDocumentButton": "Hujjat qo‘shish",
     "description": "Tekshiruvda nomzod manba sifatida ishlatiladigan hujjatlar. Matnning o‘zi hech qachon ko‘rsatilmaydi — faqat metama’lumot.",
@@ -394,7 +419,16 @@
       "review": "Ko‘rib chiqish",
       "rejectionReason": "Rad etish sababi"
     },
+    "similar": {
+      "heading": "Diqqat: o‘xshash hujjat(lar) topildi",
+      "description": "Korpusda shu hujjatga {percent}% dan ortiq o‘xshash mazmunli boshqa hujjat(lar) bor. Ikkalasi ham bir xil manbadan kiritilgan bo‘lishi mumkin — ustozlar bilan bog‘lanib tekshiring.",
+      "coverageLabel": "{percent}% o‘xshash",
+      "uploadedByLabel": "Yuklagan: {name}"
+    },
     "closeButton": "Yopish",
+    "editButton": "Tahrirlash",
+    "saveButton": "Saqlash",
+    "cancelEditButton": "Bekor qilish",
     "rejectButton": "Rad etish",
     "approveButton": "Tasdiqlash",
     "withdrawButton": "Korpusdan chiqarish",
@@ -439,6 +473,7 @@
       "statusDone": "Qo‘shildi",
       "statusError": "Xato",
       "batchPartialError": "{ok}/{total} ta fayl qo‘shildi; qolganlari xato berdi — tuzatib qayta urining.",
+      "similarFoundLabel": "Diqqat: {count} ta o‘xshash hujjat topildi — tafsilotlar uchun hujjatni oching.",
       "submitButton": "Qo‘shish ({count})"
     }
   },

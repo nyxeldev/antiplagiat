@@ -17,7 +17,7 @@ from python_multipart.multipart import parse_options_header
 from starlette.concurrency import run_in_threadpool
 from starlette.requests import ClientDisconnect
 
-from backend import auth, corpus, ocr, rate_limit, subjects
+from backend import auth, corpus, manage, ocr, rate_limit, subjects
 from backend.comparison.policy import ComparisonError, MAX_FILE_BYTES, OCR_CONCURRENCY, UPLOAD_SECONDS
 from backend.comparison.runner import run_worker
 from backend.persistence import ServiceError
@@ -165,8 +165,14 @@ def ingest(folder, name, metadata, uploaded_by, review_status="approved", kafedr
             page_texts[page] = text
         document = assemble_pdf_pages(page_texts, name)
     raw = (folder / "corpus-upload").read_bytes()
-    return corpus.add_document(metadata, document, uploaded_by, raw, review_status=review_status,
-                               kafedra_id=kafedra_id, fan_id=fan_id)
+    stored = corpus.add_document(metadata, document, uploaded_by, raw, review_status=review_status,
+                                 kafedra_id=kafedra_id, fan_id=fan_id)
+    # Near-duplicate signal (not a hard block -- see corpus.find_similar's own
+    # docstring): surfaced immediately in the upload response, so whichever
+    # teacher submits second sees it right away, not only once a moderator
+    # later opens the document.
+    stored["similar_documents"] = corpus.find_similar(stored["id"])
+    return stored
 
 
 async def _accept_upload(request, uploaded_by, review_status, status_label, resolve_kafedra_id, resolve_fan_id):
@@ -231,13 +237,18 @@ async def add(request: Request):
 
 @router.post("/corpus/submissions")
 async def submit(request: Request):
-    """A teacher's own moderated upload: stored immediately, like the admin
-    path, but excluded from retrieval (review_status="pending") until a
-    corpus_manager/admin approves it below.
+    """A teacher's own upload: stored immediately, like the admin path. By
+    default excluded from retrieval (review_status="pending") until a
+    corpus_manager/admin approves it below -- but a corpus manager can mark
+    a specific, trusted "ustoz" account's submissions auto_approve_submissions
+    (migration 014, see /users/{id}/corpus-submission-access), in which case
+    it is admitted immediately, the same as a direct admin add.
     """
     teacher = await run_in_threadpool(auth.require_teacher, request)
     await run_in_threadpool(rate_limit.enforce, teacher["id"], "corpus")
-    return await _accept_upload(request, teacher["id"], "pending", "pending", lambda metadata: teacher.get("kafedra_id"),
+    direct = teacher.get("role") == auth.TEACHER_SUBMISSION_ROLE and bool(teacher.get("auto_approve_submissions"))
+    review_status, status_label = ("approved", "added") if direct else ("pending", "pending")
+    return await _accept_upload(request, teacher["id"], review_status, status_label, lambda metadata: teacher.get("kafedra_id"),
                                 lambda metadata: corpus.resolve_upload_fan_id(metadata.get("fan_id")))
 
 
@@ -303,7 +314,38 @@ def detail(request: Request, document_id: str):
     # a 404, not 403, so a withdrawn id never reveals that it once existed.
     if document["status"] == "withdrawn" and manager.get("role") != "super_admin":
         raise corpus.CorpusError("corpus_not_found", "Korpus hujjati topilmadi.", 404)
+    document["similar_documents"] = corpus.find_similar(document_id)
     return JSONResponse(document, headers=HEADERS)
+
+
+@router.post("/corpus/documents/{document_id}")
+async def update(request: Request, document_id: str):
+    """Edit an already-stored document's metadata -- see corpus.update_metadata's
+    own docstring for which fields; content/kafedra/fan/review_status/
+    permission_basis never change here. Body is JSON, not multipart -- no
+    file involved.
+    """
+    manager = await run_in_threadpool(auth.require_corpus_manager, request)
+    await run_in_threadpool(rate_limit.enforce, manager["id"], "corpus")
+    body = bytearray()
+    try:
+        async with asyncio.timeout(10):
+            async for chunk in request.stream():
+                if len(body) + len(chunk) > 8192:
+                    raise corpus.CorpusError("corpus_metadata", "So‘rov tanasi juda uzun.", 400)
+                body.extend(chunk)
+    except TimeoutError:
+        raise corpus.CorpusError("upload_interrupted", "So‘rov vaqti tugadi.", 408) from None
+    try:
+        payload = json.loads(body)
+        if not isinstance(payload, dict):
+            raise ValueError
+    except (ValueError, AttributeError, UnicodeError):
+        raise corpus.CorpusError("corpus_metadata", "So‘rov tanasi JSON bo‘lishi kerak.", 400) from None
+    metadata = {k: payload.get(k) for k in
+               ("title", "author_display", "doc_type", "year", "language_hint", "source_note")}
+    return JSONResponse(await run_in_threadpool(corpus.update_metadata, document_id, metadata,
+                                                **corpus.manager_scope(manager)), headers=HEADERS)
 
 
 @router.post("/corpus/documents/{document_id}/withdraw")
@@ -320,14 +362,45 @@ def approve(request: Request, document_id: str):
     return JSONResponse(corpus.approve(document_id, **corpus.manager_scope(manager)), headers=HEADERS)
 
 
+@router.get("/corpus/teachers")
+async def list_teachers(request: Request, q: str = "", page: int = 1):
+    """"ustoz" accounts a corpus manager can grant/toggle corpus-submission
+    access for, via set_submission_access below -- kafedra_mudiri scoped to
+    its OWN kafedra (same boundary set_submission_access itself enforces),
+    admin/super_admin unrestricted. Unlike /admin/users, this is reachable by
+    kafedra_mudiri too, which has no access to the admin panel at all.
+    """
+    manager = await run_in_threadpool(auth.require_corpus_manager, request)
+    await run_in_threadpool(rate_limit.enforce, manager["id"], "corpus")
+    if manager.get("role") == "kafedra_mudiri":
+        kafedra_id = manager.get("kafedra_id")
+        if kafedra_id is None:
+            # An unassigned kafedra_mudiri has no "own kafedra" to scope to --
+            # same safe-deny posture as set_submission_access below (never
+            # fall through to manage.search_users' kafedra_id=None, which
+            # means UNRESTRICTED there, not "no kafedra").
+            return JSONResponse({"has_next": False, "items": []}, headers=HEADERS)
+    else:
+        kafedra_id = None
+    result = await run_in_threadpool(manage.search_users, None, q, role="ustoz", kafedra_id=kafedra_id, page=page)
+    return JSONResponse(result, headers=HEADERS)
+
+
 @router.post("/users/{user_id}/corpus-submission-access")
 async def set_submission_access(request: Request, user_id: str):
-    """Admin-only grant/revoke of a "user"-role account's right to submit to
-    the corpus moderation queue (backend/auth.py's can_submit_to_corpus flag,
-    see docs/decisions.md §12). Body: {"enabled": true|false}.
+    """Grant/revoke an "ustoz"-role account's right to submit to the corpus
+    moderation queue (backend/auth.py's can_submit_to_corpus flag, see
+    docs/decisions.md §12), and separately whether that teacher's submission
+    is admitted directly or still needs review (auto_approve_submissions,
+    migration 014). Body: {"enabled": true|false, "direct": true|false}
+    ("direct" optional, defaults to false).
+
+    require_corpus_manager (not require_admin): a kafedra_mudiri can now set
+    this too, scoped to its OWN kafedra's teachers (auth.set_corpus_submission_access's
+    actor_kafedra_id) -- admin/super_admin stay unrestricted.
     """
-    admin = await run_in_threadpool(auth.require_admin, request)
-    await run_in_threadpool(rate_limit.enforce, admin["id"], "corpus")
+    manager = await run_in_threadpool(auth.require_corpus_manager, request)
+    await run_in_threadpool(rate_limit.enforce, manager["id"], "corpus")
     body = bytearray()
     try:
         async with asyncio.timeout(10):
@@ -338,12 +411,17 @@ async def set_submission_access(request: Request, user_id: str):
     except TimeoutError:
         raise corpus.CorpusError("upload_interrupted", "So‘rov vaqti tugadi.", 408) from None
     try:
-        enabled = json.loads(body).get("enabled")
+        payload = json.loads(body)
+        enabled = payload.get("enabled")
+        direct = payload.get("direct", False)
     except (ValueError, AttributeError, UnicodeError):
-        enabled = None
-    if not isinstance(enabled, bool):
-        raise corpus.CorpusError("corpus_metadata", "'enabled' maydoni true/false bo‘lishi kerak.", 400)
-    return JSONResponse(auth.set_corpus_submission_access(user_id, enabled, admin["id"]), headers=HEADERS)
+        enabled = direct = None
+    if not isinstance(enabled, bool) or not isinstance(direct, bool):
+        raise corpus.CorpusError("corpus_metadata", "'enabled'/'direct' maydonlari true/false bo‘lishi kerak.", 400)
+    restricted = manager.get("role") == "kafedra_mudiri"
+    actor_kafedra_id = manager.get("kafedra_id") if restricted else None
+    return JSONResponse(auth.set_corpus_submission_access(
+        user_id, enabled, direct, manager["id"], actor_kafedra_id, restricted=restricted), headers=HEADERS)
 
 
 @router.post("/corpus/documents/{document_id}/reject")

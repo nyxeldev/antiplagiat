@@ -59,7 +59,8 @@
     "passwordLabel": "كلمة المرور",
     "submit": "دخول",
     "submitBusy": "جارٍ تسجيل الدخول…",
-    "illustrationNote": "الصورة أعلاه توضيحية وليست نتيجة فحص حقيقية."
+    "illustrationNote": "الصورة أعلاه توضيحية وليست نتيجة فحص حقيقية.",
+    "topbarCta": "دخول"
   },
   "session": {
     "expired": "انتهت الجلسة. يرجى تسجيل الدخول مرة أخرى.",
@@ -244,6 +245,12 @@
     "submissionDenied": "حق الاقتراح: غير ممنوح",
     "submissionRevokeLabel": "سحب حق الاقتراح",
     "submissionGrantLabel": "منح حق الاقتراح",
+    "submissionDirect": "مباشر",
+    "submissionReview": "عبر المراجعة",
+    "submissionDirectHint": "تُضاف اقتراحات هذا الأستاذ إلى المجموعة مباشرة دون مراجعة.",
+    "submissionReviewHint": "تُضاف اقتراحات هذا الأستاذ فقط بعد موافقة رئيس القسم/المسؤول.",
+    "submissionSwitchToDirectLabel": "التحويل إلى الإضافة المباشرة",
+    "submissionSwitchToReviewLabel": "الرجوع إلى الإضافة عبر المراجعة",
     "manageUserLabel": "إدارة حساب {username}",
     "dialogManageUserTitle": "إدارة الحساب — {username}",
     "newPasswordFieldLabel": "كلمة المرور الجديدة",
@@ -336,10 +343,28 @@
     "errorApprove": "تعذّر الموافقة.",
     "errorRejectReasonRequired": "سبب الرفض مطلوب.",
     "errorReject": "تعذّر الرفض.",
+    "errorEdit": "تعذّر تعديل الوثيقة.",
+    "errorAction": "تعذّر تنفيذ الإجراء.",
     "errorKafedraListLoad": "تعذّر تحميل قائمة الأقسام.",
     "errorFanListLoad": "تعذّر تحميل قائمة المواد.",
     "accessDeniedTitle": "الوصول غير مسموح",
     "accessDeniedDescription": "هذا القسم مخصص للمسؤول أو رئيس القسم فقط.",
+    "submissionGranted": "حق الاقتراح: ممنوح",
+    "submissionDenied": "حق الاقتراح: غير ممنوح",
+    "submissionRevokeLabel": "سحب حق الاقتراح",
+    "submissionGrantLabel": "منح حق الاقتراح",
+    "submissionDirect": "مباشر",
+    "submissionReview": "عبر المراجعة",
+    "submissionDirectHint": "تُضاف اقتراحات هذا الأستاذ إلى المجموعة مباشرة دون مراجعة.",
+    "submissionReviewHint": "تُضاف اقتراحات هذا الأستاذ فقط بعد موافقة رئيس القسم/المسؤول.",
+    "submissionSwitchToDirectLabel": "التحويل إلى الإضافة المباشرة",
+    "submissionSwitchToReviewLabel": "الرجوع إلى الإضافة عبر المراجعة",
+    "teacherAccess": {
+      "heading": "حق الأساتذة في الاقتراح للمجموعة",
+      "description": "امنح أو اسحب من أساتذة قسمك حق اقتراح وثائق للمجموعة، وحدد ما إذا كانت تُضاف مباشرة أم عبر المراجعة.",
+      "emptyTitle": "لم يُعثر على أساتذة",
+      "emptyDescription": "لا توجد حسابات أساتذة في هذا القسم بعد."
+    },
     "heading": "إدارة المجموعة",
     "addDocumentButton": "إضافة وثيقة",
     "description": "وثائق تُستخدم كمصادر مرشحة أثناء الفحص. لا يُعرض النص نفسه أبدًا — فقط بياناته الوصفية.",
@@ -394,7 +419,16 @@
       "review": "المراجعة",
       "rejectionReason": "سبب الرفض"
     },
+    "similar": {
+      "heading": "تنبيه: تم العثور على وثيقة (وثائق) مشابهة",
+      "description": "توجد في المجموعة وثيقة (وثائق) أخرى يتطابق محتواها مع هذه الوثيقة بنسبة أكثر من {percent}%. ربما تم رفع كلتيهما من نفس المصدر — تواصل مع الأساتذة المعنيين للتحقق.",
+      "coverageLabel": "تطابق {percent}%",
+      "uploadedByLabel": "رفعها: {name}"
+    },
     "closeButton": "إغلاق",
+    "editButton": "تعديل",
+    "saveButton": "حفظ",
+    "cancelEditButton": "إلغاء",
     "rejectButton": "رفض",
     "approveButton": "موافقة",
     "withdrawButton": "سحب من المجموعة",
@@ -439,6 +473,7 @@
       "statusDone": "تمت الإضافة",
       "statusError": "خطأ",
       "batchPartialError": "تمت إضافة {ok}/{total} ملفات؛ فشلت البقية — صححها وأعد المحاولة.",
+      "similarFoundLabel": "تنبيه: تم العثور على {count} وثيقة مشابهة — افتح الوثيقة للتفاصيل.",
       "submitButton": "إضافة ({count})"
     }
   },

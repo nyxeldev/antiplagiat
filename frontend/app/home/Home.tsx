@@ -4,7 +4,7 @@ import { useTranslations } from "next-intl";
 import { Rise, Stagger, StaggerItem } from "../motion";
 import { Alert, Button, Field, Input, PasswordInput } from "../ui/primitives";
 import { Girih, LogoLockup } from "../ui/brand";
-import { IconDatabase, IconEye, IconShield, IconSparkle } from "../icons";
+import { IconDatabase, IconEye, IconShield, IconSparkle, IconUser } from "../icons";
 import { ThemeToggle } from "../theme/ThemeToggle";
 import { LanguageSwitcher } from "../theme/LanguageSwitcher";
 import CompareIllustration from "./compare-illustration";
@@ -23,6 +23,15 @@ export default function Home({
   const tLogin = useTranslations("login");
   const tCommon = useTranslations("common");
 
+  // Below the .screen grid's 1024px breakpoint (home.module.css), the login
+  // form renders AFTER the whole marketing section (hero/features/footer),
+  // so reaching it meant scrolling past all of that first. This button is
+  // hidden above that breakpoint (home.module.css's .topbarLoginButton),
+  // since the form already sits beside the hero there with no scrolling needed.
+  function scrollToLoginForm() {
+    document.getElementById("login-form")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
   return (
     <div className={styles.screen}>
       <Girih className={styles.girih} color="var(--accent)" />
@@ -32,6 +41,10 @@ export default function Home({
         <div className={styles.topbarControls}>
           <LanguageSwitcher />
           <ThemeToggle />
+          <Button variant="secondary" icon={<IconUser />} className={styles.topbarLoginButton}
+            onClick={scrollToLoginForm}>
+            {tLogin("topbarCta")}
+          </Button>
         </div>
       </header>
 
@@ -73,7 +86,7 @@ export default function Home({
         </footer>
       </section>
 
-      <section className={styles.formSide}>
+      <section className={styles.formSide} id="login-form">
         <Rise delay={0.1} className={styles.formCard}>
           <form onSubmit={onSubmit} noValidate>
             <h2>{tLogin("heading")}</h2>
