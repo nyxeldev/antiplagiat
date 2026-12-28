@@ -187,6 +187,11 @@ def migration_preflight(conn, runtime_role, files, diagnostic):
              "AND table_name='sessions' AND column_name='ip_address') AS present"),
             ("admin_audit_table", "SELECT to_regclass('antiplagiat.admin_audit') IS NOT NULL AS present"),
         ],
+        "014_corpus_submission_modes": [
+            ("users_auto_approve_submissions_column",
+             "SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='antiplagiat' "
+             "AND table_name='users' AND column_name='auto_approve_submissions') AS present"),
+        ],
     }
     for version, probes in pending_objects.items():
         if version not in known or version in applied:
@@ -249,7 +254,7 @@ def migrate(config, runtime_role="antiplagiat_app", *, check=False, diagnostic=N
                     ("tables_revoke", "REVOKE ALL ON ALL TABLES IN SCHEMA antiplagiat FROM PUBLIC, {}"),
                     ("schema_usage", "GRANT USAGE ON SCHEMA antiplagiat TO {}"),
                     ("users_select", "GRANT SELECT ON antiplagiat.users TO {}"),
-                    ("users_submission_access", "GRANT UPDATE(can_submit_to_corpus) ON antiplagiat.users TO {}"),
+                    ("users_submission_access", "GRANT UPDATE(can_submit_to_corpus, auto_approve_submissions) ON antiplagiat.users TO {}"),
                     # roles-phase1 3-bosqich (docs/decisions.md Sect.20): admin panel
                     # orqali akkaunt yaratish/rol/kafedra biriktirish uchun ataylab
                     # kengaytirilgan -- super_admin'ni man qilish DB granti emas,
@@ -293,6 +298,8 @@ def migrate(config, runtime_role="antiplagiat_app", *, check=False, diagnostic=N
                     ("corpus_documents_access", "GRANT SELECT, INSERT ON antiplagiat.corpus_documents TO {}"),
                     ("corpus_documents_withdraw", "GRANT UPDATE(status, withdrawn_at, updated_at, extracted_text) ON antiplagiat.corpus_documents TO {}"),
                     ("corpus_documents_moderate", "GRANT UPDATE(review_status, rejection_reason) ON antiplagiat.corpus_documents TO {}"),
+                    ("corpus_documents_edit", "GRANT UPDATE(title, author_display, doc_type, year, language_hint, "
+                     "source_note) ON antiplagiat.corpus_documents TO {}"),
                     ("corpus_chunks_access", "GRANT SELECT, INSERT ON antiplagiat.corpus_chunks TO {}"),
                     ("corpus_chunks_purge", "GRANT UPDATE(chunk_text, chunk_text_uz_latin_v3) ON antiplagiat.corpus_chunks TO {}"),
                     # Append-only: the running application reads its own cumulative
@@ -366,7 +373,7 @@ def search_users(config, query, role=None, kafedra_id=None, enabled=None, page=1
     offset = (page - 1) * limit
     with database(config) as conn:
         rows = conn.execute(
-            "SELECT u.id, u.username, u.full_name, u.role, u.can_submit_to_corpus, u.enabled,"
+            "SELECT u.id, u.username, u.full_name, u.role, u.can_submit_to_corpus, u.auto_approve_submissions, u.enabled,"
             " u.kafedra_id, k.nomi AS kafedra_nomi, k.nomi_ru AS kafedra_nomi_ru,"
             " k.nomi_en AS kafedra_nomi_en, k.nomi_ar AS kafedra_nomi_ar"
             " FROM antiplagiat.users u LEFT JOIN antiplagiat.kafedra k ON k.id = u.kafedra_id"
@@ -379,6 +386,7 @@ def search_users(config, query, role=None, kafedra_id=None, enabled=None, page=1
     return {"has_next": len(rows) > limit,
             "items": [{"id": str(row["id"]), "username": row["username"], "full_name": row["full_name"],
                       "role": row["role"], "can_submit_to_corpus": row["can_submit_to_corpus"],
+                      "auto_approve_submissions": row["auto_approve_submissions"],
                       "enabled": row["enabled"], "kafedra_id": str(row["kafedra_id"]) if row["kafedra_id"] else None,
                       "kafedra_nomi": {"uz": row["kafedra_nomi"], "ru": row["kafedra_nomi_ru"],
                                        "en": row["kafedra_nomi_en"], "ar": row["kafedra_nomi_ar"]}

@@ -208,7 +208,7 @@ def require_user(request):
     if not re.fullmatch(r"[A-Za-z0-9_-]{43}", token):
         raise ServiceError("unauthenticated", "Avval hisobingizga kiring.", 401)
     with database() as conn:
-        row = conn.execute("SELECT u.id,u.username,u.role,u.can_submit_to_corpus,u.kafedra_id FROM antiplagiat.sessions s"
+        row = conn.execute("SELECT u.id,u.username,u.role,u.can_submit_to_corpus,u.auto_approve_submissions,u.kafedra_id FROM antiplagiat.sessions s"
                            " JOIN antiplagiat.users u ON u.id=s.user_id"
                            " WHERE s.token_hash=%s AND s.expires_at>now() AND u.enabled", (token_hash(token),)).fetchone()
     if not row:
@@ -287,28 +287,40 @@ def require_teacher(request):
     raise ServiceError("forbidden", "Bu amal uchun korpusga taklif qilish huquqi kerak.", 403)
 
 
-def set_corpus_submission_access(user_id, enabled, actor_id, config=None):
-    """Admin-only grant/revoke of can_submit_to_corpus; see corpus_api.py's
-    two endpoints that call this. Only ever touches an "ustoz"-role account --
-    admin/super_admin/kafedra_mudiri do not need the flag (require_teacher
-    lets them through regardless), and flipping it on a talaba account would
-    be silently meaningless, so it is refused instead.
+def set_corpus_submission_access(user_id, enabled, direct, actor_id, actor_kafedra_id=None, config=None):
+    """Grant/revoke an "ustoz" account's right to submit to the corpus
+    moderation queue (can_submit_to_corpus), and separately whether that
+    teacher's submission is admitted straight away or still needs a
+    moderator's review (auto_approve_submissions, see migration 014 and
+    corpus_api.py's submit()). direct only ever takes effect when enabled is
+    True -- turning submission access off always clears it too, so a later
+    re-enable never silently inherits a stale direct-add right.
+
+    Callers: admin/super_admin pass actor_kafedra_id=None (unrestricted, same
+    as before this existed). kafedra_mudiri (new) passes its own kafedra_id,
+    which restricts this to an "ustoz" in that SAME kafedra -- a target
+    outside it gets the same 404 as a genuinely missing id, never a 403 that
+    would reveal the account exists elsewhere.
     """
     try:
         user_id = str(uuid.UUID(str(user_id)))
     except (ValueError, TypeError, AttributeError):
         raise ServiceError("not_found", "Foydalanuvchi topilmadi.", 404) from None
+    direct = bool(enabled) and bool(direct)
     with database(config) as conn:
         row = conn.execute(
-            "UPDATE antiplagiat.users SET can_submit_to_corpus=%s"
-            " WHERE id=%s AND role=%s RETURNING id,username,can_submit_to_corpus",
-            (bool(enabled), user_id, TEACHER_SUBMISSION_ROLE)).fetchone()
+            "UPDATE antiplagiat.users SET can_submit_to_corpus=%s,auto_approve_submissions=%s"
+            " WHERE id=%s AND role=%s AND (%s::uuid IS NULL OR kafedra_id=%s)"
+            " RETURNING id,username,can_submit_to_corpus,auto_approve_submissions",
+            (bool(enabled), direct, user_id, TEACHER_SUBMISSION_ROLE,
+             actor_kafedra_id, actor_kafedra_id)).fetchone()
         if not row:
             raise ServiceError("not_found", "Foydalanuvchi topilmadi yoki ustoz emas.", 404)
         _record_audit(conn, actor_id, "set_corpus_submission_access", target_id=user_id,
-                      detail={"enabled": bool(enabled)})
+                      detail={"enabled": bool(enabled), "direct": direct})
     return {"id": str(row["id"]), "username": row["username"],
-           "can_submit_to_corpus": row["can_submit_to_corpus"]}
+           "can_submit_to_corpus": row["can_submit_to_corpus"],
+           "auto_approve_submissions": row["auto_approve_submissions"]}
 
 
 def set_role(user_id, role, actor_id, actor_role, config=None):

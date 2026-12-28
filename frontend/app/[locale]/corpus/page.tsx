@@ -5,7 +5,7 @@ import { api, ApiError, uploadApiWithProgress } from "../../../lib/client-api";
 import { pickFilesFromDrive } from "../../../lib/google-drive";
 import { localizedName, type LocalizedName } from "../../../lib/localized-name";
 import { useSessionExpired, useUser } from "../../account-shell";
-import { IconCheck, IconCloud, IconDatabase, IconLoader, IconPlus, IconTrash, IconUpload, IconUser, IconX } from "../../icons";
+import { IconCheck, IconCloud, IconDatabase, IconHistory, IconLoader, IconPlus, IconShield, IconTrash, IconUpload, IconUser, IconX } from "../../icons";
 import { Pop, Rise } from "../../motion";
 import { Alert, Badge, Button, Card, EmptyState, Field, IconButton, Input, LinkButton, Pagination, ProgressBar, SearchInput, Select, Skeleton } from "../../ui/primitives";
 import { ConfirmDialog, Dialog } from "../../ui/Dialog";
@@ -18,6 +18,10 @@ import uiStyles from "../../ui/ui.module.css";
 
 const MIB = 1024 * 1024;
 
+type SimilarDoc = {
+  id: string; title: string; coverage_percent: number;
+  uploaded_by_username: string | null; uploaded_by_full_name: string | null;
+};
 type Item = {
   id: string; title: string; author_display: string; doc_type: string; year: number | null;
   language_hint: string; source_note: string; permission_basis: string; original_filename: string;
@@ -27,6 +31,7 @@ type Item = {
   kafedra_id: string | null; kafedra_nomi: LocalizedName | null;
   fan_id: string | null; fan_nomi: LocalizedName | null;
   created_at: string; withdrawn_at: string | null;
+  similar_documents?: SimilarDoc[];
 };
 type Kafedra = { id: string; nomi: LocalizedName; qisqa_kodi: string; created_at: string };
 type Fan = Kafedra;
@@ -86,6 +91,12 @@ export default function CorpusAdmin() {
   const [kafedraFilter, setKafedraFilter] = useState(""); // "" = every kafedra combined
   const [fanList, setFanList] = useState<Fan[] | null>(null);
   const [fanFilter, setFanFilter] = useState(""); // "" = every fan (unfiltered)
+  const [editing, setEditing] = useState(false);
+  const [editForm, setEditForm] = useState<
+    { title: string; author_display: string; doc_type: string; year: string; language_hint: string; source_note: string } | null
+  >(null);
+  const [editBusy, setEditBusy] = useState(false);
+  const [editError, setEditError] = useState<string | null>(null);
 
   const allowed = !!user && (user.role === "admin" || user.role === "super_admin" || user.role === "kafedra_mudiri");
   // admin/super_admin get an optional kafedra filter (default: every kafedra
@@ -188,6 +199,45 @@ export default function CorpusAdmin() {
     } finally { setModerating(false); }
   }
 
+  // The list row already has everything except similar_documents (too costly
+  // to compute -- a real plagiarism-comparison pass -- for every row of a
+  // whole page, see corpus.find_similar()'s own docstring), so open with what
+  // we already have for a snappy dialog, then refresh from the real detail
+  // endpoint to pick that up.
+  function openDetail(item: Item) {
+    setEditing(false); setEditError(null); setDetail(item);
+    api(`/corpus/documents/${item.id}`)
+      .then(fresh => setDetail(current => current?.id === item.id ? fresh : current))
+      .catch(e => { if (e instanceof ApiError && e.status === 401) expired(); });
+  }
+
+  function startEdit() {
+    if (!detail) return;
+    setEditForm({
+      title: detail.title, author_display: detail.author_display, doc_type: detail.doc_type,
+      year: detail.year != null ? String(detail.year) : "", language_hint: detail.language_hint,
+      source_note: detail.source_note,
+    });
+    setEditError(null); setEditing(true);
+  }
+  function cancelEdit() { setEditing(false); setEditError(null); }
+
+  async function saveEdit() {
+    if (!detail || !editForm) return;
+    setEditBusy(true); setEditError(null);
+    try {
+      const year = editForm.year.trim() ? Number(editForm.year) : null;
+      await api(`/corpus/documents/${detail.id}`, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...editForm, year }),
+      });
+      setDetail(prev => prev ? { ...prev, ...editForm, year } : prev);
+      setEditing(false); setData(null); setVersion(v => v + 1);
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 401) expired(); else setEditError(e instanceof Error ? e.message : t("errorEdit"));
+    } finally { setEditBusy(false); }
+  }
+
   if (!user) return null;
   if (!allowed) {
     return <Rise><Card>
@@ -252,10 +302,10 @@ export default function CorpusAdmin() {
                   <div className={styles.table}>
                     <div className={styles.headerRow}><span>{t("headerDoc")}</span><span>{t("headerType")}</span><span>{t("headerYear")}</span><span>{t("headerStatus")}</span><span /></div>
                     {group.items.map(item => (
-                      <div key={item.id} role="button" tabIndex={0} className={styles.row} onClick={() => setDetail(item)}
+                      <div key={item.id} role="button" tabIndex={0} className={styles.row} onClick={() => openDetail(item)}
                         onKeyDown={e => {
                           if (e.target !== e.currentTarget) return;
-                          if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setDetail(item); }
+                          if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openDetail(item); }
                         }}>
                         <div>
                           <div className={styles.title}>{item.title}</div>
@@ -297,43 +347,102 @@ export default function CorpusAdmin() {
       </>}
     </Card>
 
+    {/* kafedra_mudiri has no access to the /admin panel at all (ADMIN_ROLES
+       there is admin/super_admin only), so this is its only way to grant a
+       teacher submission access and toggle direct-vs-reviewed mode -- admin/
+       super_admin already have the fuller version of this in the admin panel. */}
+    {user.role === "kafedra_mudiri" && <TeacherSubmissionAccessCard />}
+
     <AddDocumentDialog open={addOpen} onClose={() => setAddOpen(false)}
       onAdded={() => { setData(null); setVersion(v => v + 1); }}
       isAdmin={isAdmin} kafedraList={kafedraList} defaultKafedraId={kafedraFilter || UMUMIY_SCOPE}
       fanList={fanList} defaultFanId={fanFilter || UMUMIY_SCOPE} />
 
-    <Dialog open={!!detail} onClose={() => setDetail(null)} title={detail?.title ?? ""}>
+    <Dialog open={!!detail} onClose={() => { setDetail(null); setEditing(false); }} title={detail?.title ?? ""}>
       {detail && <>
-        <dl className={styles.detailGrid}>
-          <dt>{t("detail.author")}</dt><dd>{detail.author_display}</dd>
-          <dt>{t("detail.type")}</dt><dd>{DOC_TYPE_LABEL[detail.doc_type] ?? detail.doc_type}</dd>
-          <dt>{t("detail.year")}</dt><dd>{detail.year ?? "—"}</dd>
-          <dt>{t("detail.language")}</dt><dd>{detail.language_hint}</dd>
-          <dt>{t("detail.sourceNote")}</dt><dd>{detail.source_note || "—"}</dd>
-          <dt>{t("detail.permissionBasis")}</dt><dd>{detail.permission_basis}</dd>
-          <dt>{t("detail.originalFilename")}</dt><dd>{detail.original_filename}</dd>
-          <dt>{t("detail.size")}</dt><dd>{t("detail.sizeValue", { chars: detail.char_count, tokens: detail.token_count })}</dd>
-          <dt>{t("detail.uploadedAt")}</dt><dd>{new Date(detail.created_at).toLocaleString(locale)}</dd>
-          <dt>{t("detail.status")}</dt><dd><Badge variant={detail.status === "active" ? "accent" : "neutral"}>{STATUS_LABEL[detail.status] ?? detail.status}</Badge></dd>
-          <dt>{t("detail.review")}</dt><dd>
-            <Badge variant={detail.review_status === "rejected" ? "danger" : detail.review_status === "pending" ? "cyan" : "accent"}>
-              {REVIEW_STATUS_LABEL[detail.review_status] ?? detail.review_status}
-            </Badge>
-          </dd>
-          {detail.review_status === "rejected" && detail.rejection_reason && (
-            <><dt>{t("detail.rejectionReason")}</dt><dd>{detail.rejection_reason}</dd></>
-          )}
-        </dl>
-        <div style={{ display: "flex", justifyContent: "flex-end", gap: "var(--sp-3)" }}>
-          <Button variant="secondary" onClick={() => setDetail(null)}>{t("closeButton")}</Button>
-          {detail.status === "active" && detail.review_status === "pending" && (
-            <>
-              <Button variant="destructive" onClick={() => openReject(detail)}>{t("rejectButton")}</Button>
-              <Button onClick={() => approve(detail)} loading={moderating}>{t("approveButton")}</Button>
-            </>
-          )}
-          {detail.status === "active" && detail.review_status !== "pending" && <Button variant="destructive" onClick={() => setConfirming(detail)}>{t("withdrawButton")}</Button>}
-        </div>
+        {!!detail.similar_documents?.length && (
+          <Alert variant="warning">
+            <strong>{t("similar.heading")}</strong>
+            <p>{t("similar.description", { percent: Math.round(detail.similar_documents[0].coverage_percent) })}</p>
+            <ul className={styles.similarList}>
+              {detail.similar_documents.map(s => (
+                <li key={s.id}>
+                  <span className={styles.similarTitle}>{s.title}</span>
+                  {" — "}<Badge variant="cyan">{t("similar.coverageLabel", { percent: Math.round(s.coverage_percent) })}</Badge>
+                  {" "}{t("similar.uploadedByLabel", { name: s.uploaded_by_full_name || s.uploaded_by_username || "—" })}
+                </li>
+              ))}
+            </ul>
+          </Alert>
+        )}
+
+        {editing && editForm ? (
+          <div className={styles.formGrid}>
+            <Field label={t("addDoc.titleLabel")} htmlFor="edit-title">
+              <Input id="edit-title" required maxLength={300} value={editForm.title} disabled={editBusy}
+                onChange={e => setEditForm(f => f && { ...f, title: e.target.value })} />
+            </Field>
+            <Field label={t("addDoc.authorLabel")} htmlFor="edit-author">
+              <Input id="edit-author" maxLength={300} value={editForm.author_display} disabled={editBusy}
+                onChange={e => setEditForm(f => f && { ...f, author_display: e.target.value })} />
+            </Field>
+            <Field label={t("addDoc.typeLabel")} htmlFor="edit-type">
+              <Select id="edit-type" value={editForm.doc_type} disabled={editBusy}
+                onChange={e => setEditForm(f => f && { ...f, doc_type: e.target.value })}>
+                {Object.entries(DOC_TYPE_LABEL).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+              </Select>
+            </Field>
+            <Field label={t("addDoc.yearLabel")} htmlFor="edit-year">
+              <Input id="edit-year" type="number" min={1900} max={2300} value={editForm.year} disabled={editBusy}
+                onChange={e => setEditForm(f => f && { ...f, year: e.target.value })} />
+            </Field>
+            <Field label={t("addDoc.languageLabel")} htmlFor="edit-lang">
+              <Input id="edit-lang" maxLength={32} value={editForm.language_hint} disabled={editBusy}
+                onChange={e => setEditForm(f => f && { ...f, language_hint: e.target.value })} />
+            </Field>
+            <Field label={t("addDoc.sourceNoteLabel")} htmlFor="edit-note">
+              <Input id="edit-note" maxLength={2000} value={editForm.source_note} disabled={editBusy}
+                onChange={e => setEditForm(f => f && { ...f, source_note: e.target.value })} />
+            </Field>
+            <Pop show={!!editError}>{editError && <Alert variant="error">{editError}</Alert>}</Pop>
+            <div style={{ display: "flex", justifyContent: "flex-end", gap: "var(--sp-3)" }}>
+              <Button variant="secondary" onClick={cancelEdit} disabled={editBusy}>{t("cancelEditButton")}</Button>
+              <Button onClick={saveEdit} loading={editBusy}>{t("saveButton")}</Button>
+            </div>
+          </div>
+        ) : <>
+          <dl className={styles.detailGrid}>
+            <dt>{t("detail.author")}</dt><dd>{detail.author_display}</dd>
+            <dt>{t("detail.type")}</dt><dd>{DOC_TYPE_LABEL[detail.doc_type] ?? detail.doc_type}</dd>
+            <dt>{t("detail.year")}</dt><dd>{detail.year ?? "—"}</dd>
+            <dt>{t("detail.language")}</dt><dd>{detail.language_hint}</dd>
+            <dt>{t("detail.sourceNote")}</dt><dd>{detail.source_note || "—"}</dd>
+            <dt>{t("detail.permissionBasis")}</dt><dd>{detail.permission_basis}</dd>
+            <dt>{t("detail.originalFilename")}</dt><dd>{detail.original_filename}</dd>
+            <dt>{t("detail.size")}</dt><dd>{t("detail.sizeValue", { chars: detail.char_count, tokens: detail.token_count })}</dd>
+            <dt>{t("detail.uploadedAt")}</dt><dd>{new Date(detail.created_at).toLocaleString(locale)}</dd>
+            <dt>{t("detail.status")}</dt><dd><Badge variant={detail.status === "active" ? "accent" : "neutral"}>{STATUS_LABEL[detail.status] ?? detail.status}</Badge></dd>
+            <dt>{t("detail.review")}</dt><dd>
+              <Badge variant={detail.review_status === "rejected" ? "danger" : detail.review_status === "pending" ? "cyan" : "accent"}>
+                {REVIEW_STATUS_LABEL[detail.review_status] ?? detail.review_status}
+              </Badge>
+            </dd>
+            {detail.review_status === "rejected" && detail.rejection_reason && (
+              <><dt>{t("detail.rejectionReason")}</dt><dd>{detail.rejection_reason}</dd></>
+            )}
+          </dl>
+          <div style={{ display: "flex", justifyContent: "flex-end", gap: "var(--sp-3)" }}>
+            <Button variant="secondary" onClick={() => setDetail(null)}>{t("closeButton")}</Button>
+            {detail.status === "active" && <Button variant="secondary" onClick={startEdit}>{t("editButton")}</Button>}
+            {detail.status === "active" && detail.review_status === "pending" && (
+              <>
+                <Button variant="destructive" onClick={() => openReject(detail)}>{t("rejectButton")}</Button>
+                <Button onClick={() => approve(detail)} loading={moderating}>{t("approveButton")}</Button>
+              </>
+            )}
+            {detail.status === "active" && detail.review_status !== "pending" && <Button variant="destructive" onClick={() => setConfirming(detail)}>{t("withdrawButton")}</Button>}
+          </div>
+        </>}
       </>}
     </Dialog>
 
@@ -364,11 +473,118 @@ type BatchItem = {
   id: string; file: File; title: string; status: "queued" | "uploading" | "done" | "error"; error?: string;
   /** 0-100 while its bytes are going out, `null` once sent but still awaiting the server. */
   progress?: number | null;
+  /** Set from the upload response's similar_documents once status is "done". */
+  similar?: SimilarDoc[];
 };
 
 function newBatchItem(file: File): BatchItem {
   return { id: `${file.name}-${file.size}-${file.lastModified}-${Math.random().toString(36).slice(2)}`,
     file, title: file.name.replace(/\.(txt|docx|pdf)$/i, ""), status: "queued" };
+}
+
+type Teacher = {
+  id: string; username: string; full_name: string | null;
+  can_submit_to_corpus: boolean; auto_approve_submissions: boolean;
+};
+
+// kafedra_mudiri-only: grant/revoke an "ustoz" account's right to submit to
+// the corpus, and separately switch it between direct (unreviewed) and
+// reviewed admission -- backend/corpus.py's auto_approve_submissions, see
+// corpus_api.py's set_submission_access docstring. admin/super_admin manage
+// this instead via the fuller /admin panel (ADMIN_ROLES there excludes
+// kafedra_mudiri entirely), so this card is this role's only path to it.
+function TeacherSubmissionAccessCard() {
+  const t = useTranslations("corpus");
+  const expired = useSessionExpired();
+  const [search, setSearch] = useState("");
+  const debouncedSearch = useDebouncedValue(search, 300);
+  const [page, setPage] = useState(1);
+  const [data, setData] = useState<{ items: Teacher[]; has_next: boolean } | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [busyIds, setBusyIds] = useState<Set<string>>(new Set());
+  const [version, setVersion] = useState(0);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const q = debouncedSearch.trim() ? `&q=${encodeURIComponent(debouncedSearch.trim())}` : "";
+    api(`/corpus/teachers?page=${page}${q}`, { signal: controller.signal })
+      .then(result => { setData(result); setError(null); })
+      .catch(e => {
+        if (controller.signal.aborted) return;
+        if (e instanceof ApiError && e.status === 401) expired(); else setError(e instanceof Error ? e.message : t("errorList"));
+      });
+    return () => controller.abort();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [page, debouncedSearch, version, expired]);
+
+  function withBusy(id: string, task: () => Promise<void>) {
+    setBusyIds(prev => new Set(prev).add(id));
+    setError(null);
+    task()
+      .then(() => setVersion(v => v + 1))
+      .catch(e => { if (e instanceof ApiError && e.status === 401) expired(); else setError(e instanceof Error ? e.message : t("errorAction")); })
+      .finally(() => setBusyIds(prev => { const next = new Set(prev); next.delete(id); return next; }));
+  }
+
+  function toggleAccess(teacher: Teacher) {
+    withBusy(teacher.id, () => api(`/users/${teacher.id}/corpus-submission-access`, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ enabled: !teacher.can_submit_to_corpus, direct: teacher.auto_approve_submissions }),
+    }).then(() => undefined));
+  }
+
+  function toggleDirect(teacher: Teacher) {
+    withBusy(teacher.id, () => api(`/users/${teacher.id}/corpus-submission-access`, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ enabled: true, direct: !teacher.auto_approve_submissions }),
+    }).then(() => undefined));
+  }
+
+  return <Card>
+    <div className={pageStyles.sectionHeading}><h2>{t("teacherAccess.heading")}</h2></div>
+    <p className={pageStyles.muted}>{t("teacherAccess.description")}</p>
+    <div className={pageStyles.filters}>
+      <SearchInput className={pageStyles.search} placeholder={t("searchPlaceholder")} aria-label={t("searchLabel")}
+        value={search} onChange={e => { setData(null); setSearch(e.target.value); setPage(1); }} />
+    </div>
+    {error && <Alert variant="error">{error} <LinkButton onClick={() => { setData(null); setVersion(v => v + 1); }}>{t("retry")}</LinkButton></Alert>}
+    {!data && !error && <div className={styles.table} role="status" aria-label={t("loadingLabel")}>
+      {[0, 1].map(i => <Skeleton key={i} height="3.5rem" style={{ borderRadius: "var(--r-md)" }} />)}
+    </div>}
+    {data && (!data.items.length
+      ? <EmptyState icon={<IconUser />} title={t("teacherAccess.emptyTitle")} description={t("teacherAccess.emptyDescription")} />
+      : <div className={styles.table}>
+          {data.items.map(teacher => {
+            const busy = busyIds.has(teacher.id);
+            return <div key={teacher.id} className={styles.teacherRow}>
+              <div>
+                <div className={styles.title}>{teacher.full_name || teacher.username}</div>
+                {teacher.full_name && <div className={styles.author}>{teacher.username}</div>}
+              </div>
+              <span className={styles.actions}>
+                <span className={styles.statusDot} data-active={teacher.can_submit_to_corpus} role="img"
+                  title={teacher.can_submit_to_corpus ? t("submissionGranted") : t("submissionDenied")}
+                  aria-label={teacher.can_submit_to_corpus ? t("submissionGranted") : t("submissionDenied")} />
+                <IconButton label={teacher.can_submit_to_corpus ? t("submissionRevokeLabel") : t("submissionGrantLabel")}
+                  icon={teacher.can_submit_to_corpus ? <IconX /> : <IconCheck />} disabled={busy} onClick={() => toggleAccess(teacher)} />
+                {teacher.can_submit_to_corpus && (
+                  <>
+                    <span title={teacher.auto_approve_submissions ? t("submissionDirectHint") : t("submissionReviewHint")}>
+                      <Badge variant={teacher.auto_approve_submissions ? "accent" : "neutral"}>
+                        {teacher.auto_approve_submissions ? t("submissionDirect") : t("submissionReview")}
+                      </Badge>
+                    </span>
+                    <IconButton label={teacher.auto_approve_submissions ? t("submissionSwitchToReviewLabel") : t("submissionSwitchToDirectLabel")}
+                      icon={teacher.auto_approve_submissions ? <IconHistory /> : <IconShield />} disabled={busy}
+                      onClick={() => toggleDirect(teacher)} />
+                  </>
+                )}
+              </span>
+            </div>;
+          })}
+        </div>)}
+    {data && data.items.length > 0 && <Pagination page={page} hasNext={data.has_next} onChange={next => { setData(null); setPage(next); }} />}
+  </Card>;
 }
 
 function AddDocumentDialog({ open, onClose, onAdded, isAdmin, kafedraList, defaultKafedraId, fanList, defaultFanId }: {
@@ -484,6 +700,7 @@ function AddDocumentDialog({ open, onClose, onAdded, isAdmin, kafedraList, defau
     inFlight.current = true; setBusy(true); setError(null);
     const batch = items;
     let okCount = 0;
+    let anySimilar = false;
     for (const item of batch) {
       setItems(prev => prev.map(i => i.id === item.id ? { ...i, status: "uploading", progress: 0 } : i));
       const data = new FormData();
@@ -495,9 +712,11 @@ function AddDocumentDialog({ open, onClose, onAdded, isAdmin, kafedraList, defau
       if (isAdmin) data.append("kafedra_id", kafedraId);
       data.append("fan_id", fanId);
       try {
-        await uploadApiWithProgress("/corpus/documents", { method: "POST", body: data, signal: AbortSignal.timeout(60_000) },
+        const stored = await uploadApiWithProgress("/corpus/documents", { method: "POST", body: data, signal: AbortSignal.timeout(60_000) },
           pct => setItems(prev => prev.map(i => i.id === item.id ? { ...i, progress: pct } : i)));
-        setItems(prev => prev.map(i => i.id === item.id ? { ...i, status: "done", progress: undefined } : i));
+        const similar = stored.similar_documents as SimilarDoc[] | undefined;
+        if (similar?.length) anySimilar = true;
+        setItems(prev => prev.map(i => i.id === item.id ? { ...i, status: "done", progress: undefined, similar } : i));
         okCount++;
       } catch (e) {
         if (e instanceof ApiError && e.status === 401) { inFlight.current = false; setBusy(false); expired(); return; }
@@ -507,8 +726,14 @@ function AddDocumentDialog({ open, onClose, onAdded, isAdmin, kafedraList, defau
     }
     inFlight.current = false; setBusy(false);
     if (okCount > 0) onAdded();
-    if (okCount === batch.length) { reset(); onClose(); }
-    else { setItems(prev => prev.filter(i => i.status === "error")); setError(t("addDoc.batchPartialError", { ok: okCount, total: batch.length })); }
+    // A duplicate hit keeps the dialog open on the finished batch (with its
+    // per-row warning below) instead of auto-closing, so the manager actually
+    // sees it rather than it flashing by for a moment before the dialog closes.
+    if (okCount === batch.length && !anySimilar) { reset(); onClose(); }
+    else if (okCount < batch.length) {
+      setItems(prev => prev.filter(i => i.status === "error"));
+      setError(t("addDoc.batchPartialError", { ok: okCount, total: batch.length }));
+    }
   }
 
   return <Dialog open={open} onClose={close} title={t("addDoc.title")} wide>
@@ -550,6 +775,9 @@ function AddDocumentDialog({ open, onClose, onAdded, isAdmin, kafedraList, defau
                 </div>
                 {item.status === "uploading" && <ProgressBar value={item.progress} label={STATUS_LABEL.uploading} />}
                 {item.status === "error" && item.error && <p className={styles.batchRowError}>{item.error}</p>}
+                {item.status === "done" && !!item.similar?.length && (
+                  <p className={styles.batchRowWarning}>{t("addDoc.similarFoundLabel", { count: item.similar.length })}</p>
+                )}
               </div>
             ))}
           </div>}

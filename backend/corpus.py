@@ -12,7 +12,7 @@ import uuid
 from psycopg.errors import UniqueViolation
 from psycopg.types.json import Jsonb
 
-from backend.comparison.matching import NORMALIZATION_VERSION, tokenize
+from backend.comparison.matching import NORMALIZATION_VERSION, compare, tokenize
 from backend.comparison.uz_latin_v3 import stem_text
 from backend.persistence import ServiceError, database
 
@@ -498,6 +498,129 @@ def get_document(document_id, config=None, *, scope_active=False, scope_kafedra_
             "kafedra_id": str(row["kafedra_id"]) if row["kafedra_id"] else None,
             "created_at": row["created_at"].isoformat(),
             "withdrawn_at": row["withdrawn_at"].isoformat() if row["withdrawn_at"] else None}
+
+
+# Same motivation as corpus_documents_active_digest's exact-duplicate rejection
+# in add_document() above, but softer: two teachers of the same subject
+# separately submitting the same (or near-identical) material is the common
+# case this is meant to catch, and a near duplicate still needs a human's
+# judgment call, not an automatic reject. 60%: high enough that two unrelated
+# documents sharing ordinary boilerplate (see QUERY_STOPWORDS's own comment
+# on how common this is in real submissions) do not trip it, low enough to
+# still catch a lightly reworded copy of the same source material.
+DUPLICATE_COVERAGE_THRESHOLD = 60.0
+SIMILARITY_CANDIDATES = 5
+
+
+def find_similar(document_id, config=None, limit=SIMILARITY_CANDIDATES):
+    """Other corpus documents that look like the SAME underlying material as
+    `document_id`, restricted to its own kafedra (or, for a kafedrasiz/
+    "umumiy" document, other kafedrasiz documents only) -- never across
+    kafedras, same boundary as manager_scope() enforces for browsing.
+
+    Reuses the real plagiarism-comparison engine (backend/comparison/matching.py's
+    compare()), document-to-corpus instead of upload-to-corpus: retrieval
+    narrows the corpus down to a handful of FTS candidates the same way
+    candidates() does for a live check, then compare() decides the actual
+    overlap. Includes PENDING documents too (candidates() itself does not),
+    since the scenario this exists for is two teachers' pending submissions
+    matching each other before either has been reviewed.
+
+    Returns each match's id/title/coverage_percent plus who uploaded it, so a
+    moderator reviewing one submission can see the other teacher(s) involved
+    -- never a hard block, just a signal attached to both documents.
+    """
+    with database(config) as conn:
+        doc = conn.execute(
+            "SELECT id,title,extracted_text,segments,kafedra_id FROM antiplagiat.corpus_documents WHERE id=%s",
+            (document_id,)).fetchone()
+        if not doc or doc["extracted_text"] is None:
+            return []
+        phrases = [p for p in query_windows(tokenize(doc["extracted_text"])) if p.strip()]
+        if not phrases:
+            return []
+        conn.execute(f"SET LOCAL statement_timeout = {RETRIEVAL_TIMEOUT_MS}")
+        query_expr = "replace(plainto_tsquery('simple', phrase)::text, ' & ', ' | ')::tsquery"
+        ranked = conn.execute(
+            f"WITH q AS (SELECT {query_expr} AS query FROM unnest(%s::text[]) AS phrase) "
+            "SELECT c.corpus_document_id AS id, sum(ts_rank(c.fts, q.query)) AS total_rank "
+            "FROM q JOIN antiplagiat.corpus_chunks c ON c.fts @@ q.query "
+            "JOIN antiplagiat.corpus_documents d ON d.id = c.corpus_document_id "
+            "AND d.status='active' AND d.id != %s AND d.kafedra_id IS NOT DISTINCT FROM %s "
+            "GROUP BY c.corpus_document_id ORDER BY total_rank DESC LIMIT %s",
+            (phrases, document_id, doc["kafedra_id"], limit)).fetchall()
+        if not ranked:
+            return []
+        candidate_ids = [r["id"] for r in ranked]
+        candidate_rows = conn.execute(
+            "SELECT d.id,d.title,d.extracted_text,d.segments,u.username AS uploaded_by_username,"
+            "u.full_name AS uploaded_by_full_name FROM antiplagiat.corpus_documents d"
+            " LEFT JOIN antiplagiat.users u ON u.id=d.uploaded_by_user_id WHERE d.id = ANY(%s)",
+            (candidate_ids,)).fetchall()
+    sources = [{"name": r["title"], "text": r["extracted_text"] or "", "segments": r["segments"] or []}
+              for r in candidate_rows]
+    result = compare({"name": doc["title"], "text": doc["extracted_text"], "segments": doc["segments"] or []},
+                     sources)
+    similar = [{"id": str(row["id"]), "title": row["title"],
+               "coverage_percent": scored["coverage_percent"],
+               "uploaded_by_username": row["uploaded_by_username"],
+               "uploaded_by_full_name": row["uploaded_by_full_name"]}
+              for row, scored in zip(candidate_rows, result["sources"])
+              if scored["coverage_percent"] >= DUPLICATE_COVERAGE_THRESHOLD]
+    similar.sort(key=lambda s: -s["coverage_percent"])
+    return similar
+
+
+def update_metadata(document_id, metadata, config=None, *, scope_active=False, scope_kafedra_id=None):
+    """Edit an already-stored document's metadata fields (roles-phase1 UI
+    ask: a corpus manager can fix a typo'd title or wrong doc_type after the
+    fact instead of withdrawing and re-uploading). Deliberately narrower than
+    add_document()'s fields: content_sha256/extracted_text/segments/kafedra_id/
+    fan_id/review_status/visibility never change here, and neither does
+    permission_basis -- migration 002's guard_corpus_document() trigger
+    enforces permission_basis's immutability at the database level too
+    ("Corpus provenance is immutable"), since it is the uploader's legal
+    basis for including the document, not ordinary metadata; visibility has
+    the same existing database-level guarantee (the runtime role has no
+    UPDATE grant on it at all, see test_metadata_only_visibility_is_stored_and_immutable_through_the_app) --
+    an author's choice to restrict their document's text display must not be
+    reversible after the fact, even by a corpus manager editing other fields.
+    kafedra_id especially is also a permission boundary (see add_document()'s
+    own docstring) that stays frozen at upload time.
+
+    scope_active/scope_kafedra_id: see manager_scope() -- same restriction
+    withdraw()/approve()/reject() already apply.
+    """
+    problems = []
+    if not str(metadata.get("title", "")).strip():
+        problems.append("Sarlavha majburiy.")
+    if metadata.get("doc_type") not in DOC_TYPES:
+        problems.append("Hujjat turi noto‘g‘ri: " + "/".join(DOC_TYPES) + ".")
+    year = metadata.get("year")
+    if year is not None and not (isinstance(year, int) and 1900 <= year <= 2300):
+        problems.append("Yil 1900–2300 oralig‘ida bo‘lishi kerak.")
+    for field, limit in (("title", 300), ("author_display", 300), ("source_note", 2000), ("language_hint", 32)):
+        if len(str(metadata.get(field, "") or "")) > limit:
+            problems.append(f"{field} uzunligi {limit} belgidan oshmasligi kerak.")
+    if problems:
+        raise CorpusError("corpus_metadata", " ".join(problems), 400)
+    try:
+        document_id = str(uuid.UUID(str(document_id)))
+    except (ValueError, TypeError, AttributeError):
+        raise CorpusError("corpus_not_found", "Korpus hujjati topilmadi.", 404) from None
+    with database(config) as conn:
+        row = conn.execute(
+            "UPDATE antiplagiat.corpus_documents SET title=%s,author_display=%s,doc_type=%s,year=%s,"
+            "language_hint=%s,source_note=%s,updated_at=now()"
+            " WHERE id=%s AND status='active'"
+            " AND (NOT %s OR kafedra_id=%s OR kafedra_id IS NULL) RETURNING id,title",
+            (str(metadata["title"]).strip(), str(metadata.get("author_display", "") or ""),
+             metadata["doc_type"], metadata.get("year"), str(metadata.get("language_hint") or "uz"),
+             str(metadata.get("source_note", "") or ""),
+             document_id, scope_active, scope_kafedra_id)).fetchone()
+    if not row:
+        raise CorpusError("corpus_not_found", "Korpus hujjati topilmadi.", 404)
+    return {"id": str(row["id"]), "title": row["title"]}
 
 
 def approve(document_id, config=None, *, scope_active=False, scope_kafedra_id=None):

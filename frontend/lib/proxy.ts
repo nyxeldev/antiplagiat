@@ -113,6 +113,14 @@ export async function proxy(request: NextRequest, path: string) {
       const page = request.nextUrl.searchParams.get("page");
       if (page && /^[0-9]+$/.test(page)) url.search = `page=${page}`;
     }
+    if (path === "/corpus/teachers" && request.method === "GET") {
+      const q = request.nextUrl.searchParams.get("q");
+      const page = request.nextUrl.searchParams.get("page");
+      const parts: string[] = [];
+      if (q) parts.push(`q=${encodeURIComponent(q.slice(0, 64))}`);
+      if (page && /^[0-9]+$/.test(page)) parts.push(`page=${page}`);
+      if (parts.length) url.search = parts.join("&");
+    }
     if ((path === "/admin/sessions" || path === "/admin/audit") && request.method === "GET") {
       const page = request.nextUrl.searchParams.get("page");
       if (page && /^[0-9]+$/.test(page)) url.search = `page=${page}`;

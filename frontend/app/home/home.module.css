@@ -31,6 +31,14 @@
   flex-wrap: wrap;
 }
 .topbarControls { display: flex; align-items: center; gap: var(--sp-4); }
+/* Only useful below the 1024px breakpoint where .formSide (the actual login
+   form) renders after the whole marketing section instead of beside it --
+   see .screen's own media query below. Above it the form is already on
+   screen next to the hero, so this would just be a redundant control. */
+.topbarLoginButton { display: none; }
+@media (max-width: 1023px) {
+  .topbarLoginButton { display: inline-flex; }
+}
 
 .marketing {
   position: relative;
@@ -111,6 +119,9 @@
      open dropdowns have breathing room above it, not just the z-index that
      keeps them from being covered by it. */
   padding: var(--sp-10) clamp(1.5rem, 5vw, 3rem) var(--sp-16);
+  /* .topbarLoginButton's scrollIntoView() target (id="login-form") lands here
+     -- this keeps the sticky .topbar from covering the top of the form. */
+  scroll-margin-top: var(--sp-6);
 }
 .formCard {
   position: sticky;

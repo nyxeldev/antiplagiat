@@ -9,7 +9,7 @@ async function handle(request: NextRequest, context: { params: Promise<{ path: s
   const { path } = await context.params;
   const target = `/${path.join("/")}`;
   const allowed = (request.method === "GET" && (target === "/auth/me" || target === "/auth/sessions" || target === "/reports" ||
-      target === "/corpus/documents" || target === "/corpus/submissions" ||
+      target === "/corpus/documents" || target === "/corpus/submissions" || target === "/corpus/teachers" ||
       target === "/admin/users" || target === "/admin/kafedra" || target === "/admin/fan" || target === "/corpus/fan" ||
       target === "/admin/metrics" || target === "/admin/sessions" || target === "/admin/audit" ||
       /^\/reports\/[0-9a-f-]{36}$/i.test(target) ||
@@ -18,6 +18,7 @@ async function handle(request: NextRequest, context: { params: Promise<{ path: s
     (request.method === "POST" && (["/auth/login", "/auth/logout", "/auth/change-password", "/auth/full-name",
         "/auth/username", "/auth/theme", "/auth/locale", "/auth/avatar", "/auth/sessions/revoke-others",
         "/corpus/documents", "/corpus/submissions", "/admin/users", "/admin/kafedra", "/admin/fan", "/admin/translate"].includes(target) ||
+      /^\/corpus\/documents\/[0-9a-f-]{36}$/i.test(target) ||
       /^\/corpus\/documents\/[0-9a-f-]{36}\/(withdraw|approve|reject)$/i.test(target) ||
       /^\/corpus\/submissions\/[0-9a-f-]{36}\/cancel$/i.test(target) ||
       /^\/users\/[0-9a-f-]{36}\/corpus-submission-access$/i.test(target) ||

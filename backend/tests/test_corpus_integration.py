@@ -1420,7 +1420,8 @@ class CorpusModerationTests(CorpusFixture, unittest.TestCase):
     def payload(self, response):
         return json.loads(bytes(response.body))
 
-    def submit_as(self, role, user_id, text, can_submit_to_corpus=True, **field_overrides):
+    def submit_as(self, role, user_id, text, can_submit_to_corpus=True, auto_approve_submissions=False,
+                 **field_overrides):
         # can_submit_to_corpus defaults to True so every existing "ustoz"-role
         # caller in this suite keeps exercising the happy submission path;
         # the flag-enforcement test below passes False explicitly to cover
@@ -1443,7 +1444,8 @@ class CorpusModerationTests(CorpusFixture, unittest.TestCase):
                  "query_string": b"", "server": ("127.0.0.1", 8000), "client": ("127.0.0.1", 10),
                  "headers": [(b"content-type", kind.encode()), (b"content-length", str(len(body)).encode())]}
         with patch.object(corpus_api.auth, "require_user", return_value={
-                "id": str(user_id), "role": role, "can_submit_to_corpus": can_submit_to_corpus}):
+                "id": str(user_id), "role": role, "can_submit_to_corpus": can_submit_to_corpus,
+                "auto_approve_submissions": auto_approve_submissions}):
             return asyncio.run(corpus_api.submit(Request(scope, receive)))
 
     def reject_as(self, role, user_id, document_id, reason):
@@ -1500,8 +1502,13 @@ class CorpusModerationTests(CorpusFixture, unittest.TestCase):
                                               review_status="pending")
                 self.assertEqual(response.status_code, 200)
 
-    def set_access_as(self, role, acting_user_id, target_user_id, enabled):
-        body = json.dumps({} if enabled is None else {"enabled": enabled}).encode()
+    def set_access_as(self, role, acting_user_id, target_user_id, enabled, direct=None, kafedra_id=None):
+        body_fields = {}
+        if enabled is not None:
+            body_fields["enabled"] = enabled
+        if direct is not None:
+            body_fields["direct"] = direct
+        body = json.dumps(body_fields).encode()
         sent = False
 
         async def receive():
@@ -1515,33 +1522,61 @@ class CorpusModerationTests(CorpusFixture, unittest.TestCase):
                  "path": f"/users/{target_user_id}/corpus-submission-access", "query_string": b"",
                  "server": ("127.0.0.1", 8000), "client": ("127.0.0.1", 10), "headers": []}
         with patch.object(corpus_api.auth, "require_user",
-                          return_value={"id": str(acting_user_id), "role": role}):
+                          return_value={"id": str(acting_user_id), "role": role, "kafedra_id": kafedra_id}):
             return asyncio.run(corpus_api.set_submission_access(Request(scope, receive), target_user_id))
 
-    def test_can_submit_to_corpus_flag_is_admin_only_and_gates_submission(self):
+    def test_can_submit_to_corpus_flag_is_corpus_manager_scoped_and_gates_submission(self):
+        kafedra = departments.add(self.admin, "Taklif Kafedrasi " + uuid.uuid4().hex[:8],
+                                  "tk-" + uuid.uuid4().hex[:8])
+        other_kafedra = departments.add(self.admin, "Boshqa Kafedra " + uuid.uuid4().hex[:8],
+                                        "bk-" + uuid.uuid4().hex[:8])
         newcomer = manage.create_user(self.admin, "corpus.newcomer." + uuid.uuid4().hex[:8],
                                       secrets.token_urlsafe(24), role="ustoz")
+        with persistence.database(self.admin) as conn:
+            conn.execute("UPDATE antiplagiat.users SET kafedra_id=%s WHERE id=%s", (kafedra, newcomer))
         # Flagless by default -> refused, even though the account is "ustoz"-role.
         with self.assertRaises(persistence.ServiceError) as raised:
             self.submit_as("ustoz", newcomer, self.unique("Yangi foydalanuvchi sinov matni"),
                            can_submit_to_corpus=False)
         self.assertEqual(raised.exception.status, 403)
 
-        # Only admin may grant/revoke -- kafedra_mudiri is refused, even though
-        # it already manages the corpus itself.
+        # kafedra_mudiri OUTSIDE the teacher's own kafedra is refused (404, not
+        # 403 -- never reveals the account exists in another kafedra).
         with self.assertRaises(persistence.ServiceError) as raised:
-            self.set_access_as("kafedra_mudiri", self.manager_id, newcomer, True)
-        self.assertEqual(raised.exception.status, 403)
+            self.set_access_as("kafedra_mudiri", self.manager_id, newcomer, True, kafedra_id=other_kafedra)
+        self.assertEqual(raised.exception.status, 404)
 
-        granted = self.payload(self.set_access_as("admin", self.admin_id, newcomer, True))
+        # kafedra_mudiri of the teacher's OWN kafedra may grant it -- roles-
+        # phase1-style scoping, extended here to this endpoint too.
+        granted = self.payload(self.set_access_as("kafedra_mudiri", self.manager_id, newcomer, True,
+                                                   kafedra_id=kafedra))
         self.assertTrue(granted["can_submit_to_corpus"])
         with persistence.database(self.admin) as conn:
-            row = conn.execute("SELECT can_submit_to_corpus FROM antiplagiat.users WHERE id=%s",
-                               (newcomer,)).fetchone()
+            row = conn.execute("SELECT can_submit_to_corpus,auto_approve_submissions FROM antiplagiat.users"
+                               " WHERE id=%s", (newcomer,)).fetchone()
         self.assertTrue(row["can_submit_to_corpus"])
+        self.assertFalse(row["auto_approve_submissions"])
 
+        # direct=True in the DB makes a submission skip the review queue entirely
+        # (submit_as mocks require_user directly, so pass the resulting flag
+        # through it rather than relying on a second lookup of what set_access_as
+        # just wrote).
+        granted_direct = self.payload(self.set_access_as("kafedra_mudiri", self.manager_id, newcomer, True,
+                                                          direct=True, kafedra_id=kafedra))
+        self.assertTrue(granted_direct["auto_approve_submissions"])
+        direct_response = self.payload(self.submit_as("ustoz", newcomer,
+            self.unique("To'g'ridan-to'g'ri qo'shiladigan taklif matni"), auto_approve_submissions=True))
+        self.assertEqual(direct_response["status"], "added")
+        with persistence.database(self.admin) as conn:
+            row = conn.execute("SELECT review_status FROM antiplagiat.corpus_documents WHERE id=%s",
+                               (direct_response["id"],)).fetchone()
+        self.assertEqual(row["review_status"], "approved")
+
+        # Revoking submission access clears the direct flag too, so a later
+        # re-grant never silently inherits a stale direct-add right.
         revoked = self.payload(self.set_access_as("admin", self.admin_id, newcomer, False))
         self.assertFalse(revoked["can_submit_to_corpus"])
+        self.assertFalse(revoked["auto_approve_submissions"])
 
         # A missing/non-boolean 'enabled' is a client error, not silently ignored.
         with self.assertRaises(corpus.CorpusError) as raised:
@@ -1555,6 +1590,40 @@ class CorpusModerationTests(CorpusFixture, unittest.TestCase):
         with self.assertRaises(persistence.ServiceError) as raised:
             self.set_access_as("admin", self.admin_id, self.reviewer_id, True)
         self.assertEqual(raised.exception.status, 404)
+
+    def list_teachers_as(self, role, acting_user_id, kafedra_id=None, query_string=b""):
+        with patch.object(corpus_api.auth, "require_user",
+                          return_value={"id": str(acting_user_id), "role": role, "kafedra_id": kafedra_id}):
+            return asyncio.run(corpus_api.list_teachers(Request(self.scope("GET", "/corpus/teachers", query_string))))
+
+    def test_list_teachers_is_kafedra_scoped_for_kafedra_mudiri(self):
+        # /corpus/teachers exists specifically so kafedra_mudiri -- who has no
+        # access to the full /admin/users panel at all -- can still see which
+        # "ustoz" accounts in its OWN kafedra it may grant/toggle submission
+        # access for (via set_submission_access above).
+        kafedra = departments.add(self.admin, "Ro'yxat Kafedrasi " + uuid.uuid4().hex[:8],
+                                  "rk-" + uuid.uuid4().hex[:8])
+        other_kafedra = departments.add(self.admin, "Boshqa Ro'yxat Kafedrasi " + uuid.uuid4().hex[:8],
+                                        "brk-" + uuid.uuid4().hex[:8])
+        in_kafedra = manage.create_user(self.admin, "corpus.inkafedra." + uuid.uuid4().hex[:8],
+                                        secrets.token_urlsafe(24), role="ustoz")
+        in_other = manage.create_user(self.admin, "corpus.inother." + uuid.uuid4().hex[:8],
+                                      secrets.token_urlsafe(24), role="ustoz")
+        with persistence.database(self.admin) as conn:
+            conn.execute("UPDATE antiplagiat.users SET kafedra_id=%s WHERE id=%s", (kafedra, in_kafedra))
+            conn.execute("UPDATE antiplagiat.users SET kafedra_id=%s WHERE id=%s", (other_kafedra, in_other))
+
+        result = self.payload(self.list_teachers_as("kafedra_mudiri", self.manager_id, kafedra_id=kafedra))
+        found_ids = {item["id"] for item in result["items"]}
+        self.assertIn(str(in_kafedra), found_ids)
+        self.assertNotIn(str(in_other), found_ids)
+        self.assertTrue(all(item["role"] == "ustoz" for item in result["items"]))
+
+        # admin/super_admin are unrestricted (they already have /admin/users too).
+        unrestricted = self.payload(self.list_teachers_as("admin", self.admin_id))
+        unrestricted_ids = {item["id"] for item in unrestricted["items"]}
+        self.assertIn(str(in_kafedra), unrestricted_ids)
+        self.assertIn(str(in_other), unrestricted_ids)
 
     def test_pending_submission_is_excluded_from_search_until_approved(self):
         from backend.comparison.matching import tokenize
@@ -1677,6 +1746,109 @@ class CorpusModerationTests(CorpusFixture, unittest.TestCase):
         with self.assertRaises(corpus.CorpusError) as raised:
             self.cancel_as("ustoz", self.user_id, stored["id"])
         self.assertEqual(raised.exception.status, 404)
+
+
+class CorpusSimilarityAndEditTests(CorpusFixture, unittest.TestCase):
+    """New ask: flag a near-duplicate corpus submission within the SAME
+    kafedra (two teachers of the same subject separately uploading the same
+    material), and let a corpus manager edit an already-stored document's
+    metadata without withdrawing and re-uploading it.
+    """
+
+    def setUp(self):
+        super().setUp()
+        self.kafedra = departments.add(self.admin, "Oxshashlik Kafedrasi " + uuid.uuid4().hex[:8],
+                                       "ox-" + uuid.uuid4().hex[:8])
+
+    def payload(self, response):
+        return json.loads(bytes(response.body))
+
+    def test_find_similar_flags_a_near_duplicate_in_the_same_kafedra_only(self):
+        shared = self.unique(UZ + " " + UZ + " " + EN)
+        first = self.add(shared, "birinchi-" + uuid.uuid4().hex[:8], kafedra_id=self.kafedra)
+        second = self.add(shared + " qo'shimcha jumla ikkinchi ustoz tomonidan", "ikkinchi-" + uuid.uuid4().hex[:8],
+                          kafedra_id=self.kafedra)
+
+        similar = corpus.find_similar(second["id"])
+        self.assertEqual(len(similar), 1)
+        self.assertEqual(similar[0]["id"], first["id"])
+        self.assertGreaterEqual(similar[0]["coverage_percent"], corpus.DUPLICATE_COVERAGE_THRESHOLD)
+        self.assertEqual(similar[0]["uploaded_by_username"], "corpus.admin")
+        # Symmetric: the first document (reviewed second here) also sees it.
+        self.assertEqual([s["id"] for s in corpus.find_similar(first["id"])], [second["id"]])
+
+        # Same material, but a DIFFERENT kafedra -- never flagged as similar
+        # across kafedras, same boundary manager_scope() enforces for browsing.
+        other_kafedra = departments.add(self.admin, "Boshqa Oxshashlik " + uuid.uuid4().hex[:8],
+                                        "box-" + uuid.uuid4().hex[:8])
+        third = self.add(shared + " boshqa kafedra uchun unikal qoshimcha", "uchinchi-" + uuid.uuid4().hex[:8],
+                         kafedra_id=other_kafedra)
+        self.assertEqual(corpus.find_similar(third["id"]), [])
+
+        # An unrelated document in the same kafedra is never flagged.
+        unrelated = self.add(self.unique(UNRELATED), "tortinchi-" + uuid.uuid4().hex[:8], kafedra_id=self.kafedra)
+        self.assertEqual(corpus.find_similar(unrelated["id"]), [])
+
+    def test_find_similar_returns_empty_for_a_withdrawn_or_unknown_document(self):
+        stored = self.add(self.unique(UZ), "withdrawn-" + uuid.uuid4().hex[:8], kafedra_id=self.kafedra)
+        corpus.withdraw(stored["id"])
+        self.assertEqual(corpus.find_similar(stored["id"]), [])
+        self.assertEqual(corpus.find_similar(uuid.uuid4()), [])
+
+    def update_as(self, manager, document_id, metadata):
+        with patch.object(corpus_api.auth, "require_corpus_manager", return_value=manager):
+            return asyncio.run(corpus_api.update(Request(
+                {"type": "http", "method": "POST", "scheme": "http", "path": f"/corpus/documents/{document_id}",
+                 "query_string": b"", "server": ("127.0.0.1", 8000), "client": ("127.0.0.1", 10), "headers": []},
+                _body_receiver(json.dumps(metadata).encode())), document_id))
+
+    def test_corpus_manager_can_edit_metadata_fields(self):
+        stored = self.add(self.unique(UZ), "edit-me-" + uuid.uuid4().hex[:8], kafedra_id=self.kafedra)
+        manager = {"id": str(self.admin_id), "role": "admin"}
+        updated = self.payload(self.update_as(manager, stored["id"], {
+            "title": "Yangilangan sarlavha", "author_display": "Yangi Muallif", "doc_type": "maqola",
+            "year": 2025, "language_hint": "ru", "source_note": "tahrirlangan"}))
+        self.assertEqual(updated["title"], "Yangilangan sarlavha")
+        with persistence.database(self.admin) as conn:
+            row = conn.execute(
+                "SELECT title,author_display,doc_type,year,language_hint,source_note,permission_basis,"
+                "visibility,kafedra_id,content_sha256 FROM antiplagiat.corpus_documents WHERE id=%s",
+                (stored["id"],)).fetchone()
+        self.assertEqual(row["title"], "Yangilangan sarlavha")
+        self.assertEqual(row["doc_type"], "maqola")
+        # Never touched by an edit: visibility, the permission boundary, and the
+        # content itself (permission_basis/visibility are also enforced
+        # immutable at the DB level -- see migration 002's guard_corpus_document()
+        # trigger and the absence of a visibility UPDATE grant).
+        self.assertEqual(row["visibility"], "excerpt")
+        self.assertEqual(row["permission_basis"], "Sintetik sinov uchun akademiya ruxsati")
+        self.assertEqual(str(row["kafedra_id"]), str(self.kafedra))
+
+    def test_edit_rejects_invalid_metadata_and_is_kafedra_scoped(self):
+        stored = self.add(self.unique(UZ), "edit-invalid-" + uuid.uuid4().hex[:8], kafedra_id=self.kafedra)
+        admin = {"id": str(self.admin_id), "role": "admin"}
+        with self.assertRaises(corpus.CorpusError) as raised:
+            self.update_as(admin, stored["id"], {"title": "", "doc_type": "bmi"})
+        self.assertEqual(raised.exception.status, 400)
+
+        other_kafedra = departments.add(self.admin, "Tahrir Begona Kafedra " + uuid.uuid4().hex[:8],
+                                        "teb-" + uuid.uuid4().hex[:8])
+        outside_manager = {"id": str(self.manager_id), "role": "kafedra_mudiri", "kafedra_id": other_kafedra}
+        with self.assertRaises(corpus.CorpusError) as raised:
+            self.update_as(outside_manager, stored["id"], {"title": "Boshqa", "doc_type": "bmi"})
+        self.assertEqual(raised.exception.status, 404)
+
+
+def _body_receiver(body):
+    sent = False
+
+    async def receive():
+        nonlocal sent
+        if sent:
+            return {"type": "http.disconnect"}
+        sent = True
+        return {"type": "http.request", "body": body, "more_body": False}
+    return receive
 
 
 if __name__ == "__main__":
