@@ -2,7 +2,7 @@
 
 Bu fayl `scripts/project_snapshot.py` tomonidan avtomatik yoziladi -- qo'lda tahrirlamang, o'zgarish keyingi ishga tushishda yo'qoladi.
 
-**Yangilangan:** 2026-12-28 22:43 +0500
+**Yangilangan:** 2026-12-29 09:48 +0500
 
 ## Kod hajmi
 
@@ -12,8 +12,8 @@ Bu fayl `scripts/project_snapshot.py` tomonidan avtomatik yoziladi -- qo'lda tah
 | Frontend (TypeScript) | 50 fayl · 5366 satr · 4648 kod satri |
 | Skriptlar (Python) | 7 fayl · 1721 satr · 1451 kod satri |
 | Hujjatlar (Markdown) | 11 fayl · 1601 satr |
-| Devlog (Markdown) | 16 fayl · 1093 satr |
-| **Jami** | **127 fayl · 20370 satr** |
+| Devlog (Markdown) | 17 fayl · 1143 satr |
+| **Jami** | **128 fayl · 20420 satr** |
 
 ## Qatlam tafsilotlari
 
@@ -43,7 +43,7 @@ Bu fayl `scripts/project_snapshot.py` tomonidan avtomatik yoziladi -- qo'lda tah
 
 | Ko'rsatkich | Soni |
 | --- | --- |
-| sarlavha | 78 |
+| sarlavha | 82 |
 
 ## Bog'liqliklar
 
@@ -58,7 +58,7 @@ Bu fayl `scripts/project_snapshot.py` tomonidan avtomatik yoziladi -- qo'lda tah
 | Ko'rsatkich | Qiymat |
 | --- | --- |
 | Tarmoq | feature/uz-morph-v3 |
-| Oxirgi commit | 1f748a9 - Corpus duplicate detection, metadata edit, direct-submission mode; homepage/account UX (#26) |
+| Oxirgi commit | 82628f1 - docs: kunlik loyiha snapshot (2026-12-28) |
 | Oxirgi commit sanasi | 2026-12-28 |
-| Commitlar (shu klonda ko'rinadigan) | 184 |
+| Commitlar (shu klonda ko'rinadigan) | 73 |
 
