@@ -2,7 +2,7 @@
 
 Bu fayl `scripts/project_snapshot.py` tomonidan avtomatik yoziladi -- qo'lda tahrirlamang, o'zgarish keyingi ishga tushishda yo'qoladi.
 
-**Yangilangan:** 2026-12-29 09:48 +0500
+**Yangilangan:** 2026-12-29 20:45 +0500
 
 ## Kod hajmi
 
@@ -58,7 +58,7 @@ Bu fayl `scripts/project_snapshot.py` tomonidan avtomatik yoziladi -- qo'lda tah
 | Ko'rsatkich | Qiymat |
 | --- | --- |
 | Tarmoq | feature/uz-morph-v3 |
-| Oxirgi commit | 82628f1 - docs: kunlik loyiha snapshot (2026-12-28) |
-| Oxirgi commit sanasi | 2026-12-28 |
-| Commitlar (shu klonda ko'rinadigan) | 73 |
+| Oxirgi commit | 0849ef3 - docs: devlog 2026-12-29 — Google Drive tanlagichi faqat bitta yuzada |
+| Oxirgi commit sanasi | 2026-12-29 |
+| Commitlar (shu klonda ko'rinadigan) | 186 |
 
