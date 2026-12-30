@@ -2,7 +2,7 @@
 
 Bu fayl `scripts/project_snapshot.py` tomonidan avtomatik yoziladi -- qo'lda tahrirlamang, o'zgarish keyingi ishga tushishda yo'qoladi.
 
-**Yangilangan:** 2026-12-30 09:49 +0500
+**Yangilangan:** 2026-12-30 20:03 +0500
 
 ## Kod hajmi
 
@@ -58,7 +58,7 @@ Bu fayl `scripts/project_snapshot.py` tomonidan avtomatik yoziladi -- qo'lda tah
 | Ko'rsatkich | Qiymat |
 | --- | --- |
 | Tarmoq | feature/uz-morph-v3 |
-| Oxirgi commit | 7b94675 - docs: kunlik loyiha snapshot (2026-12-29) |
-| Oxirgi commit sanasi | 2026-12-29 |
-| Commitlar (shu klonda ko'rinadigan) | 71 |
+| Oxirgi commit | 511d7cf - docs: devlog 2026-12-30 — hisobot cheklovlari faqat o'zbekcha chiqadi |
+| Oxirgi commit sanasi | 2026-12-30 |
+| Commitlar (shu klonda ko'rinadigan) | 188 |
 
