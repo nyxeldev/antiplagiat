@@ -2,7 +2,7 @@
 
 Bu fayl `scripts/project_snapshot.py` tomonidan avtomatik yoziladi -- qo'lda tahrirlamang, o'zgarish keyingi ishga tushishda yo'qoladi.
 
-**Yangilangan:** 2027-01-01 09:49 +0500
+**Yangilangan:** 2027-01-01 20:47 +0500
 
 ## Kod hajmi
 
@@ -58,7 +58,7 @@ Bu fayl `scripts/project_snapshot.py` tomonidan avtomatik yoziladi -- qo'lda tah
 | Ko'rsatkich | Qiymat |
 | --- | --- |
 | Tarmoq | feature/uz-morph-v3 |
-| Oxirgi commit | 30c4ccb - docs: devlog 2026-12-31 — sessiya ko'rinishi va o'chirish huquqi teskari bo'lingan |
+| Oxirgi commit | 1656487 - docs: devlog 2027-01-01 — o'xshashlik signali ustoz javobida bor, UI da yo'q |
 | Oxirgi commit sanasi | 2027-01-01 |
-| Commitlar (shu klonda ko'rinadigan) | 67 |
+| Commitlar (shu klonda ko'rinadigan) | 192 |
 
